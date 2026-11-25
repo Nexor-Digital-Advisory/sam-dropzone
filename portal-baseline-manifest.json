@@ -6,6 +6,11 @@
   "oms_reference_only": true,
   "files": [
     {
+      "path": ".gitattributes",
+      "bytes": 32,
+      "sha256": "23302dd90b8bb74b44d365fafef8df20f809b61cb347023951ecf60a88a29651"
+    },
+    {
       "path": ".gitignore",
       "bytes": 106,
       "sha256": "6ae7233e9088b1da53ee13eaad49fc0b2e944a8d6c1e58ea8af8964225b1ba04"
@@ -62,8 +67,8 @@
     },
     {
       "path": "apps/sam-oms-portal/src/snapshot-schema.mjs",
-      "bytes": 18278,
-      "sha256": "1058bcb10a1c909590599f8d944dce51aac3e09f02c4140bdb6681d778e179a9"
+      "bytes": 18277,
+      "sha256": "ff187f4eb8d7de782ec210fc5462b34d60e7628b8a792cd4f9ab21e37d16944d"
     },
     {
       "path": "apps/sam-oms-portal/src/snapshot.mjs",
@@ -85,5 +90,7 @@
       "bytes": 236530,
       "sha256": "b1d593441bab3e30b5b8197bee5268fb51a0ae042c3a7ffe43d23adcabacddec"
     }
-  ]
+  ],
+  "hash_basis": "canonical_git_blob_bytes_with_lf_text",
+  "oms_original_observation_sha256": "b1d593441bab3e30b5b8197bee5268fb51a0ae042c3a7ffe43d23adcabacddec"
 }
