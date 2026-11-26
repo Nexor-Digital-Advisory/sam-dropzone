@@ -49,7 +49,19 @@ export function normalizeText(value) {
   return String(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("en-GB").trim();
 }
 
-export function filterTasks(snapshot, { query = "", status = "all", projectId = "all", priority = "all" } = {}) {
+export function workTypeLabel(value) {
+  if (typeof value !== "string" || !value.trim()) return "";
+  return value.trim().replace(/_/g, " ").replace(/^[a-z]/, (letter) => letter.toUpperCase());
+}
+
+export function taskPlacement(snapshot, task, { contractSample = false } = {}) {
+  if (task.projectId) {
+    return snapshot.projects.find((project) => project.id === task.projectId)?.name ?? `Project not included (${task.projectId})`;
+  }
+  return contractSample && task.code ? `Standalone work item · ${task.code}` : "No linked project";
+}
+
+export function filterTasks(snapshot, { query = "", status = "all", projectId = "all", priority = "all", workType = "all" } = {}) {
   const terms = normalizeText(query).split(/\s+/).filter(Boolean);
   const projects = new Map(snapshot.projects.map((project) => [project.id, project.name]));
   return snapshot.tasks.filter((task) => {
@@ -57,6 +69,7 @@ export function filterTasks(snapshot, { query = "", status = "all", projectId = 
     return (status === "all" || task.status === status)
       && (projectId === "all" || task.projectId === projectId)
       && (priority === "all" || task.priority === priority)
+      && (workType === "all" || task.workType === workType)
       && terms.every((term) => text.includes(term));
   }).sort((a, b) => PRIORITY[a.priority].rank - PRIORITY[b.priority].rank || b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id));
 }

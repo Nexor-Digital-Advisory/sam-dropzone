@@ -1,6 +1,6 @@
 import { createMockReadAdapter } from "./data.mjs";
 import { createContractFixtureAdapter } from "./contract-fixtures.mjs";
-import { STATUS, PRIORITY, filterTasks, projectSummary, portalSummary, taskDetail, safeHttpUrl, formatDate, isDecisionPending } from "./model.mjs";
+import { STATUS, PRIORITY, filterTasks, projectSummary, portalSummary, taskDetail, safeHttpUrl, formatDate, isDecisionPending, taskPlacement, workTypeLabel } from "./model.mjs";
 import { readSnapshotFile } from "./snapshot.mjs";
 import { filterProjects } from "./projects.mjs";
 import { pageWorkItems, isOverdue, ownerText } from "./work-items.mjs";
@@ -35,7 +35,7 @@ const snapshotDescriptions = {
 let snapshot;
 let returnFocus;
 let currentView;
-let taskFilters = { query: "", status: "all", projectId: "all", priority: "all" };
+let taskFilters = { query: "", status: "all", projectId: "all", priority: "all", workType: "all" };
 let projectFilters = { query: "", status: "all", priority: "all" };
 let projectDialogReturnFocus;
 let workItemsVisible = 5;
@@ -365,6 +365,7 @@ function tasksView() {
   if (isContractSample()) return contractWorkItemsView();
   const fragment = document.createDocumentFragment();
   const toolbar = el("div", "filter-panel");
+  const workTypes = [...new Set(snapshot.tasks.map((task) => task.workType).filter(Boolean))].sort();
   const searchField = el("div", "filter-field search-field");
   const label = el("label", "", "Search tasks");
   label.htmlFor = "task-search";
@@ -381,6 +382,7 @@ function tasksView() {
     selectField("Project", "task-project", projectOptions(), taskFilters.projectId, (value) => { taskFilters.projectId = value; update(); }),
     selectField("Status", "task-status", [["all", "All statuses"], ...[...new Set(snapshot.tasks.map((task) => task.status))].map((key) => [key, STATUS[key].label])], taskFilters.status, (value) => { taskFilters.status = value; update(); }),
     selectField("Priority", "task-priority", [["all", "All priorities"], ...Object.entries(PRIORITY).map(([key, value]) => [key, value.label])], taskFilters.priority, (value) => { taskFilters.priority = value; update(); }),
+    ...(workTypes.length ? [selectField("Work type", "task-type", [["all", "All work types"], ...workTypes.map((key) => [key, workTypeLabel(key)])], taskFilters.workType, (value) => { taskFilters.workType = value; update(); })] : []),
     button("Clear filters", reset, "button button-quiet filter-reset"));
   const results = el("section", "panel tasks-panel");
   const resultHeader = el("div", "result-header");
@@ -390,7 +392,7 @@ function tasksView() {
   const empty = emptyState("No tasks match these filters", "Try another search or reset the local-source filters.", button("Clear filters", reset));
   results.append(resultHeader, list, empty);
   function reset() {
-    taskFilters = { query: "", status: "all", projectId: "all", priority: "all" };
+    taskFilters = { query: "", status: "all", projectId: "all", priority: "all", workType: "all" };
     search.value = "";
     toolbar.querySelectorAll("select").forEach((select) => { select.value = "all"; });
     update();
@@ -412,9 +414,10 @@ function tasksView() {
 function taskRow(task) {
   const row = el("li", "task-row");
   const title = el("div", "task-row-title");
-  title.append(el("span", "record-id", task.code ?? task.id), taskButton(task), el("p", "muted", projectName(task.projectId)));
+  title.append(el("span", "record-id", task.code ?? task.id), taskButton(task), el("p", "muted", taskPlacement(snapshot, task, { contractSample: isContractSample() })));
   const state = el("div", "task-row-state");
   state.append(badge(task.status), badge(task.priority, PRIORITY));
+  if (task.workType) state.append(el("span", "badge badge-neutral", workTypeLabel(task.workType)));
   const owner = el("div", "task-row-owner");
   owner.append(el("span", "field-label", "Owner"), el("span", "", known(task.owner)));
   const due = el("div", "task-row-due");
@@ -441,6 +444,7 @@ function contractWorkItemsView() {
     tabs.append(tab);
   }
 
+  const workTypes = [...new Set(snapshot.tasks.map((task) => task.workType).filter(Boolean))].sort();
   const toolbar = el("div", "filter-panel work-items-toolbar");
   const searchField = el("div", "filter-field search-field");
   const label = el("label", "", "Search work items");
@@ -458,6 +462,7 @@ function contractWorkItemsView() {
     searchField,
     selectField("Project", "work-item-project", projectOptions(), taskFilters.projectId, (value) => { taskFilters.projectId = value; workItemsVisible = 5; update(); }),
     selectField("Priority", "work-item-priority", [["all", "All priorities"], ...Object.entries(PRIORITY).map(([key, value]) => [key, value.label])], taskFilters.priority, (value) => { taskFilters.priority = value; workItemsVisible = 5; update(); }),
+    ...(workTypes.length ? [selectField("Work type", "work-item-type", [["all", "All work types"], ...workTypes.map((key) => [key, workTypeLabel(key)])], taskFilters.workType, (value) => { taskFilters.workType = value; workItemsVisible = 5; update(); })] : []),
     button("Clear filters", reset, "button button-quiet filter-reset"),
   );
 
@@ -492,7 +497,7 @@ function contractWorkItemsView() {
   return fragment;
 
   function reset() {
-    taskFilters = { query: "", status: "all", projectId: "all", priority: "all" };
+    taskFilters = { query: "", status: "all", projectId: "all", priority: "all", workType: "all" };
     workItemsVisible = 5;
     search.value = "";
     toolbar.querySelectorAll("select").forEach((select) => { select.value = "all"; });
@@ -523,8 +528,8 @@ function workItemRow(task) {
   const row = el("tr");
   const title = el("th");
   title.scope = "row";
-  title.append(el("span", "record-id", task.code ?? task.id), taskButton(task), el("span", "small muted work-type", task.workType ?? "Work type unknown"));
-  const project = el("td", "", task.projectId ? projectName(task.projectId) : "No project (standalone)");
+  title.append(el("span", "record-id", task.code ?? task.id), taskButton(task), el("span", "small muted work-type", task.workType ? workTypeLabel(task.workType) : "Work type unknown"));
+  const project = el("td", "", taskPlacement(snapshot, task, { contractSample: true }));
   const status = el("td");
   status.append(badge(task.status));
   const priority = el("td");
@@ -740,11 +745,12 @@ function showTask(id) {
   title.tabIndex = -1;
   const badges = el("div", "detail-badges");
   badges.append(badge(task.status), badge(task.priority, PRIORITY));
-  if (isContractSample()) badges.append(el("span", "badge badge-neutral", task.workType ?? "Work type unknown"));
+  if (task.workType) badges.append(el("span", "badge badge-neutral", workTypeLabel(task.workType)));
+  else if (isContractSample()) badges.append(el("span", "badge badge-neutral", "Work type unknown"));
   document.querySelector("#detail-source-label").textContent = detailSourceLabel();
   body.replaceChildren(el("p", "record-id", task.id), title, badges, el("p", "detail-description", known(task.description, isContractSample() ? "Description is not part of the portal.v1 task document." : "Description not exported in this read contract.")));
   const metadata = el("dl", "metadata detail-metadata");
-  addDefinition(metadata, "Project", project?.name ?? projectName(task.projectId));
+  addDefinition(metadata, "Project", project?.name ?? taskPlacement(snapshot, task, { contractSample: isContractSample() }));
   addDefinition(metadata, "Owner", known(task.owner));
   addDefinition(metadata, copy("Sample agent", "Assigned agent"), agent?.name ?? copy("No assigned agent", "Assignment link not exported"));
   const targetValue = el("span");
@@ -817,8 +823,8 @@ function render({ focus = false } = {}) {
   if (view === "tasks") {
     const projectId = new URLSearchParams(query).get("project");
     if (projectId && snapshot.projects.some((project) => project.id === projectId)) {
-      taskFilters = { query: "", status: "all", projectId, priority: "all" };
-    } else if (changedView || query) taskFilters = { query: "", status: "all", projectId: "all", priority: "all" };
+      taskFilters = { query: "", status: "all", projectId, priority: "all", workType: "all" };
+    } else if (changedView || query) taskFilters = { query: "", status: "all", projectId: "all", priority: "all", workType: "all" };
     workItemsVisible = 5;
   }
   currentView = view;
@@ -880,7 +886,7 @@ async function load() {
     const result = await adapter.request({ method: "GET", resource: "snapshot" });
     if (sequence !== importSequence) return;
     snapshot = result;
-    taskFilters = { query: "", status: "all", projectId: "all", priority: "all" };
+    taskFilters = { query: "", status: "all", projectId: "all", priority: "all", workType: "all" };
     updateSource();
     document.querySelector("#import-status").textContent = "";
     render();
@@ -906,7 +912,7 @@ document.querySelector("#snapshot-file").addEventListener("change", async (event
     if (sequence !== importSequence) return;
     if (dialog.open) dialog.close();
     snapshot = result;
-    taskFilters = { query: "", status: "all", projectId: "all", priority: "all" };
+    taskFilters = { query: "", status: "all", projectId: "all", priority: "all", workType: "all" };
     updateSource();
     render();
     status.textContent = "Local snapshot loaded. Its structure is valid; this does not establish live access or permissions.";

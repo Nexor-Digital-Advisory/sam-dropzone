@@ -1,4 +1,4 @@
-// PV1-UI-05: work-items table, five-row continuation and honest contract gaps.
+// PV1-UI-05: work-items table, five-row continuation, work type and honest contract gaps.
 // Fixtures only; no OMS call, no write.
 
 import test from "node:test";
@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { pageWorkItems, isOverdue, ownerText, WORK_ITEM_PAGE_SIZE } from "../src/work-items.mjs";
 import { normalizeContractFixtures } from "../src/contract-fixtures.mjs";
-import { filterTasks, STATUS } from "../src/model.mjs";
+import { filterTasks, STATUS, taskPlacement, workTypeLabel } from "../src/model.mjs";
 
 const base = new URL("../data/contract-v1/", import.meta.url);
 const readJson = async (name) => JSON.parse(await readFile(new URL(name, base), "utf8"));
@@ -21,7 +21,7 @@ test("the table declares exactly the seven requested columns", () => {
   assert.match(app, /\["Work item", "Project", "Status", "Priority", "Owner", "Target", "Updated"\]/);
   assert.match(app, /cell\.scope = "col"/);
   assert.match(app, /el\("caption", "sr-only"/);
-  assert.match(app, /class="table-scroll"|"table-scroll"/, "the table scrolls inside its own component");
+  assert.match(app, /"table-scroll"/, "the table scrolls inside its own component");
 });
 
 test("the first page holds five rows and continuation is deliberate", () => {
@@ -83,4 +83,32 @@ test("the work-items view offers no write control", () => {
   const viewSource = app.slice(app.indexOf("function contractWorkItemsView"), app.indexOf("function agentsView"));
   assert.doesNotMatch(viewSource, /method:\s*"(POST|PUT|PATCH|DELETE)"/);
   assert.doesNotMatch(viewSource, /type="submit"|contenteditable/);
+});
+
+test("PV1-UI-05: the work-type filter narrows the contract rows without losing the standalone item", () => {
+  assert.equal(filterTasks(model).length, 2);
+  assert.deepEqual(filterTasks(model, { workType: "research" }).map((task) => task.code), ["TSK-STANDALONE"]);
+  assert.deepEqual(filterTasks(model, { workType: "task" }).map((task) => task.projectId), [model.projects[0].id]);
+  assert.equal(filterTasks(model, { workType: "epic" }).length, 0);
+  assert.equal(filterTasks(model, { workType: "research", priority: "normal" }).length, 1);
+  assert.equal(filterTasks(model, { workType: "research", status: "in_progress" }).length, 0);
+  assert.match(app, /selectField\("Work type", "work-item-type"/);
+});
+
+test("PV1-UI-05: placement never invents a project link", () => {
+  const linked = model.tasks.find((task) => task.projectId);
+  const standalone = model.tasks.find((task) => task.code === "TSK-STANDALONE");
+  assert.equal(taskPlacement(model, linked), model.projects[0].name);
+  assert.equal(taskPlacement(model, standalone, { contractSample: true }), "Standalone work item · TSK-STANDALONE");
+  assert.equal(taskPlacement(model, standalone), "No linked project");
+  assert.equal(taskPlacement(model, { projectId: "missing" }), "Project not included (missing)");
+  assert.match(app, /taskPlacement\(snapshot, task, \{ contractSample: true \}\)/);
+});
+
+test("PV1-UI-05: work types are shown as readable labels", () => {
+  assert.equal(workTypeLabel("in_progress"), "In progress");
+  assert.equal(workTypeLabel("research"), "Research");
+  assert.equal(workTypeLabel(null), "");
+  assert.equal(workTypeLabel("  "), "");
+  assert.match(app, /workTypeLabel\(task\.workType\)/);
 });
