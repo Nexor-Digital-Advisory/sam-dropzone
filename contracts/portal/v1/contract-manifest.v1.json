@@ -14,13 +14,13 @@
   ],
   "contract": {
     "path": "contracts/portal/v1/portal-contract.v1.json",
-    "bytes": 38726,
-    "sha256": "4f995711e377887189eecd13be29b61250a8e9d2cd9c18a10901b4d9fd0cbb78"
+    "bytes": 41790,
+    "sha256": "11f32d429b0a09e256dfac6f933605e71995bd293f3472f29f0bb7a4ccbe83aa"
   },
   "expectations": {
     "path": "contracts/portal/v1/fixtures/expectations.v1.json",
-    "bytes": 2497,
-    "sha256": "8085e15571252d66a080ca20ce9a420d694ac412721a19abc6e14e77601e0f85"
+    "bytes": 2869,
+    "sha256": "99380c146f4dda0c52e61609b35534a305f11182e87bada77354f76dd5d60cd1"
   },
   "fixtures": [
     {
@@ -39,9 +39,19 @@
       "sha256": "c26c3f38f8250eefa75d93614be9f24afabb5f435ac193adf78e6be035400f69"
     },
     {
+      "path": "contracts/portal/v1/fixtures/invalid/settings-health-claim.response.json",
+      "bytes": 1781,
+      "sha256": "53d2465fadac628595365e16861df4a5d346e074a73542595a58feac9b3363d1"
+    },
+    {
+      "path": "contracts/portal/v1/fixtures/invalid/settings-platform-unknown-type.response.json",
+      "bytes": 1926,
+      "sha256": "7a2fe6db9682b989247bb766988d2a8527217546f5663611c602fe61fe1115fe"
+    },
+    {
       "path": "contracts/portal/v1/fixtures/invalid/settings-secret-integration.response.json",
-      "bytes": 1410,
-      "sha256": "cd16d56170ac7f28d1ec4a4b7076ac31a619801cf3596e35f6325038aac76852"
+      "bytes": 1839,
+      "sha256": "b6f2c73ea2c3ee2df214227f53c4d60c364392424ed0268acf9e1ed1eee2f8a6"
     },
     {
       "path": "contracts/portal/v1/fixtures/invalid/supervision-unknown-ack.response.json",
@@ -95,8 +105,8 @@
     },
     {
       "path": "contracts/portal/v1/fixtures/valid/settings.response.json",
-      "bytes": 1745,
-      "sha256": "4271f6b547009a21eededda5fec479ccb389c7363f6136992c981044a0c89c6f"
+      "bytes": 2391,
+      "sha256": "17914a5f305de4c996d09c059e25ac019140e4a4630a707784f4be457a67f2d5"
     },
     {
       "path": "contracts/portal/v1/fixtures/valid/supervision.response.json",

@@ -46,6 +46,16 @@
       "contains": ["document.integrations: unexpected field (secret_reference)"]
     },
     {
+      "path": "fixtures/invalid/settings-health-claim.response.json",
+      "expect": "invalid",
+      "contains": ["document.health.status: unexpected constant"]
+    },
+    {
+      "path": "fixtures/invalid/settings-platform-unknown-type.response.json",
+      "expect": "invalid",
+      "contains": ["document.platforms[0].platform_type: unsupported value"]
+    },
+    {
       "path": "fixtures/invalid/task-update-empty.request.json",
       "expect": "invalid",
       "contains": ["document: fewer than 3 fields"]
