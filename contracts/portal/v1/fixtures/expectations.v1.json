@@ -3,6 +3,8 @@
   "fixtures": [
     { "path": "fixtures/valid/projects.response.json", "expect": "valid" },
     { "path": "fixtures/valid/tasks.response.json", "expect": "valid" },
+    { "path": "fixtures/synthetic/projects.response.json", "expect": "valid" },
+    { "path": "fixtures/synthetic/tasks.response.json", "expect": "valid" },
     { "path": "fixtures/valid/settings.response.json", "expect": "valid" },
     { "path": "fixtures/valid/supervision.response.json", "expect": "valid" },
     { "path": "fixtures/valid/usage.response.json", "expect": "valid" },
@@ -94,6 +96,16 @@
       "path": "fixtures/invalid/task-assign-actor.request.json",
       "expect": "invalid",
       "contains": ["document: unexpected field (assigned_by)"]
+    },
+    {
+      "path": "fixtures/invalid/projects-synthetic-with-observed-at.response.json",
+      "expect": "invalid",
+      "contains": ["document.provenance.observed_at: unexpected constant"]
+    },
+    {
+      "path": "fixtures/invalid/tasks-synthetic-as-snapshot.response.json",
+      "expect": "invalid",
+      "contains": ["document.provenance.mode: unexpected constant"]
     }
   ]
 }

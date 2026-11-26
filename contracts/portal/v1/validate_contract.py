@@ -1,7 +1,9 @@
 """Offline structural validation for the portal v1 contract and its fixtures.
 
 This tool reads local JSON only. It establishes neither a live connection nor
-the authority of any record that a document claims to describe.
+the authority of any record that a document claims to describe. Conditional
+rules (allOf/if/then) enforce that synthetic provenance never claims a real
+observation and that a postgresql:oms source always carries one.
 """
 
 from __future__ import annotations
@@ -52,6 +54,22 @@ def _is_type(value, expected):
     }[expected]()
 
 
+def _condition_matches(value, rule):
+    """Evaluate the const/enum/required/properties subset used by contract conditions."""
+    if "const" in rule:
+        return type(value) is type(rule["const"]) and value == rule["const"]
+    if "enum" in rule:
+        return value in rule["enum"]
+    if type(value) is dict:
+        for key in rule.get("required", ()):
+            if key not in value:
+                return False
+        for key, child in rule.get("properties", {}).items():
+            if key in value and not _condition_matches(value[key], child):
+                return False
+    return True
+
+
 def _valid_format(value, name):
     try:
         if name == "uuid":
@@ -92,6 +110,10 @@ def validate(document, def_name, contract=None):
                 raise ValueError("Only local definition references are supported")
             visit(value, contract["$defs"][ref[len(REF_PREFIX):]], path)
             return
+        for child in rule.get("allOf", ()):
+            visit(value, child, path)
+        if "if" in rule and _condition_matches(value, rule["if"]):
+            visit(value, rule.get("then", {}), path)
         expected = rule.get("type")
         if expected:
             types = expected if isinstance(expected, list) else [expected]

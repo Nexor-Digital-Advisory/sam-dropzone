@@ -65,22 +65,22 @@
     {
       "path": "contracts/portal/v1/portal-contract.v1.json",
       "role": "contract",
-      "sha256": "53f13e51125ec55d88d0a0fc0e671399daf244e9e8cd23d09eef3c33e3963242"
+      "sha256": "42cf7798660ee2548b892bf79965f655dc780ec2658d261e84e7a3226cf328cb"
     },
     {
       "path": "contracts/portal/v1/contract-manifest.v1.json",
       "role": "contract_manifest",
-      "sha256": "faeac1457f7407de7e2f8c9d99c1c35ea7405161616b6fb8d4e215b0eff97940"
+      "sha256": "3b0d1ddd8f112843a034b717e48dfb5cf10a58528830399db38fc52a3257c7a6"
     },
     {
       "path": "contracts/portal/v1/fixtures/expectations.v1.json",
       "role": "fixtures_index",
-      "sha256": "3fda75d13952701193167a993468ac44b40c7b2c800d3896cfe2c403bba022b2"
+      "sha256": "b9d86986da0ece110f8c1bdc4ab9c4c8ee1e3ee6d780a535b0e2f339f0fba85f"
     },
     {
       "path": "contracts/portal/v1/validate_contract.py",
       "role": "contract_validator",
-      "sha256": "2dd2c54087237d1d2ae23fe93965028e5d51cec92be3e9b3bc7904d13eae5b13"
+      "sha256": "295de9958cf65b9d3c91e049b45f997b7c3d59431a6a97ec9c949466d441a03e"
     },
     {
       "path": "infra/vps/migrations/proposals/portal-v1/0001_portal_v1_scoped_reads.sql",
@@ -129,6 +129,7 @@
   "notes": [
     "No index is proposed because no table statistics or query plan were observable offline.",
     "Measured timings are a regression signal for this module set, not a production SLA.",
-    "A disposable database run with distinct session identities remains required before acceptance."
+    "A disposable database run with distinct session identities remains required before acceptance.",
+    "The contract, manifest, expectations index and validator hashes were refreshed for the DATA-FIX-01 synthetic-provenance delta. No SQL, grant, role or live observation changed, and the f1bc37e fixture bytes stay pinned and untouched."
   ]
 }

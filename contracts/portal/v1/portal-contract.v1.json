@@ -25,6 +25,19 @@
         "tool, mcp and integration counts widened from integer to integer or null"
       ]
     },
+    "mock_provenance": {
+      "story": "DATA-FIX-01",
+      "source_values": ["postgresql:oms", "synthetic:fixture"],
+      "mode_values": ["snapshot", "live", "synthetic"],
+      "authorization_values": ["server_authorized_scope", "trusted_operator_projection", "none"],
+      "synthetic_rule": "A generated response declares source=synthetic:fixture, mode=synthetic, authorization=none and observed_at=null. It names no PostgreSQL observation, workspace membership or authenticated session.",
+      "real_rule": "source=postgresql:oms keeps mode snapshot or live, a real authorization and a non-null observed_at.",
+      "fixtures": [
+        "contracts/portal/v1/fixtures/synthetic/projects.response.json",
+        "contracts/portal/v1/fixtures/synthetic/tasks.response.json"
+      ],
+      "compatibility": "Additive to the unpublished portal.v1 initial release. The fixtures pinned at f1bc37e keep their bytes; a consumer building mocks reads the synthetic pair and must not infer a live observation or a session from it."
+    },
     "source_reference": {
       "path": "reference/oms/baseline_schema.sql",
       "sha256": "b1d593441bab3e30b5b8197bee5268fb51a0ae042c3a7ffe43d23adcabacddec",
@@ -572,10 +585,10 @@
       "additionalProperties": false,
       "required": ["source", "contract_version", "mode", "authorization", "scope", "observed_at", "read_only"],
       "properties": {
-        "source": { "const": "postgresql:oms" },
+        "source": { "enum": ["postgresql:oms", "synthetic:fixture"] },
         "contract_version": { "const": "portal.v1" },
-        "mode": { "enum": ["snapshot", "live"] },
-        "authorization": { "enum": ["server_authorized_scope", "trusted_operator_projection"] },
+        "mode": { "enum": ["snapshot", "live", "synthetic"] },
+        "authorization": { "enum": ["server_authorized_scope", "trusted_operator_projection", "none"] },
         "scope": {
           "type": "object",
           "additionalProperties": false,
@@ -585,9 +598,39 @@
             "workspace_id": { "type": ["string", "null"], "format": "uuid" }
           }
         },
-        "observed_at": { "type": "string", "format": "date-time" },
+        "observed_at": { "type": ["string", "null"], "format": "date-time" },
         "read_only": { "type": "boolean" }
-      }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "source": { "const": "synthetic:fixture" } }, "required": ["source"] },
+          "then": {
+            "properties": {
+              "mode": { "const": "synthetic" },
+              "authorization": { "const": "none" },
+              "observed_at": { "const": null }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "mode": { "const": "synthetic" } }, "required": ["mode"] },
+          "then": { "properties": { "source": { "const": "synthetic:fixture" } } }
+        },
+        {
+          "if": { "properties": { "source": { "const": "postgresql:oms" } }, "required": ["source"] },
+          "then": {
+            "properties": {
+              "mode": { "enum": ["snapshot", "live"] },
+              "authorization": { "enum": ["server_authorized_scope", "trusted_operator_projection"] },
+              "observed_at": { "type": "string", "format": "date-time" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "mode": { "enum": ["snapshot", "live"] } }, "required": ["mode"] },
+          "then": { "properties": { "source": { "const": "postgresql:oms" } } }
+        }
+      ]
     },
     "pagination": {
       "type": "object",
