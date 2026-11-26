@@ -147,6 +147,24 @@ def _owner_label(value: Any) -> str | None:
     return None if "@" in text else text[:120]
 
 
+def project_projection(row: Mapping[str, Any]) -> dict:
+    """The single project projection shared by reads and mutation results."""
+    return {
+        "id": row["id"],
+        "workspace_id": row["workspace_id"],
+        "portfolio_id": row.get("portfolio_id"),
+        "code": _text(row["code"], 120),
+        "name": _text(row["name"], 160),
+        "objective": _text(row.get("objective") or "", 2000),
+        "status": row["status"],
+        "priority": row["priority"],
+        "owner_principal_id": row.get("owner_principal_id"),
+        "owner_label": _owner_label(row.get("owner_label")),
+        "target_date": row.get("target_date"),
+        "updated_at": row["updated_at"],
+    }
+
+
 def _encode_cursor(row: Mapping[str, Any]) -> str:
     payload = json.dumps({"u": row["updated_at"], "i": row["id"]}, separators=(",", ":")).encode()
     return base64.urlsafe_b64encode(payload).decode().rstrip("=")
@@ -263,20 +281,7 @@ class ScopedReader:
 
     @staticmethod
     def _project_row(row: Mapping[str, Any]) -> dict:
-        return {
-            "id": row["id"],
-            "workspace_id": row["workspace_id"],
-            "portfolio_id": row.get("portfolio_id"),
-            "code": _text(row["code"], 120),
-            "name": _text(row["name"], 160),
-            "objective": _text(row.get("objective") or "", 2000),
-            "status": row["status"],
-            "priority": row["priority"],
-            "owner_principal_id": row.get("owner_principal_id"),
-            "owner_label": _owner_label(row.get("owner_label")),
-            "target_date": row.get("target_date"),
-            "updated_at": row["updated_at"],
-        }
+        return project_projection(row)
 
     @staticmethod
     def _task_row(row: Mapping[str, Any]) -> dict:

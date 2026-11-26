@@ -11,7 +11,8 @@
       "projectsQuery and tasksQuery definitions",
       "operations[].implemented_by and operations[].scope_source",
       "settingsResponse catalog_scope, health, platform inventory, totals and nullable catalog counts",
-      "attentionItem nullable priority and the usage document definitions"
+      "attentionItem nullable priority and the usage document definitions",
+      "write_rules for project create and project update"
     ],
     "source_reference": {
       "path": "reference/oms/baseline_schema.sql",
@@ -219,6 +220,17 @@
       "date-time": "RFC 3339 with an explicit UTC offset; Z is the canonical form",
       "date": "Calendar date, YYYY-MM-DD, no timezone",
       "nulls": "Every nullable field is present with null; omitted fields are invalid"
+    },
+    "write_rules": {
+      "idempotency": "Every project write carries a client-supplied key of 16 to 128 characters from A-Z a-z 0-9 . _ : ~ -. Reusing a key with a different payload is a conflict, never a silent second write.",
+      "concurrency": "projectUpdate requires expected_updated_at to equal the stored updated_at; otherwise the write fails with version_mismatch and nothing changes.",
+      "authority": "approved, active, completed, cancelled and archived are human-authority project states. Ordinary create and update cannot set them; they stay with the reviewed human decision boundary.",
+      "audit": "Each applied write appends one audit event naming only the operation and the changed field names, never their values.",
+      "functions": {
+        "project.create": "oms.create_project (proposed, not applied)",
+        "project.update": "oms.update_project (proposed, not applied)"
+      },
+      "grants": "No grant is proposed. The web runtime receives no direct table permission; effective privileges remain unknown until reviewed."
     },
     "usage_units": {
       "input_tokens": "usage_summary.input_tokens",

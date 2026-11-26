@@ -14,8 +14,8 @@
   ],
   "contract": {
     "path": "contracts/portal/v1/portal-contract.v1.json",
-    "bytes": 46203,
-    "sha256": "5c53c28404260583d648e881663bb6cf65591d2dc9bf07001c868401c80dc622"
+    "bytes": 47328,
+    "sha256": "40a6e2cf03d81f95977c81704bfb6eba72a71b742ac5201c45b4b520dd6c3464"
   },
   "expectations": {
     "path": "contracts/portal/v1/fixtures/expectations.v1.json",
