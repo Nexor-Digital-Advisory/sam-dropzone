@@ -3,12 +3,13 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="color-scheme" content="light">
+    <meta name="color-scheme" content="light dark">
     <meta name="description" content="Local read-only SAM OMS portal preview. All default data is simulated.">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
     <title>SAM OMS · Preview</title>
     <link rel="icon" href="data:,">
     <link rel="stylesheet" href="styles.css">
+    <script src="src/theme.js"></script>
     <script type="module" src="src/app.mjs"></script>
   </head>
   <body>
@@ -16,7 +17,7 @@
     <div class="app-shell">
       <aside class="sidebar" aria-label="Main navigation">
         <a class="brand" href="#overview" aria-label="SAM OMS overview">
-          <span class="brand-mark" aria-hidden="true">S<span>·</span></span>
+          <span class="brand-mark" aria-hidden="true"><img src="assets/sam-logo-original.png" alt="" width="43" height="43" decoding="async"></span>
           <span>SAM<span class="brand-subtitle">Operations workspace</span></span>
         </a>
         <p class="nav-caption">WORKSPACE</p>
@@ -45,7 +46,10 @@
         </div>
         <header class="topbar">
           <span class="breadcrumb">SAM <span aria-hidden="true">/</span> Operations</span>
-          <span class="source-label"><span class="source-dot" aria-hidden="true"></span><span id="source-label">Source: local fixture</span></span>
+          <div class="topbar-actions">
+            <span class="source-label"><span class="source-dot" aria-hidden="true"></span><span id="source-label">Source: local fixture</span></span>
+            <button class="theme-toggle" id="theme-toggle" type="button" aria-pressed="false"><span class="theme-toggle-icon" aria-hidden="true">◐</span><span class="theme-toggle-label">Dark theme</span></button>
+          </div>
         </header>
         <main id="main" tabindex="-1">
           <div class="page-heading">
