@@ -1,0 +1,77 @@
+// PV1-UI-04 regression: the projects and work-item views read the pinned portal.v1 fixtures.
+// These checks fail if the fixture bytes drift from the recorded pin, if the envelope stops
+// declaring a read-only portal.v1 projection, or if sample data is presented as accepted.
+
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { createContractFixtureAdapter, normalizeContractFixtures } from "../src/contract-fixtures.mjs";
+
+const base = new URL("../data/contract-v1/", import.meta.url);
+const readFileBuffer = (name) => readFile(new URL(name, base));
+const readJson = async (name) => JSON.parse(await readFileBuffer(name));
+const pin = await readJson("pin.json");
+const projects = await readJson("projects.response.json");
+const tasks = await readJson("tasks.response.json");
+
+test("PV1-UI-04: the DATA candidate is pinned by commit, not by a moving branch", async () => {
+  assert.match(pin.commit, /^[0-9a-f]{40}$/);
+  assert.equal(pin.contract, "portal.v1");
+  assert.equal(pin.branch, "sam/freebuff/data/pv1-data-08");
+  assert.match(pin.status, /provisional/);
+
+  for (const [name, sha256] of Object.entries(pin.fixtures)) {
+    const actual = createHash("sha256").update(await readFileBuffer(name)).digest("hex");
+    assert.equal(actual, sha256, `${name} no longer matches the pinned fixture bytes`);
+  }
+});
+
+test("PV1-UI-04: fixtures are complete, read-only portal.v1 sample responses", () => {
+  const model = normalizeContractFixtures({ pin, projects, tasks });
+  assert.equal(model.meta.mode, "contract-fixture");
+  assert.equal(model.meta.acceptedProduction, false);
+  assert.equal(model.meta.readOnly, true);
+  assert.equal(model.meta.contract.commit, pin.commit);
+  assert.deepEqual(model.meta.counts, { projects: 2, tasks: 2 });
+
+  for (const document of [projects.document, tasks.document]) {
+    assert.equal(document.contract_version, "portal.v1");
+    assert.equal(document.provenance.read_only, true);
+    assert.equal(document.provenance.mode, "snapshot");
+    assert.equal(document.counts.total, document.items.length);
+    assert.equal(document.pagination.has_more, false);
+  }
+
+  const rejects = (edit) => assert.throws(() => normalizeContractFixtures({ pin, projects: edit(projects), tasks }));
+  rejects((file) => ({ ...file, document: { ...file.document, contract_version: "portal.v2" } }));
+  rejects((file) => ({ ...file, document: { ...file.document, provenance: { ...file.document.provenance, read_only: false } } }));
+  rejects((file) => ({ ...file, document: { ...file.document, counts: { ...file.document.counts, total: 3 } } }));
+  rejects((file) => ({
+    ...file,
+    document: { ...file.document, pagination: { ...file.document.pagination, has_more: true } },
+  }));
+  assert.throws(() => normalizeContractFixtures({ pin: { ...pin, commit: "main" }, projects, tasks }));
+});
+
+test("PV1-UI-04: contract gaps stay unknown and the adapter only reads", async () => {
+  const model = normalizeContractFixtures({ pin, projects, tasks });
+  assert.deepEqual(model.projects.map((project) => project.code), ["PRJ-DEMO-A", "PRJ-DEMO-B"]);
+  assert.deepEqual(model.projects.map((project) => project.status), ["active", "blocked"]);
+  assert.equal(model.projects[1].summary, null, "an empty objective is unknown, not invented");
+
+  const standalone = model.tasks.find((task) => task.code === "TSK-STANDALONE");
+  assert.equal(standalone.projectId, null);
+  assert.equal(standalone.workType, "research");
+  assert.equal(standalone.dependencies, null);
+  assert.equal(standalone.description, null);
+
+  const adapter = createContractFixtureAdapter({ loadFixtures: async () => model });
+  const loaded = await adapter.request();
+  assert.equal(loaded.meta.mode, "contract-fixture");
+  loaded.projects[0].name = "changed by caller";
+  assert.equal((await adapter.request()).projects[0].name, model.projects[0].name);
+  assert.deepEqual(await adapter.request({ resource: "tasks", id: model.tasks[0].id }), model.tasks[0]);
+  await assert.rejects(adapter.request({ method: "POST" }));
+  await assert.rejects(adapter.request({ resource: "settings" }));
+});

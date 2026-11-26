@@ -60,8 +60,8 @@
             <div class="scenario-stamp"><span class="badge badge-preview" id="data-mode-badge">Sample data</span><span id="scenario-time">Loading local sample…</span></div>
           </div>
           <section class="source-picker" aria-labelledby="source-picker-title">
-            <div><h2 id="source-picker-title">Local data source</h2><p id="source-description">Sample data by default. Choose an authorized JSON snapshot; the file is read only in this browser.</p></div>
-            <div class="source-controls"><label class="button button-secondary file-label" for="snapshot-file">Open local JSON snapshot<input id="snapshot-file" type="file" accept=".json,application/json"></label><button class="button button-quiet" id="use-mock" type="button" hidden>Return to sample data</button></div>
+            <div><h2 id="source-picker-title">Local data source</h2><p id="source-description">Sample data by default. Load the pinned portal.v1 contract fixture, or choose an authorized JSON snapshot; every file is read only in this browser.</p></div>
+            <div class="source-controls"><button class="button button-secondary" id="use-contract" type="button">Load contract sample</button><label class="button button-secondary file-label" for="snapshot-file">Open local JSON snapshot<input id="snapshot-file" type="file" accept=".json,application/json"></label><button class="button button-quiet" id="use-mock" type="button" hidden>Return to sample data</button></div>
             <p id="import-status" class="import-status" role="status" aria-live="polite"></p>
           </section>
           <aside id="snapshot-provenance" class="snapshot-provenance" aria-label="Snapshot provenance and scope" hidden></aside>
