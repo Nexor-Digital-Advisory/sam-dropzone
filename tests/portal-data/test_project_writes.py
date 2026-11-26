@@ -6,6 +6,7 @@ is called: these tests prove what the service layer accepts, refuses and echoes.
 
 import copy
 from datetime import datetime, timedelta, timezone
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -143,7 +144,7 @@ class CreateCommandTests(unittest.TestCase):
 
     def test_plan_is_a_create_in_proposed_state(self):
         plan = plan_create(scope(), CREATE, [], idempotency_key=KEY)
-        self.assertEqual("project.create", plan["operation"])
+        self.assertEqual("create_project", plan["operation"])
         self.assertEqual("oms.create_project", plan["sql_function"])
         self.assertEqual("proposed", plan["initial_status"])
         self.assertFalse(plan["replayed"])
@@ -159,16 +160,37 @@ class CreateCommandTests(unittest.TestCase):
 
     def test_same_key_and_payload_replays_without_a_second_plan(self):
         plan = plan_create(scope(), CREATE, [], idempotency_key=KEY)
-        seen = [{"operation": "project.create", "idempotency_key": KEY,
+        seen = [{"operation": "create_project", "idempotency_key": KEY,
                  "payload_hash": plan["payload_hash"], "result": {"project_id": P2}}]
         replay = plan_create(scope(), CREATE, [], idempotency_key=KEY, seen_requests=seen)
         self.assertTrue(replay["replayed"])
         self.assertEqual({"project_id": P2}, replay["result"])
         self.assertNotIn("payload_hash", replay)
 
-    def test_same_key_with_a_different_payload_is_a_conflict(self):
+    def test_replay_ignores_rows_keyed_by_the_contract_action_name(self):
+        # api_request stores the SQL operation name, so a row keyed by
+        # "project.create" cannot be the request that this plan replays.
         plan = plan_create(scope(), CREATE, [], idempotency_key=KEY)
         seen = [{"operation": "project.create", "idempotency_key": KEY,
+                 "payload_hash": plan["payload_hash"], "result": {"project_id": P2}}]
+        fresh = plan_create(scope(), CREATE, [], idempotency_key=KEY, seen_requests=seen)
+        self.assertFalse(fresh["replayed"])
+        self.assertEqual("create_project", fresh["operation"])
+
+    def test_payload_hash_matches_the_postgres_payload_rendering(self):
+        plan = plan_create(scope(), CREATE, [], idempotency_key=KEY)
+        rendered = json.dumps(plan["payload"], sort_keys=True, separators=(", ", ": "), ensure_ascii=False)
+        expected = hashlib.sha256(("create_project\x1f" + rendered).encode("utf-8")).hexdigest()
+        self.assertEqual(expected, plan["payload_hash"])
+
+    def test_signature_secrets_are_never_accepted_as_fields(self):
+        with self.assertRaises(WriteError) as raised:
+            normalize_create(scope(), dict(CREATE, api_key="x"))
+        self.assertEqual("unknown_field", raised.exception.code)
+
+    def test_same_key_with_a_different_payload_is_a_conflict(self):
+        plan = plan_create(scope(), CREATE, [], idempotency_key=KEY)
+        seen = [{"operation": "create_project", "idempotency_key": KEY,
                  "payload_hash": plan["payload_hash"], "result": {}}]
         with self.assertRaises(WriteError) as raised:
             plan_create(scope(), dict(CREATE, name="Other name"), [], idempotency_key=KEY, seen_requests=seen)
@@ -230,7 +252,7 @@ class UpdateCommandTests(unittest.TestCase):
 
     def test_update_replay_returns_the_stored_result(self):
         plan = plan_update(scope(), UPDATE, PROJECT, idempotency_key="portal-project-update-01")
-        seen = [{"operation": "project.update", "idempotency_key": "portal-project-update-01",
+        seen = [{"operation": "update_project", "idempotency_key": "portal-project-update-01",
                  "payload_hash": plan["payload_hash"], "result": {"project_id": P1}}]
         replay = plan_update(scope(), UPDATE, PROJECT, idempotency_key="portal-project-update-01",
                              seen_requests=seen)
