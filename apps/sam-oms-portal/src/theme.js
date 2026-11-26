@@ -42,7 +42,16 @@
         /* Presentation preference only; the page keeps working without storage. */
       }
     }
+    document.dispatchEvent(new CustomEvent("sam:themechange", { detail: { theme } }));
   }
+
+  /* Presentation-only handle so a settings surface can reuse the same switch logic. */
+  window.SAMTheme = Object.freeze({
+    current: currentTheme,
+    set: function (theme) {
+      if (theme === "dark" || theme === "light") applyTheme(theme, true);
+    },
+  });
 
   applyTheme(storedTheme() || systemTheme(), false);
 

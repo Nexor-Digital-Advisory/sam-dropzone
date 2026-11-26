@@ -29,6 +29,9 @@
           <a href="#approvals" data-view="approvals"><span aria-hidden="true">⊡</span>Approvals & blockers</a>
           <a href="#communications" data-view="communications"><span aria-hidden="true">◌</span>Communications</a>
           <a href="#changes" data-view="changes"><span aria-hidden="true">↳</span>Change log</a>
+          <span class="nav-divider" aria-hidden="true"></span>
+          <a href="https://app.notion.com/p/41ed2390f50881a7bc52f55967d80d29" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">↗</span>Knowledge Hub<span class="sr-only"> (opens the Notion Knowledge Library in a new tab)</span></a>
+          <a href="#settings" data-view="settings"><span aria-hidden="true">⚙</span>Settings</a>
         </nav>
         <div class="sidebar-note">
           <span class="eyebrow">PORTAL SCOPE</span>
@@ -71,6 +74,36 @@
         </main>
         <footer class="page-footer"><span>SAM OMS · Local preview</span><span id="footer-source">Sample view · no OMS connection</span></footer>
       </div>
+
+      <aside class="quick-rail" aria-labelledby="quick-rail-title">
+        <div class="rail-section">
+          <h2 class="rail-title" id="quick-rail-title">Quick actions</h2>
+          <p class="rail-subtitle">Local navigation only. Nothing is executed.</p>
+          <nav class="rail-nav" aria-label="Quick views">
+            <a href="#overview">Command center</a>
+            <a href="#projects">Projects</a>
+            <a href="#tasks">Tasks &amp; backlog</a>
+            <a href="#approvals">Needs your attention</a>
+            <a href="#settings">Settings</a>
+          </nav>
+        </div>
+        <div class="rail-section">
+          <h2 class="rail-title">Knowledge</h2>
+          <a class="rail-external" href="https://app.notion.com/p/41ed2390f50881a7bc52f55967d80d29" target="_blank" rel="noopener noreferrer">Knowledge Hub<span aria-hidden="true"> ↗</span><span class="sr-only"> (opens the Notion Knowledge Library in a new tab)</span></a>
+          <p class="rail-note">Opens the SAM Knowledge Library in Notion. This portal does not copy or index it.</p>
+        </div>
+        <div class="rail-section">
+          <h2 class="rail-title">Pending in V1</h2>
+          <ul class="rail-pending">
+            <li><span>Calendar</span><span class="badge badge-neutral">Pending</span></li>
+            <li><span>Skills library</span><span class="badge badge-neutral">Pending</span></li>
+            <li><span>Governance</span><span class="badge badge-neutral">Pending</span></li>
+            <li><span>Configuration</span><span class="badge badge-neutral">Pending</span></li>
+          </ul>
+          <p class="rail-note">Listed for scope clarity: no route, data or control exists in this preview.</p>
+        </div>
+        <p class="rail-footnote">Read only · no OMS connection</p>
+      </aside>
     </div>
     <dialog id="task-dialog" aria-labelledby="task-dialog-title">
       <div class="dialog-header"><span class="eyebrow" id="detail-source-label">DETAIL · SAMPLE DATA</span><button id="close-dialog" class="icon-button" type="button" aria-label="Close task details">×</button></div>
