@@ -3,11 +3,12 @@ import { createContractFixtureAdapter } from "./contract-fixtures.mjs";
 import { STATUS, PRIORITY, filterTasks, projectSummary, portalSummary, taskDetail, safeHttpUrl, formatDate, isDecisionPending } from "./model.mjs";
 import { readSnapshotFile } from "./snapshot.mjs";
 import { filterProjects } from "./projects.mjs";
+import { pageWorkItems, isOverdue, ownerText } from "./work-items.mjs";
 
 const VIEWS = {
   overview: { title: "A shared view of work", kicker: "COMMAND CENTER", description: "Projects, tasks and pending decisions in a sample workspace." },
   projects: { title: "Projects", kicker: "CONTEXT & PROGRESS", description: "Scope, owners and progress calculated from sample tasks." },
-  tasks: { title: "Tasks & backlog", kicker: "WORK TO REVIEW", description: "Filter the workspace and inspect each task. All records are fictional." },
+  tasks: { title: "Work items", kicker: "WORK TO REVIEW", description: "Filter the workspace and inspect each work item. All records are fictional." },
   agents: { title: "Agents", kicker: "SAMPLE ASSIGNMENTS", description: "Sample roles and tasks. No agents are connected to this preview." },
   approvals: { title: "Approvals & blockers", kicker: "HUMAN ATTENTION", description: "Sample decisions and dependencies that require review outside this portal." },
   communications: { title: "Communications", kicker: "SHARED CONTEXT", description: "Fictional coordination notes. This view does not send messages." },
@@ -37,6 +38,7 @@ let currentView;
 let taskFilters = { query: "", status: "all", projectId: "all", priority: "all" };
 let projectFilters = { query: "", status: "all", priority: "all" };
 let projectDialogReturnFocus;
+let workItemsVisible = 5;
 let importSequence = 0;
 
 function isSnapshot() { return snapshot?.meta.mode === "snapshot"; }
@@ -360,6 +362,7 @@ function projectOptions() {
 }
 
 function tasksView() {
+  if (isContractSample()) return contractWorkItemsView();
   const fragment = document.createDocumentFragment();
   const toolbar = el("div", "filter-panel");
   const searchField = el("div", "filter-field search-field");
@@ -417,6 +420,124 @@ function taskRow(task) {
   const due = el("div", "task-row-due");
   due.append(el("span", "field-label", copy("Target date · sample", "Recorded target date")), dateLabel(task.dueAt, true));
   row.append(title, state, owner, due);
+  return row;
+}
+
+function contractWorkItemsView() {
+  const fragment = document.createDocumentFragment();
+  fragment.append(note(`Synthetic portal.v1 work items fixture. The contract is provisional (pinned ${snapshot.meta.contract.commit.slice(0, 7)}): DATA is not accepted and real reads stay blocked until SVC-03. No My tasks or My team scope is available from a fixture; those views require server-authorized scope.`, "amber"));
+
+  const statusOrder = ["all", ...[...new Set(snapshot.tasks.map((task) => task.status))]];
+  const tabs = el("div", "status-tabs");
+  tabs.setAttribute("role", "group");
+  tabs.setAttribute("aria-label", "Filter work items by status");
+  const tabButtons = new Map();
+  for (const status of statusOrder) {
+    const label = status === "all" ? "All" : (STATUS[status]?.label ?? status);
+    const total = status === "all" ? snapshot.tasks.length : snapshot.tasks.filter((task) => task.status === status).length;
+    const tab = button(`${label} · ${total}`, () => { taskFilters.status = status; workItemsVisible = 5; update(); }, "status-tab");
+    tab.dataset.status = status;
+    tabButtons.set(status, tab);
+    tabs.append(tab);
+  }
+
+  const toolbar = el("div", "filter-panel work-items-toolbar");
+  const searchField = el("div", "filter-field search-field");
+  const label = el("label", "", "Search work items");
+  label.htmlFor = "work-item-search";
+  const search = el("input");
+  search.type = "search";
+  search.id = "work-item-search";
+  search.placeholder = "Title, ID, owner, project or type…";
+  search.value = taskFilters.query;
+  search.maxLength = 250;
+  search.autocomplete = "off";
+  search.addEventListener("input", () => { taskFilters.query = search.value; workItemsVisible = 5; update(); });
+  searchField.append(label, search);
+  toolbar.append(
+    searchField,
+    selectField("Project", "work-item-project", projectOptions(), taskFilters.projectId, (value) => { taskFilters.projectId = value; workItemsVisible = 5; update(); }),
+    selectField("Priority", "work-item-priority", [["all", "All priorities"], ...Object.entries(PRIORITY).map(([key, value]) => [key, value.label])], taskFilters.priority, (value) => { taskFilters.priority = value; workItemsVisible = 5; update(); }),
+    button("Clear filters", reset, "button button-quiet filter-reset"),
+  );
+
+  const results = el("section", "panel tasks-panel");
+  const resultHeader = el("div", "result-header work-items-header");
+  const count = el("h2");
+  const context = el("p", "project-context small muted");
+  resultHeader.append(count, context);
+  const scroll = el("div", "table-scroll");
+  const table = el("table", "work-items-table");
+  const caption = el("caption", "sr-only", "Work items included in the pinned portal.v1 fixture");
+  const thead = el("thead");
+  const headRow = el("tr");
+  for (const column of ["Work item", "Project", "Status", "Priority", "Owner", "Target", "Updated"]) {
+    const cell = el("th", "", column);
+    cell.scope = "col";
+    headRow.append(cell);
+  }
+  thead.append(headRow);
+  const tbody = el("tbody");
+  table.append(caption, thead, tbody);
+  scroll.append(table);
+  const empty = emptyState("No work items match these filters", "Clear the filters to return to the full pinned fixture page.", button("Clear filters", reset));
+  const footer = el("div", "table-footer");
+  const shown = el("p", "small muted");
+  const more = button("Show 5 more", () => { workItemsVisible += 5; update(); }, "button button-secondary");
+  const end = el("p", "small muted", "End of this fixture page.");
+  footer.append(shown, more, end);
+  results.append(resultHeader, scroll, footer, empty);
+  fragment.append(tabs, toolbar, results);
+  update();
+  return fragment;
+
+  function reset() {
+    taskFilters = { query: "", status: "all", projectId: "all", priority: "all" };
+    workItemsVisible = 5;
+    search.value = "";
+    toolbar.querySelectorAll("select").forEach((select) => { select.value = "all"; });
+    update();
+    search.focus();
+  }
+
+  function update() {
+    const tasks = filterTasks(snapshot, taskFilters);
+    const page = pageWorkItems(tasks, workItemsVisible);
+    count.textContent = `${tasks.length} of ${snapshot.tasks.length} work items · ${snapshot.meta.counts.tasks} in the fixture`;
+    context.textContent = taskFilters.projectId === "all"
+      ? "All projects in this fixture"
+      : `Project filter: ${projectName(taskFilters.projectId)} · context preserved`;
+    for (const [status, tab] of tabButtons) tab.setAttribute("aria-pressed", String(taskFilters.status === status));
+    tbody.replaceChildren(...page.rows.map(workItemRow));
+    scroll.hidden = tasks.length === 0;
+    empty.hidden = tasks.length > 0;
+    footer.hidden = tasks.length === 0;
+    shown.textContent = `${page.rows.length} of ${tasks.length} shown · page size 5`;
+    more.hidden = page.remaining === 0;
+    end.hidden = page.remaining > 0;
+    announcement.textContent = `${tasks.length} work items in the pinned portal.v1 fixture match the filters. ${page.rows.length} shown.`;
+  }
+}
+
+function workItemRow(task) {
+  const row = el("tr");
+  const title = el("th");
+  title.scope = "row";
+  title.append(el("span", "record-id", task.code ?? task.id), taskButton(task), el("span", "small muted work-type", task.workType ?? "Work type unknown"));
+  const project = el("td", "", task.projectId ? projectName(task.projectId) : "No project (standalone)");
+  const status = el("td");
+  status.append(badge(task.status));
+  const priority = el("td");
+  priority.append(badge(task.priority, PRIORITY));
+  const owner = el("td", "", ownerText(task.owner));
+  const target = el("td");
+  if (task.dueAt) {
+    target.append(dateLabel(task.dueAt));
+    if (isOverdue(task.dueAt)) target.append(document.createTextNode(" "), el("span", "badge badge-red", "Overdue"));
+  } else target.append(el("span", "muted", "No target date"));
+  const updated = el("td");
+  updated.append(dateLabel(task.updatedAt));
+  row.append(title, project, status, priority, owner, target, updated);
   return row;
 }
 
@@ -619,14 +740,23 @@ function showTask(id) {
   title.tabIndex = -1;
   const badges = el("div", "detail-badges");
   badges.append(badge(task.status), badge(task.priority, PRIORITY));
+  if (isContractSample()) badges.append(el("span", "badge badge-neutral", task.workType ?? "Work type unknown"));
   document.querySelector("#detail-source-label").textContent = detailSourceLabel();
-  body.replaceChildren(el("p", "record-id", task.id), title, badges, el("p", "detail-description", known(task.description, "Description not exported in this read contract.")));
+  body.replaceChildren(el("p", "record-id", task.id), title, badges, el("p", "detail-description", known(task.description, isContractSample() ? "Description is not part of the portal.v1 task document." : "Description not exported in this read contract.")));
   const metadata = el("dl", "metadata detail-metadata");
   addDefinition(metadata, "Project", project?.name ?? projectName(task.projectId));
   addDefinition(metadata, "Owner", known(task.owner));
   addDefinition(metadata, copy("Sample agent", "Assigned agent"), agent?.name ?? copy("No assigned agent", "Assignment link not exported"));
-  addDefinition(metadata, copy("Sample target date", "Recorded target date"), dateLabel(task.dueAt, true));
+  const targetValue = el("span");
+  targetValue.append(dateLabel(task.dueAt, !isContractSample()));
+  if (isContractSample() && isOverdue(task.dueAt)) targetValue.append(document.createTextNode(" "), el("span", "badge badge-red", "Overdue"));
+  addDefinition(metadata, copy("Sample target date", "Recorded target date"), targetValue);
   addDefinition(metadata, copy("Latest sample update", "Latest recorded update"), dateLabel(task.updatedAt));
+  if (isContractSample()) {
+    addDefinition(metadata, "Work type", task.workType ?? "Work type unknown");
+    addDefinition(metadata, "Assignment", "Not part of the portal.v1 task document — unknown, not unassigned");
+    addDefinition(metadata, "Phase", "Not part of the portal.v1 task document — unknown");
+  }
   body.append(metadata);
   body.append(el("h3", "small-heading", "Dependencies"));
   if (dependencies?.length) {
@@ -637,7 +767,9 @@ function showTask(id) {
       list.append(row);
     });
     body.append(list);
-  } else body.append(el("p", "muted", dependencies === null ? "Dependencies were not exported; their absence does not mean none exist." : "No dependencies recorded in the sample workspace."));
+  } else body.append(el("p", "muted", dependencies === null
+    ? (isContractSample() ? "Dependencies are not part of the portal.v1 task document; absence is unknown, not none." : "Dependencies were not exported; their absence does not mean none exist.")
+    : "No dependencies recorded in the sample workspace."));
   body.append(el("h3", "small-heading", "Human review and blockers"));
   if (decisions.length) {
     const list = el("ul", "detail-list");
@@ -647,7 +779,9 @@ function showTask(id) {
       list.append(row);
     });
     body.append(list);
-  } else body.append(el("p", "muted", copy("No related decisions in this sample.", "No related blockers included. Per-task approval links are not exported.")));
+  } else body.append(el("p", "muted", isContractSample()
+    ? "Reviews and blockers are not part of the portal.v1 task document; none are shown."
+    : copy("No related decisions in this sample.", "No related blockers included. Per-task approval links are not exported.")));
   body.append(el("h3", "small-heading", copy("Sample references", "References")));
   if (task.evidence?.length) {
     const list = el("ul", "evidence-list");
@@ -664,7 +798,9 @@ function showTask(id) {
       list.append(row);
     });
     body.append(list);
-  } else body.append(el("p", "muted", copy("No references in the fixture. No real evidence has been accessed.", "Evidence not exported. No external document has been accessed.")));
+  } else body.append(el("p", "muted", isContractSample()
+    ? "Evidence is not part of the portal.v1 task document; absence is unknown, not none."
+    : copy("No references in the fixture. No real evidence has been accessed.", "Evidence not exported. No external document has been accessed.")));
   if (!dialog.open) {
     returnFocus = document.activeElement;
     dialog.showModal();
@@ -683,6 +819,7 @@ function render({ focus = false } = {}) {
     if (projectId && snapshot.projects.some((project) => project.id === projectId)) {
       taskFilters = { query: "", status: "all", projectId, priority: "all" };
     } else if (changedView || query) taskFilters = { query: "", status: "all", projectId: "all", priority: "all" };
+    workItemsVisible = 5;
   }
   currentView = view;
   const definition = VIEWS[view];
