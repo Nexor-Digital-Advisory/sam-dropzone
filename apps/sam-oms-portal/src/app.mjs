@@ -1,4 +1,5 @@
 import { createMockReadAdapter } from "./data.mjs";
+import { createContractFixtureAdapter } from "./contract-fixtures.mjs";
 import { STATUS, PRIORITY, filterTasks, projectSummary, portalSummary, taskDetail, safeHttpUrl, formatDate, isDecisionPending } from "./model.mjs";
 import { readSnapshotFile } from "./snapshot.mjs";
 
@@ -16,7 +17,9 @@ const VIEWS = {
 const content = document.querySelector("#content");
 const announcement = document.querySelector("#announcement");
 const dialog = document.querySelector("#task-dialog");
-const adapter = createMockReadAdapter();
+const localAdapter = createMockReadAdapter();
+const contractAdapter = createContractFixtureAdapter();
+let adapter = localAdapter;
 const snapshotDescriptions = {
   overview: "A local snapshot selected by the operator. This is not live information.",
   projects: "Projects included in the snapshot. Fields not exported are marked as unknown.",
@@ -34,7 +37,12 @@ let taskFilters = { query: "", status: "all", projectId: "all", priority: "all" 
 let importSequence = 0;
 
 function isSnapshot() { return snapshot?.meta.mode === "snapshot"; }
+function isContractSample() { return snapshot?.meta.mode === "contract-fixture"; }
 function copy(mock, captured) { return isSnapshot() ? captured : mock; }
+function detailSourceLabel() {
+  if (isContractSample()) return "DETAIL · CONTRACT SAMPLE · PROVISIONAL";
+  return copy("DETAIL · SAMPLE DATA", "DETAIL · LOCAL SNAPSHOT · NOT LIVE");
+}
 function known(value, fallback = "Not included in the snapshot") { return value ?? fallback; }
 
 function el(tag, className, text) {
@@ -193,11 +201,26 @@ function projectsView() {
     const card = el("article", "panel project-card");
     const top = el("div", "row-heading");
     top.append(el("span", `project-icon project-color-${index % 3}`, String(index + 1).padStart(2, "0")), badge(project.status));
-    card.append(top, el("p", "record-id", project.code ?? project.id), el("h2", "", project.name), el("p", "project-description", known(project.summary, "Description not exported in this read contract.")));
+    if (project.priority) top.append(badge(project.priority, PRIORITY));
+    card.append(top, el("p", "record-id", project.code ?? project.id), el("h2", "", project.name), el("p", "project-description", known(project.summary, "Objective not included in this read contract.")));
     const details = el("dl", "metadata");
     addDefinition(details, "Phase", known(project.phase));
     addDefinition(details, "Owner", known(project.owner));
+    if (project.targetDate !== undefined) {
+      addDefinition(details, "Target date", project.targetDate ? dateLabel(project.targetDate, true) : "No target date set");
+    }
     card.append(details, progress(summary.completion, `${summary.done} of ${summary.total} completed tasks`));
+    const workItems = snapshot.tasks.filter((task) => task.projectId === project.id);
+    card.append(el("h3", "small-heading", `Work items · ${workItems.length}`));
+    if (workItems.length) {
+      const list = el("ul", "detail-list");
+      for (const task of workItems) {
+        const row = el("li");
+        row.append(taskButton(task), badge(task.status));
+        list.append(row);
+      }
+      card.append(list);
+    } else card.append(el("p", "muted", "No work items included for this project in this source."));
     const stats = el("div", "project-stats");
     stats.append(el("span", "", `${summary.pendingDecisions} pending decisions ${copy("", "included")}`), el("span", "", `${summary.blocked} blocked tasks ${copy("", "included")}`));
     const footer = el("div", "card-footer");
@@ -207,7 +230,11 @@ function projectsView() {
     card.append(stats, updated, footer);
     grid.append(card);
   });
-  return snapshot.projects.length ? grid : emptyState("No projects included", "No projects have been exported in this scope.");
+  if (!snapshot.projects.length) return emptyState("No projects included", "No projects have been exported in this scope.");
+  if (!isContractSample()) return grid;
+  const fragment = document.createDocumentFragment();
+  fragment.append(note(`Synthetic portal.v1 projects fixture. The contract is provisional (pinned ${snapshot.meta.contract.commit.slice(0, 7)}): DATA is not accepted and no read reaches the OMS until SVC-03.`, "amber"), grid);
+  return fragment;
 }
 
 function selectField(labelText, id, options, value, onChange) {
@@ -439,7 +466,9 @@ function settingsView() {
   const source = panel("Data source", "Declared source behind every view");
   const sourceBody = el("div", "settings-body");
   const sourceList = el("dl", "metadata");
-  addDefinition(sourceList, "Mode", copy("Sample fixture", "Local snapshot selected by the operator"));
+  addDefinition(sourceList, "Mode", isContractSample()
+    ? `Contract sample · portal.v1 pinned ${snapshot.meta.contract.commit.slice(0, 7)} · provisional`
+    : copy("Sample fixture", "Local snapshot selected by the operator"));
   addDefinition(sourceList, "Records in scope", `${snapshot.projects.length} projects · ${snapshot.tasks.length} tasks · ${snapshot.approvals.length} decisions`);
   addDefinition(sourceList, "Writes", "Disabled. This preview never changes the OMS.");
   sourceBody.append(sourceList, link("Change the local source in the workspace →", "#overview"));
@@ -489,7 +518,7 @@ function showTask(id) {
   title.tabIndex = -1;
   const badges = el("div", "detail-badges");
   badges.append(badge(task.status), badge(task.priority, PRIORITY));
-  document.querySelector("#detail-source-label").textContent = copy("DETAIL · SAMPLE DATA", "DETAIL · LOCAL SNAPSHOT · NOT LIVE");
+  document.querySelector("#detail-source-label").textContent = detailSourceLabel();
   body.replaceChildren(el("p", "record-id", task.id), title, badges, el("p", "detail-description", known(task.description, "Description not exported in this read contract.")));
   const metadata = el("dl", "metadata detail-metadata");
   addDefinition(metadata, "Project", project?.name ?? projectName(task.projectId));
@@ -573,17 +602,31 @@ function render({ focus = false } = {}) {
 
 function updateSource() {
   const captured = isSnapshot();
-  document.querySelector("#preview-badge").textContent = captured ? "◈ Preview · local snapshot" : "◈ Preview · sample data";
-  document.querySelector("#preview-source-note").textContent = captured ? "Local snapshot selected by the operator. This is not live information." : "Local fixture. This does not represent the current OMS state.";
-  document.querySelector("#source-label").textContent = captured ? "Declared source: PostgreSQL OMS · local file" : "Source: local fixture";
-  document.querySelector("#data-mode-badge").textContent = captured ? "Snapshot · read only" : "Sample data";
+  const contract = isContractSample();
+  const shortCommit = contract ? snapshot.meta.contract.commit.slice(0, 7) : null;
+  document.querySelector("#preview-badge").textContent = contract ? "◈ Preview · contract sample" : captured ? "◈ Preview · local snapshot" : "◈ Preview · sample data";
+  document.querySelector("#preview-source-note").textContent = contract
+    ? `Synthetic portal.v1 fixtures pinned at ${shortCommit}. The DATA contract is provisional and not accepted; this is not live information.`
+    : captured ? "Local snapshot selected by the operator. This is not live information." : "Local fixture. This does not represent the current OMS state.";
+  document.querySelector("#source-label").textContent = contract
+    ? `Source: portal.v1 fixtures · ${shortCommit}`
+    : captured ? "Declared source: PostgreSQL OMS · local file" : "Source: local fixture";
+  document.querySelector("#data-mode-badge").textContent = contract ? "Contract sample" : captured ? "Snapshot · read only" : "Sample data";
   document.querySelector("#scenario-time").textContent = `${captured ? "Captured" : "Scenario date"}: ${formatDate(snapshot.meta.generatedAt)} · London`;
-  document.querySelector("#footer-source").textContent = captured ? "Local snapshot · no live OMS connection" : "Sample view · no OMS connection";
-  document.querySelector("#detail-source-label").textContent = captured ? "DETAIL · LOCAL SNAPSHOT" : "DETAIL · SAMPLE DATA";
-  document.querySelector("#use-mock").hidden = !captured;
+  document.querySelector("#footer-source").textContent = contract
+    ? "Contract sample · no OMS connection"
+    : captured ? "Local snapshot · no live OMS connection" : "Sample view · no OMS connection";
+  document.querySelector("#detail-source-label").textContent = detailSourceLabel();
+  document.querySelector("#use-mock").hidden = !(captured || contract);
   const provenance = document.querySelector("#snapshot-provenance");
   provenance.replaceChildren();
-  provenance.hidden = !captured;
+  provenance.hidden = !(captured || contract);
+  if (contract) {
+    provenance.append(el("strong", "", "Provisional portal.v1 contract fixtures · sample only"));
+    provenance.append(el("p", "", `Pinned commit ${snapshot.meta.contract.commit}, declared from ${snapshot.meta.contract.branch}. The schema contract is ${snapshot.meta.contract.schema}; the branch is not followed and no newer revision is read.`));
+    provenance.append(el("p", "", `${snapshot.meta.counts.projects} projects and ${snapshot.meta.counts.tasks} work items in the fixture. Every identifier is synthetic; no record was read from the OMS.`));
+    provenance.append(el("p", "", "DATA is not accepted and SVC-03 is pending, so real reads stay disabled. Fields the fixture omits are shown as not included rather than assumed."));
+  }
   if (captured) {
     provenance.append(el("strong", "", snapshot.meta.scope.label));
     provenance.append(el("p", "", "Provenance is declared by the file; validation does not certify origin, authorization or freshness. No production release has been accepted."));
@@ -607,7 +650,7 @@ async function load() {
     if (sequence !== importSequence) return;
     snapshot = undefined;
     document.querySelector("#scenario-time").textContent = "Local fixture unavailable · no OMS connection";
-    const error = emptyState("Could not load the local sample", "Open this folder through the local preview server. OMS has not been contacted.", button("Retry local load", load));
+    const error = emptyState("Could not load this local source", "Open this folder through the local preview server. OMS has not been contacted.", button("Retry local load", load));
     content.replaceChildren(error);
     content.setAttribute("aria-busy", "false");
     announcement.textContent = "Could not load the local fixture. No OMS data is available.";
@@ -633,7 +676,17 @@ document.querySelector("#snapshot-file").addEventListener("change", async (event
     if (sequence === importSequence) status.textContent = "File rejected: unsupported structure, scope or size. The previous source is preserved.";
   } finally { event.target.value = ""; }
 });
-document.querySelector("#use-mock").addEventListener("click", load);
+document.querySelector("#use-contract").addEventListener("click", () => {
+  if (isContractSample()) return;
+  if (dialog.open) dialog.close();
+  adapter = contractAdapter;
+  load();
+});
+document.querySelector("#use-mock").addEventListener("click", () => {
+  if (dialog.open) dialog.close();
+  adapter = localAdapter;
+  load();
+});
 document.querySelector("#close-dialog").addEventListener("click", () => dialog.close());
 document.querySelector("#close-dialog-bottom").addEventListener("click", () => dialog.close());
 dialog.addEventListener("close", () => { if (returnFocus?.isConnected) returnFocus.focus(); });
