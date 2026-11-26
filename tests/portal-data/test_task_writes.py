@@ -621,7 +621,8 @@ class ContractTests(unittest.TestCase):
         self.assertIn("append-only", rules["criteria"])
         self.assertIn("one active assignment", rules["assignment"])
         self.assertIn("proposed, not applied", rules["functions"]["task.assign"])
-        self.assertIn("task_write_rules", CONTRACT["x-sam"]["additive_changes_pending_review"][-1])
+        pending = CONTRACT["x-sam"]["pre_release_changes_pending_review"]["additive_optional"]
+        self.assertTrue(any("task_write_rules" in item for item in pending))
 
     def test_module_performs_no_io(self):
         source = (ADAPTER / "task_writes.py").read_text(encoding="utf-8")

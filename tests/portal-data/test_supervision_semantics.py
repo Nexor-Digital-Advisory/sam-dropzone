@@ -351,8 +351,10 @@ class SupervisionContractTests(unittest.TestCase):
             self.assertIn(source.split(".", 1)[1], columns)
 
     def test_additions_are_declared_pending_consumer_review(self):
-        pending = CONTRACT["x-sam"]["additive_changes_pending_review"]
+        pending = CONTRACT["x-sam"]["pre_release_changes_pending_review"]["additive_optional"]
         self.assertTrue(any("usage" in item for item in pending))
+        widenings = CONTRACT["x-sam"]["pre_release_changes_pending_review"]["consumer_visible_widenings"]
+        self.assertTrue(any("priority" in item for item in widenings))
 
     def test_module_performs_no_io(self):
         source = (ADAPTER / "supervision.py").read_text(encoding="utf-8")

@@ -65,12 +65,12 @@
     {
       "path": "contracts/portal/v1/portal-contract.v1.json",
       "role": "contract",
-      "sha256": "bc1801b1517942f4a02eee085726cce8b2bb0c64e24cd993081bfcebd58e8bf3"
+      "sha256": "53f13e51125ec55d88d0a0fc0e671399daf244e9e8cd23d09eef3c33e3963242"
     },
     {
       "path": "contracts/portal/v1/contract-manifest.v1.json",
       "role": "contract_manifest",
-      "sha256": "68b997449827a08ed87695e8de7886d8f74bda7a3f596be90ffb9ab7a47f8abf"
+      "sha256": "faeac1457f7407de7e2f8c9d99c1c35ea7405161616b6fb8d4e215b0eff97940"
     },
     {
       "path": "contracts/portal/v1/fixtures/expectations.v1.json",

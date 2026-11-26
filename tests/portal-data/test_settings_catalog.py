@@ -303,8 +303,8 @@ class CatalogContractTests(unittest.TestCase):
                 self.assertEqual(["catalog_rows", "unavailable"], definition["properties"]["basis"]["enum"])
 
     def test_additions_are_declared_pending_consumer_review(self):
-        pending = CONTRACT["x-sam"]["additive_changes_pending_review"]
-        self.assertTrue(any("settingsResponse" in item for item in pending))
+        required = CONTRACT["x-sam"]["pre_release_changes_pending_review"]["required_field_additions"]
+        self.assertTrue(any("settingsResponse" in item for item in required))
 
 
 if __name__ == "__main__":

@@ -7,14 +7,24 @@
     "contract_version": "portal.v1",
     "status": "READY FOR REVIEW",
     "authority": "This file is the only authority for portal field names, enumerations and limits. Consumers must not define independent copies; a breaking change requires a new contract version.",
-    "additive_changes_pending_review": [
-      "projectsQuery and tasksQuery definitions",
-      "operations[].implemented_by and operations[].scope_source",
-      "settingsResponse catalog_scope, health, platform inventory, totals and nullable catalog counts",
-      "attentionItem nullable priority and the usage document definitions",
-      "write_rules for project create and project update",
-      "task_write_rules, taskCriteriaPublish, taskAssignment and the task.criteria.publish operation"
-    ],
+    "pre_release_changes_pending_review": {
+      "basis": "portal.v1 is not yet published: every listed consumer is unbuilt or reads its own snapshot mirror, so these changes belong to the initial release, not to an amendment of a shipped v1.",
+      "additive_optional": [
+        "projectsQuery and tasksQuery definitions",
+        "operations[].implemented_by and operations[].scope_source",
+        "usage document definitions",
+        "write_rules for project create and project update",
+        "task_write_rules, taskCriteriaPublish, taskAssignment and the task.criteria.publish operation"
+      ],
+      "required_field_additions": [
+        "settingsResponse requires catalog_scope, health, environments_total, environments_truncated, platforms, platforms_total and platforms_truncated",
+        "toolCounts, mcpCounts and integrationCounts require basis, and integrationCounts requires other_scope_count"
+      ],
+      "consumer_visible_widenings": [
+        "attentionItem.priority accepts null",
+        "tool, mcp and integration counts widened from integer to integer or null"
+      ]
+    },
     "source_reference": {
       "path": "reference/oms/baseline_schema.sql",
       "sha256": "b1d593441bab3e30b5b8197bee5268fb51a0ae042c3a7ffe43d23adcabacddec",

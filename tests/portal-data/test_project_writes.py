@@ -367,7 +367,8 @@ class ContractTests(unittest.TestCase):
         self.assertEqual("oms.update_project (proposed, not applied)", rules["functions"]["project.update"])
         self.assertIn("unknown", rules["grants"])
         self.assertIn("version_mismatch", rules["concurrency"])
-        self.assertTrue(any("write_rules" in item for item in CONTRACT["x-sam"]["additive_changes_pending_review"]))
+        pending = CONTRACT["x-sam"]["pre_release_changes_pending_review"]["additive_optional"]
+        self.assertTrue(any("write_rules" in item for item in pending))
 
     def test_module_performs_no_io(self):
         source = (ADAPTER / "project_writes.py").read_text(encoding="utf-8")

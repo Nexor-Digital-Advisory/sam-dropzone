@@ -444,7 +444,7 @@ class ContractAddendumTests(unittest.TestCase):
                 self.assertEqual(MAX_LIMIT, definition["properties"]["limit"]["maximum"])
 
     def test_additions_are_declared_pending_consumer_review(self):
-        pending = CONTRACT["x-sam"]["additive_changes_pending_review"]
+        pending = CONTRACT["x-sam"]["pre_release_changes_pending_review"]["additive_optional"]
         self.assertTrue(any("projectsQuery" in item for item in pending))
         self.assertTrue(pending)
 
