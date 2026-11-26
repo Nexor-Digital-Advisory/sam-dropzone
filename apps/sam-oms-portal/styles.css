@@ -367,7 +367,22 @@ dialog::backdrop { background: var(--backdrop-color); }
 .dialog-footer { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 17px 26px; border-top: 1px solid var(--border); background: var(--surface-raised); border-radius: 0 0 14px 14px; }
 .dialog-footer > span { max-width: 330px; font-size: 10px; color: var(--text-muted); }
 .dialog-footer button { flex-shrink: 0; }
+.contract-toolbar { margin-bottom: 20px; }
+.contract-result-header { border: 1px solid var(--border); border-bottom: 0; border-radius: 9px 9px 0 0; background: var(--surface); }
+.contract-projects .project-cards { padding-top: 20px; }
+.project-basis { margin: 8px 0 14px; font-size: 9px; }
+.project-card .card-footer .button { min-height: 34px; padding: 6px 10px; font-size: 10px; }
 .noscript { position: fixed; bottom: 20px; right: 20px; max-width: 450px; background: var(--warn-bg); color: var(--warn-fg); border: 1px solid var(--warn-border); padding: 20px; border-radius: 8px; }
+
+@media (max-width: 1250px) {
+  .contract-toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 720px) {
+  .contract-toolbar { grid-template-columns: minmax(0, 1fr); }
+  .contract-toolbar .search-field { grid-column: auto; }
+  .project-card .card-footer { flex-wrap: wrap; }
+}
 
 @media (min-width: 1650px) {
   main { padding-top: 44px; }

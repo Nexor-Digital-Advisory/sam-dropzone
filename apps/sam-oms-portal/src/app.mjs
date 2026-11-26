@@ -2,6 +2,7 @@ import { createMockReadAdapter } from "./data.mjs";
 import { createContractFixtureAdapter } from "./contract-fixtures.mjs";
 import { STATUS, PRIORITY, filterTasks, projectSummary, portalSummary, taskDetail, safeHttpUrl, formatDate, isDecisionPending } from "./model.mjs";
 import { readSnapshotFile } from "./snapshot.mjs";
+import { filterProjects } from "./projects.mjs";
 
 const VIEWS = {
   overview: { title: "A shared view of work", kicker: "COMMAND CENTER", description: "Projects, tasks and pending decisions in a sample workspace." },
@@ -34,6 +35,8 @@ let snapshot;
 let returnFocus;
 let currentView;
 let taskFilters = { query: "", status: "all", projectId: "all", priority: "all" };
+let projectFilters = { query: "", status: "all", priority: "all" };
+let projectDialogReturnFocus;
 let importSequence = 0;
 
 function isSnapshot() { return snapshot?.meta.mode === "snapshot"; }
@@ -195,8 +198,67 @@ function overview() {
 }
 
 function projectsView() {
+  if (!snapshot.projects.length) return emptyState("No projects included", "No projects have been exported in this scope.");
+  const contract = isContractSample();
+  const fragment = document.createDocumentFragment();
   const grid = el("div", "project-cards");
-  snapshot.projects.forEach((project, index) => {
+  let visible = snapshot.projects;
+
+  if (!contract) {
+    snapshot.projects.forEach((project, index) => grid.append(projectCard(project, index)));
+    fragment.append(grid);
+    return fragment;
+  }
+
+  fragment.append(note(`Synthetic portal.v1 projects fixture. The contract is provisional (pinned ${snapshot.meta.contract.commit.slice(0, 7)}): DATA is not accepted and no read reaches the OMS until SVC-03. Counts use basis scoped_rows because this fixture holds one complete page.`, "amber"));
+
+  const toolbar = el("div", "filter-panel contract-toolbar");
+  const searchField = el("div", "filter-field search-field");
+  const label = el("label", "", "Search projects");
+  label.htmlFor = "project-search";
+  const search = el("input");
+  search.type = "search";
+  search.id = "project-search";
+  search.placeholder = "Name, code, objective or owner…";
+  search.value = projectFilters.query;
+  search.maxLength = 200;
+  search.autocomplete = "off";
+  search.addEventListener("input", () => { projectFilters.query = search.value; update(); });
+  searchField.append(label, search);
+  toolbar.append(
+    searchField,
+    selectField("Status", "project-status", [["all", "All statuses"], ...[...new Set(snapshot.projects.map((project) => project.status))].map((key) => [key, STATUS[key].label])], projectFilters.status, (value) => { projectFilters.status = value; update(); }),
+    selectField("Priority", "project-priority", [["all", "All priorities"], ...Object.entries(PRIORITY).map(([key, value]) => [key, value.label])], projectFilters.priority, (value) => { projectFilters.priority = value; update(); }),
+    button("View all projects", reset, "button button-quiet"),
+  );
+  const header = el("div", "result-header contract-result-header");
+  const count = el("h2");
+  header.append(count, el("span", "small muted", "Basis: scoped_rows · complete fixture page"));
+  const empty = emptyState("No projects match these filters", "Clear the filters to return to the full pinned fixture page.", button("View all projects", reset));
+  const section = el("section", "contract-projects");
+  section.append(header, grid, empty);
+  fragment.append(toolbar, section);
+  update();
+  return fragment;
+
+  function reset() {
+    projectFilters = { query: "", status: "all", priority: "all" };
+    search.value = "";
+    toolbar.querySelectorAll("select").forEach((select) => { select.value = "all"; });
+    update();
+    search.focus();
+  }
+
+  function update() {
+    visible = filterProjects(snapshot.projects, projectFilters);
+    count.textContent = `${visible.length} of ${snapshot.projects.length} projects in this fixture page`;
+    grid.replaceChildren(...visible.map((project, index) => projectCard(project, index)));
+    grid.hidden = visible.length === 0;
+    empty.hidden = visible.length > 0;
+    announcement.textContent = `${visible.length} projects in the pinned portal.v1 fixture match the filters.`;
+  }
+
+  function projectCard(project, index) {
     const summary = projectSummary(snapshot, project.id);
     const card = el("article", "panel project-card");
     const top = el("div", "row-heading");
@@ -204,12 +266,13 @@ function projectsView() {
     if (project.priority) top.append(badge(project.priority, PRIORITY));
     card.append(top, el("p", "record-id", project.code ?? project.id), el("h2", "", project.name), el("p", "project-description", known(project.summary, "Objective not included in this read contract.")));
     const details = el("dl", "metadata");
-    addDefinition(details, "Phase", known(project.phase));
+    addDefinition(details, "Phase", contract ? "Not included in the portal.v1 project document" : known(project.phase));
     addDefinition(details, "Owner", known(project.owner));
     if (project.targetDate !== undefined) {
-      addDefinition(details, "Target date", project.targetDate ? dateLabel(project.targetDate, true) : "No target date set");
+      addDefinition(details, "Target date", project.targetDate ? dateLabel(project.targetDate, true) : "No target date recorded");
     }
     card.append(details, progress(summary.completion, `${summary.done} of ${summary.total} completed tasks`));
+    if (contract) card.append(el("p", "small muted project-basis", `${summary.total} work items · ${summary.done} completed · ${summary.blocked} blocked · basis scoped_rows`));
     const workItems = snapshot.tasks.filter((task) => task.projectId === project.id);
     card.append(el("h3", "small-heading", `Work items · ${workItems.length}`));
     if (workItems.length) {
@@ -222,19 +285,57 @@ function projectsView() {
       card.append(list);
     } else card.append(el("p", "muted", "No work items included for this project in this source."));
     const stats = el("div", "project-stats");
-    stats.append(el("span", "", `${summary.pendingDecisions} pending decisions ${copy("", "included")}`), el("span", "", `${summary.blocked} blocked tasks ${copy("", "included")}`));
+    if (contract) stats.append(el("span", "", `${summary.total} work items in scope`), el("span", "", `${summary.blocked} blocked`));
+    else stats.append(el("span", "", `${summary.pendingDecisions} pending decisions ${copy("", "included")}`), el("span", "", `${summary.blocked} blocked tasks ${copy("", "included")}`));
     const footer = el("div", "card-footer");
-    footer.append(link("View tasks →", `#tasks?project=${encodeURIComponent(project.id)}`), el("span", "small muted", copy("Sample data", "Local snapshot")));
+    if (contract) footer.append(button("View project details", () => showProject(project.id)), link("View work items →", `#tasks?project=${encodeURIComponent(project.id)}`));
+    else footer.append(link("View tasks →", `#tasks?project=${encodeURIComponent(project.id)}`), el("span", "small muted", "Sample data"));
     const updated = el("p", "small muted", copy("Sample updated: ", "Recorded update: "));
     updated.append(dateLabel(project.updatedAt));
     card.append(stats, updated, footer);
-    grid.append(card);
-  });
-  if (!snapshot.projects.length) return emptyState("No projects included", "No projects have been exported in this scope.");
-  if (!isContractSample()) return grid;
-  const fragment = document.createDocumentFragment();
-  fragment.append(note(`Synthetic portal.v1 projects fixture. The contract is provisional (pinned ${snapshot.meta.contract.commit.slice(0, 7)}): DATA is not accepted and no read reaches the OMS until SVC-03.`, "amber"), grid);
-  return fragment;
+    return card;
+  }
+}
+
+function showProject(id) {
+  const project = snapshot.projects.find((item) => item.id === id);
+  if (!project) return;
+  const summary = projectSummary(snapshot, project.id);
+  const workItems = snapshot.tasks.filter((task) => task.projectId === project.id);
+  const body = document.querySelector("#project-detail");
+  const title = el("h2", "", project.name);
+  title.id = "project-dialog-title";
+  title.tabIndex = -1;
+  const badges = el("div", "detail-badges");
+  badges.append(badge(project.status), badge(project.priority, PRIORITY));
+  body.replaceChildren(el("p", "record-id", project.code ?? project.id), title, badges);
+  body.append(el("p", "detail-description", known(project.summary, "Objective not included in this read contract.")));
+  const metadata = el("dl", "metadata detail-metadata");
+  addDefinition(metadata, "Owner", known(project.owner));
+  addDefinition(metadata, "Target date", project.targetDate ? dateLabel(project.targetDate, true) : "No target date recorded");
+  addDefinition(metadata, "Phase", "Not included in the portal.v1 project document");
+  addDefinition(metadata, "Progress basis", "scoped_rows · complete fixture page");
+  addDefinition(metadata, "Last recorded update", dateLabel(project.updatedAt));
+  body.append(metadata, progress(summary.completion, `${summary.done} of ${summary.total} completed tasks`), el("p", "small muted project-basis", `${summary.total} work items · ${summary.done} completed · ${summary.blocked} blocked`));
+  body.append(el("h3", "small-heading", `Work items included (${workItems.length})`));
+  if (workItems.length) {
+    const list = el("ul", "detail-list");
+    workItems.forEach((task) => {
+      const row = el("li");
+      row.append(taskButton(task), badge(task.status));
+      list.append(row);
+    });
+    body.append(list);
+  } else body.append(el("p", "muted", "No work items for this project are included in the fixture. This does not prove the project has none."));
+  body.append(el("p", "small muted", "Health, planned progress and portfolio detail are not part of the portal.v1 project document, so they stay unavailable rather than inferred."));
+  const related = link("View work items for this project →", `#tasks?project=${encodeURIComponent(project.id)}`);
+  related.addEventListener("click", () => document.querySelector("#project-dialog").close());
+  body.append(related);
+  if (!document.querySelector("#project-dialog").open) {
+    projectDialogReturnFocus = document.activeElement;
+    document.querySelector("#project-dialog").showModal();
+  }
+  title.focus();
 }
 
 function selectField(labelText, id, options, value, onChange) {
@@ -588,7 +689,7 @@ function render({ focus = false } = {}) {
   document.querySelector("#view-title").textContent = definition.title;
   document.querySelector("#view-kicker").textContent = definition.kicker;
   document.querySelector("#view-description").textContent = isSnapshot() ? snapshotDescriptions[view] : definition.description;
-  document.title = `${view === "overview" ? "Overview" : definition.title} · SAM OMS · ${copy("Sample data", "Local snapshot")}`;
+  document.title = `${view === "overview" ? "Overview" : definition.title} · SAM OMS · ${isContractSample() ? "Contract sample" : copy("Sample data", "Local snapshot")}`;
   document.querySelectorAll("#navigation a").forEach((item) => {
     if (item.dataset.view === view) item.setAttribute("aria-current", "page");
     else item.removeAttribute("aria-current");
@@ -684,9 +785,13 @@ document.querySelector("#use-contract").addEventListener("click", () => {
 });
 document.querySelector("#use-mock").addEventListener("click", () => {
   if (dialog.open) dialog.close();
+  if (document.querySelector("#project-dialog").open) document.querySelector("#project-dialog").close();
   adapter = localAdapter;
   load();
 });
+document.querySelector("#close-project-dialog").addEventListener("click", () => document.querySelector("#project-dialog").close());
+document.querySelector("#close-project-dialog-bottom").addEventListener("click", () => document.querySelector("#project-dialog").close());
+document.querySelector("#project-dialog").addEventListener("close", () => { if (projectDialogReturnFocus?.isConnected) projectDialogReturnFocus.focus(); });
 document.querySelector("#close-dialog").addEventListener("click", () => dialog.close());
 document.querySelector("#close-dialog-bottom").addEventListener("click", () => dialog.close());
 dialog.addEventListener("close", () => { if (returnFocus?.isConnected) returnFocus.focus(); });
