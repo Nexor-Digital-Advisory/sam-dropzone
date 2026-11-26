@@ -1,0 +1,18 @@
+{
+  "fixture": {
+    "resource": "project_create",
+    "kind": "request",
+    "note": "Negative fixture: the acting identity is server-derived and must never be accepted from a client."
+  },
+  "document": {
+    "workspace_id": "90000000-0000-4000-8000-000000000010",
+    "code": "PRJ-DEMO-C",
+    "name": "Fictional third project",
+    "objective": "",
+    "priority": "normal",
+    "owner_principal_id": null,
+    "sponsor_principal_id": null,
+    "target_date": null,
+    "actor_id": "90000000-0000-4000-8000-000000000301"
+  }
+}

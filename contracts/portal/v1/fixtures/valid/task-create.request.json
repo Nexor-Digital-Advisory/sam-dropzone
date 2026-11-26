@@ -1,0 +1,17 @@
+{
+  "fixture": {
+    "resource": "task_create",
+    "kind": "request",
+    "note": "Proposed task creation. Status is not a client field; a task always starts in intake."
+  },
+  "document": {
+    "workspace_id": "90000000-0000-4000-8000-000000000010",
+    "project_id": "90000000-0000-4000-8000-000000000101",
+    "code": null,
+    "title": "Draft the fictional intake checklist",
+    "work_type": "task",
+    "priority": "normal",
+    "owner_id": null,
+    "target_at": null
+  }
+}

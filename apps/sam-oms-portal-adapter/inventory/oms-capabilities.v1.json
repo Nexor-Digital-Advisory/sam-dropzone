@@ -1,0 +1,452 @@
+{
+  "kind": "oms_capability_inventory",
+  "inventory_version": "1.0",
+  "story": "PV1-DATA-01",
+  "description": "Inventory of real OMS tables, functions and preconditions observed in the published schema-only baseline, separated from capabilities that do not exist yet. This is not a contract, not a migration and not evidence of deployment.",
+  "baseline": {
+    "repository": "rodolfozamarripatirado/SAM",
+    "branch": "codex/portal-v1-baseline",
+    "commit": "27b364be9e8cfc141e0a184bce61708ea347b7b5",
+    "schema_reference_path": "reference/oms/baseline_schema.sql",
+    "schema_sha256": "b1d593441bab3e30b5b8197bee5268fb51a0ae042c3a7ffe43d23adcabacddec",
+    "schema_kind": "schema-only pg_dump reference; not a migration to apply",
+    "schema_only_reference": true,
+    "postgres_version": "16.16",
+    "contains_live_rows": false,
+    "contains_credentials": false
+  },
+  "observed_counts": {
+    "tables": 68,
+    "functions_total": 25,
+    "api_functions_security_definer": 8,
+    "private_functions": 13,
+    "non_api_functions_in_oms": 4,
+    "triggers": 55,
+    "row_level_security_enabled_tables": 0
+  },
+  "authorization_model": {
+    "session_identity": "SESSION_USER is resolved through oms.db_login_binding by oms_private.resolve_actor; no function accepts a client-supplied actor id",
+    "binding_requirements": [
+      "binding.db_role = SESSION_USER",
+      "binding.capacity = principal_type (agent|human)",
+      "principal.status = active",
+      "binding.admitted_at IS NOT NULL AND admitted_at <= now",
+      "binding not expired and not revoked",
+      "agent bindings additionally require agent_profile.status = active and the bound agent_deployment.status = active"
+    ],
+    "human_binding_constraint": "db_login_binding_human_no_flags_check forces can_execute = false and can_review = false for human capacity",
+    "row_level_security": false,
+    "read_filtering_is_rls": false,
+    "grants_observed": false,
+    "grants_evidence": "the schema-only reference contains no CREATE ROLE, GRANT, REVOKE or ALTER DEFAULT PRIVILEGES statement, so effective grants and the runtime login role are UNKNOWN here and require a separately approved read-only observation"
+  },
+  "existing_api": [
+    {
+      "name": "oms.get_task_status",
+      "portal_actions": ["task.read.status"],
+      "source_line": 155,
+      "args": "p_work_item_id uuid",
+      "returns": "jsonb",
+      "volatility": "STABLE",
+      "security_definer": true,
+      "actor": "agent",
+      "capacity": "executor or reviewer",
+      "writes": [],
+      "reads": ["oms.work_item", "oms.assignment", "oms.review_assignment", "oms.execution_attempt", "oms.agent_profile", "oms.acceptance_criterion", "oms.evidence_ref", "oms.handoff"],
+      "preconditions": [
+        "actor resolves as an admitted agent binding",
+        "task is visible when the agent holds a matching assignment, or when it is the assigned reviewer of that attempt",
+        "reviewer path excludes the producing agent profile",
+        "reviewer assignment must be pending or in_progress, started, and not past due"
+      ],
+      "limits": "attempts, criteria, evidence and handoffs bounded to 100 rows each; returns task code, title, status, criteria, attempt summaries, evidence metadata and handoff summaries only",
+      "error_codes": {"SAM02": "task not available"},
+      "notes": "The only read function in the baseline. It has no project, project list, Settings catalog or workspace-membership read surface."
+    },
+    {
+      "name": "oms.register_attempt",
+      "portal_actions": ["task.attempt.start"],
+      "source_line": 616,
+      "args": "p_idempotency_key text, p_assignment_id uuid, p_attempt_id uuid DEFAULT NULL::uuid, p_status text DEFAULT 'running'::text, p_summary text DEFAULT ''::text, p_error_class text DEFAULT NULL::text, p_error_summary text DEFAULT NULL::text, p_deadline_at timestamp with time zone DEFAULT NULL::timestamp with time zone, p_retry_of_attempt_id uuid DEFAULT NULL::uuid",
+      "returns": "TABLE(attempt_id uuid, attempt_number integer, status text, replayed boolean)",
+      "volatility": "VOLATILE",
+      "security_definer": true,
+      "actor": "agent",
+      "capacity": "executor",
+      "idempotent": true,
+      "writes": ["oms.execution_attempt", "oms.work_item", "oms.work_item_event", "oms.audit_event"],
+      "reads": ["oms.assignment", "oms.work_item", "oms.execution_attempt", "oms.db_login_binding"],
+      "preconditions": [
+        "actor binding must set can_execute",
+        "assignment must belong to the actor agent profile and deployment",
+        "assignment_status must be active, assigned_at <= now, due_at null or in the future",
+        "new attempts require work item status assigned or in_progress and status running",
+        "retry requires a previous attempt of the same agent in failed or partial status"
+      ],
+      "limits": "summary bounded to 4000 characters; deadline must be in the future; work item row is locked for update",
+      "error_codes": {"SAM02": "work item or retry reference not available", "SAM03": "status, assignment state or deadline invalid"},
+      "notes": "Transitions the work item to in_progress. It is an execution API, not a work-management API."
+    },
+    {
+      "name": "oms.attach_evidence",
+      "portal_actions": ["task.evidence.attach"],
+      "source_line": 39,
+      "args": "p_idempotency_key text, p_attempt_id uuid, p_evidence_type text, p_content_hash text, p_external_system text DEFAULT NULL::text, p_external_id text DEFAULT NULL::text, p_url text DEFAULT NULL::text, p_title text DEFAULT ''::text, p_classification text DEFAULT 'internal'::text, p_supersedes_id uuid DEFAULT NULL::uuid",
+      "returns": "uuid",
+      "volatility": "VOLATILE",
+      "security_definer": true,
+      "actor": "agent",
+      "capacity": "executor or assigned reviewer",
+      "idempotent": true,
+      "writes": ["oms.evidence_ref", "oms.audit_event"],
+      "reads": ["oms.execution_attempt", "oms.assignment", "oms.work_item", "oms.review_assignment", "oms.evidence_ref"],
+      "preconditions": [
+        "attempt must be owned by the executor, or covered by an active review assignment for the reviewer",
+        "work item status must not be done, cancelled or archived",
+        "evidence_type in notion, github, slack, file, url, log_ref, other",
+        "content_hash must be 64 lowercase hex characters",
+        "classification in public, internal, confidential, restricted",
+        "superseding evidence must belong to the same attempt, the same producer and must not already be superseded"
+      ],
+      "limits": "title <= 2000, external_system <= 100, external_id <= 500, url <= 2048 and credential-bearing URLs rejected; text scanned for secret-like content",
+      "error_codes": {"SAM02": "attempt or predecessor not available; work item closed", "SAM03": "invalid evidence fields"},
+      "notes": "Evidence is append-only through supersession; the row records both the acting principal and SESSION_USER."
+    },
+    {
+      "name": "oms.request_handoff",
+      "portal_actions": ["task.handoff.request"],
+      "source_line": 980,
+      "args": "p_idempotency_key text, p_attempt_id uuid, p_handoff_kind text, p_summary text, p_blockers jsonb DEFAULT '[]'::jsonb, p_decision_refs jsonb DEFAULT '[]'::jsonb, p_evidence_ref text DEFAULT NULL::text, p_suggested_to_principal_id uuid DEFAULT NULL::uuid",
+      "returns": "uuid",
+      "volatility": "VOLATILE",
+      "security_definer": true,
+      "actor": "agent",
+      "capacity": "executor",
+      "idempotent": true,
+      "writes": ["oms.handoff", "oms.work_item", "oms.assignment", "oms.work_item_event", "oms.audit_event"],
+      "reads": ["oms.execution_attempt", "oms.assignment", "oms.work_item", "oms.evidence_ref", "oms.principal", "oms.db_login_binding", "oms.agent_profile", "oms.agent_deployment"],
+      "preconditions": [
+        "attempt and active assignment must belong to the actor",
+        "result handoff requires attempt succeeded, work item in_review, zero blockers and current producer evidence",
+        "blocked handoff requires attempt running, blocked or partial, work item in in_progress/blocked/in_review, and at least one blocker entry",
+        "a suggested agent must be a distinct admitted agent principal with an active profile and deployment"
+      ],
+      "limits": "summary <= 4000; blockers and decision_refs bounded JSON arrays scanned for secrets; one pending handoff per kind per attempt",
+      "error_codes": {"SAM02": "attempt unavailable, handoff already pending, evidence not current", "SAM03": "invalid handoff kind or references"},
+      "notes": "A blocked handoff sets work item blocked and pauses the assignment. This is the only blocker write path in the baseline; it does not create oms.blocker rows."
+    },
+    {
+      "name": "oms.record_review_result",
+      "portal_actions": ["task.review.submit"],
+      "source_line": 425,
+      "args": "p_idempotency_key text, p_review_assignment_id uuid, p_attempt_id uuid, p_reviewed_subject_hash text, p_criterion_results jsonb, p_recommendation text, p_findings jsonb DEFAULT '[]'::jsonb, p_summary text DEFAULT ''::text",
+      "returns": "jsonb",
+      "volatility": "VOLATILE",
+      "security_definer": true,
+      "actor": "agent",
+      "capacity": "reviewer",
+      "idempotent": true,
+      "writes": ["oms.criterion_result", "oms.quality_finding", "oms.review_assignment", "oms.approval_request", "oms.work_item", "oms.work_item_event", "oms.audit_event"],
+      "reads": ["oms.review_assignment", "oms.work_item", "oms.execution_attempt", "oms.agent_profile", "oms.evidence_ref", "oms.acceptance_criterion"],
+      "preconditions": [
+        "review assignment must be pending or in_progress, assigned to the actor, not past due",
+        "work item must be in_review and the attempt succeeded or partial",
+        "reviewer must not be the producing agent profile or principal",
+        "reviewed_subject_hash must match current, non-superseded producer evidence",
+        "each criterion result must reference a criterion of the current criteria_version, without duplicates",
+        "not_applicable requires a non-empty rationale; finding severities must be critical, high, medium, low or info"
+      ],
+      "limits": "up to 100 criterion results and 100 findings per call; summary <= 4000; JSON scanned for secrets; one review per attempt",
+      "error_codes": {"SAM02": "review target unavailable, artifact stale, criteria missing, attempt already reviewed", "SAM03": "invalid review fields or criterion shape"},
+      "notes": "When the recommendation is accept and every required criterion is satisfied with no open critical/high finding, it creates an approval_request and moves the work item to awaiting_final_approval. It requires a pre-existing oms.review_assignment row that no baseline API creates."
+    },
+    {
+      "name": "oms.record_human_decision",
+      "portal_actions": ["deliverable.decision.record"],
+      "source_line": 224,
+      "args": "p_idempotency_key text, p_approval_request_id uuid, p_decision text, p_subject_version text, p_subject_hash text, p_rationale text DEFAULT ''::text, p_evidence_ref text DEFAULT NULL::text",
+      "returns": "uuid",
+      "volatility": "VOLATILE",
+      "security_definer": true,
+      "actor": "human",
+      "capacity": "approver",
+      "idempotent": true,
+      "writes": ["oms.approval_decision", "oms.approval_request", "oms.work_item", "oms.work_item_event", "oms.audit_event"],
+      "reads": ["oms.approval_request", "oms.workspace_membership", "oms.api_allowed_approval_role", "oms.role_definition", "oms.work_item", "oms.execution_attempt", "oms.agent_profile", "oms.acceptance_criterion", "oms.criterion_result", "oms.review_assignment", "oms.evidence_ref", "oms.quality_finding"],
+      "preconditions": [
+        "actor must resolve as a human binding with an active workspace membership whose role is listed in api_allowed_approval_role",
+        "approval request must be pending, not past due, for a deliverable subject",
+        "work item must be awaiting_final_approval with matching subject_version and subject_hash",
+        "the approved attempt must be the latest and succeeded, and its producer must differ from the approver",
+        "a completed independent review with recommendation accept must match the same subject hash and criteria version",
+        "approval requires at least one required criterion and all required criteria met or not_applicable with rationale",
+        "no open quality finding of critical or high severity"
+      ],
+      "limits": "rationale <= 4000, subject_version <= 128, evidence_ref <= 2000, text scanned for secrets; a second final decision is rejected",
+      "error_codes": {"SAM02": "approval unavailable, stale subject, review or criteria gate not satisfied, already decided", "SAM03": "invalid decision fields"},
+      "notes": "Approved sets the work item to done; rejected sets it to in_progress. This is the only human-authority write API in the baseline."
+    },
+    {
+      "name": "oms.record_model_usage",
+      "portal_actions": ["task.usage.record"],
+      "source_line": 326,
+      "args": "p_idempotency_key text, p_attempt_id uuid, p_cost_basis text, p_cost_source text, p_requested_model_catalog_id uuid DEFAULT NULL::uuid, p_observed_model_catalog_id uuid DEFAULT NULL::uuid, p_reported_model_id text DEFAULT NULL::text, p_reported_provider text DEFAULT NULL::text, p_provider_id uuid DEFAULT NULL::uuid, p_model_route_id uuid DEFAULT NULL::uuid, p_provider_request_id text DEFAULT NULL::text, p_input_tokens bigint DEFAULT NULL::bigint, p_output_tokens bigint DEFAULT NULL::bigint, p_cached_tokens bigint DEFAULT NULL::bigint, p_reported_cost numeric DEFAULT NULL::numeric, p_currency character DEFAULT 'USD'::bpchar, p_latency_ms bigint DEFAULT NULL::bigint, p_retry_count integer DEFAULT 0, p_metadata jsonb DEFAULT '{}'::jsonb, p_supersedes_id uuid DEFAULT NULL::uuid",
+      "returns": "uuid",
+      "volatility": "VOLATILE",
+      "security_definer": true,
+      "actor": "agent",
+      "capacity": "executor",
+      "idempotent": true,
+      "writes": ["oms.usage_summary", "oms.audit_event"],
+      "reads": ["oms.execution_attempt", "oms.assignment", "oms.work_item", "oms.model_catalog", "oms.price_snapshot", "oms.model_route", "oms.usage_summary"],
+      "preconditions": [
+        "attempt and active assignment must belong to the actor",
+        "cost_basis in unknown, estimated or measured; unknown forbids a reported cost and estimated/measured require cost and source",
+        "observed model must match the supplied provider and resolve to at most one current price snapshot",
+        "tokens non-negative, cached tokens not above input tokens, retry_count between 0 and 100, currency matching three uppercase letters",
+        "metadata must not use reserved keys and must be redacted"
+      ],
+      "limits": "metadata <= 8192 bytes; reported identifiers <= 200 characters",
+      "error_codes": {"SAM02": "attempt unavailable or usage predecessor unavailable", "SAM03": "invalid cost basis or usage observation"},
+      "notes": "Unknown cost is stored as cost_basis unknown rather than zero. Quota or window semantics are absent from the baseline."
+    },
+    {
+      "name": "oms.record_tool_call",
+      "portal_actions": ["task.tool_call.record"],
+      "source_line": 551,
+      "args": "p_idempotency_key text, p_attempt_id uuid, p_tool_code text, p_result_status text, p_started_at timestamp with time zone, p_duration_ms bigint, p_tool_definition_id uuid DEFAULT NULL::uuid, p_tool_version text DEFAULT NULL::text, p_policy_ref text DEFAULT NULL::text, p_args_redacted jsonb DEFAULT '{}'::jsonb, p_target text DEFAULT NULL::text, p_result_summary text DEFAULT ''::text",
+      "returns": "uuid",
+      "volatility": "VOLATILE",
+      "security_definer": true,
+      "actor": "agent",
+      "capacity": "executor",
+      "idempotent": true,
+      "writes": ["oms.tool_call", "oms.audit_event"],
+      "reads": ["oms.execution_attempt", "oms.assignment", "oms.tool_definition"],
+      "preconditions": [
+        "attempt must belong to the actor and be running or blocked",
+        "assignment must be active, started and not past due",
+        "result_status in ok, error, denied, timeout, unknown",
+        "started_at must be inside the attempt window; duration between 0 and 86,400,000 ms",
+        "a supplied tool_definition must match the tool code"
+      ],
+      "limits": "result_summary <= 4000, args <= 8192 bytes, target <= 2048 with credential URL rejection",
+      "error_codes": {"SAM02": "attempt not available", "SAM03": "invalid tool observation"},
+      "notes": "Tool calls are append-only; no update or delete path exists."
+    }
+  ],
+  "read_surfaces": [
+    {
+      "name": "trusted_operator_snapshot",
+      "path": "apps/sam-oms-portal-adapter/snapshot.sql",
+      "kind": "single SELECT statement with CTEs, executed in a read-only transaction",
+      "authorization_boundary": "trusted operator snapshot; not database RLS or multiuser authentication",
+      "scope_parameters": ["human_id", "workspace_id", "role_codes"],
+      "membership_checks": ["principal_type = human", "principal.status = active", "role_definition.status = active", "role code in approved list", "membership valid_from/valid_until window"],
+      "tables": ["oms.workspace", "oms.workspace_membership", "oms.principal", "oms.role_definition", "oms.project", "oms.work_item", "oms.assignment", "oms.agent_profile", "oms.approval_request", "oms.blocker", "oms.communication_item", "oms.work_item_event", "oms.audit_event"],
+      "row_limits": {"workspaces": 100, "projects": 200, "tasks": 500, "agents": 200, "approvals": 200, "blockers": 200, "communications": 200, "changelog": 300},
+      "reports_truncation": true,
+      "unknown_preservation": ["agent_registry_count", "observed_healthy_agent_count"],
+      "notes": "Reads a fixed historical PO01 workspace by constant. It is not a per-user API and does not read secret_ref, evidence payloads or document bodies."
+    }
+  ],
+  "non_api_functions": [
+    {"name": "oms.enforce_nonoverlapping_model_prices", "kind": "trigger function", "source_line": 124},
+    {"name": "oms.reject_immutable_mutation", "kind": "trigger function", "source_line": 967},
+    {"name": "oms.touch_updated_at", "kind": "trigger function", "source_line": 1074},
+    {"name": "oms.validate_binding_scope_target", "kind": "trigger function", "source_line": 1088},
+    {"name": "oms_private.append_audit", "kind": "internal helper", "source_line": 1130},
+    {"name": "oms_private.append_work_item_event", "kind": "internal helper", "source_line": 1162},
+    {"name": "oms_private.assert_assigned_reviewer", "kind": "internal helper", "source_line": 1261},
+    {"name": "oms_private.assert_assignment_owner", "kind": "internal helper", "source_line": 1318},
+    {"name": "oms_private.assert_human_approver", "kind": "internal helper", "source_line": 1352},
+    {"name": "oms_private.assert_own_attempt", "kind": "internal helper", "source_line": 1442},
+    {"name": "oms_private.assert_redacted_json", "kind": "internal helper", "source_line": 1479},
+    {"name": "oms_private.check_text", "kind": "internal helper", "source_line": 1529},
+    {"name": "oms_private.idempotency_begin", "kind": "internal helper", "source_line": 1550},
+    {"name": "oms_private.idempotency_commit", "kind": "internal helper", "source_line": 1595},
+    {"name": "oms_private.payload_hash", "kind": "internal helper", "source_line": 1619},
+    {"name": "oms_private.reject_mutation", "kind": "internal helper", "source_line": 1636},
+    {"name": "oms_private.resolve_actor", "kind": "internal helper", "source_line": 1651}
+  ],
+  "gaps": [
+    {
+      "action": "project.create",
+      "owner_story": "PV1-DATA-04",
+      "v1_selected": true,
+      "proposed_function": "oms.create_project",
+      "required_identity": "human",
+      "evidence": "oms.project exists as a table but no oms.* function inserts it",
+      "risk": "needs workspace scope, ownership and audit; must not be granted as a direct table insert to the web runtime"
+    },
+    {
+      "action": "project.update",
+      "owner_story": "PV1-DATA-04",
+      "v1_selected": true,
+      "proposed_function": "oms.update_project",
+      "required_identity": "human",
+      "evidence": "no oms.* function updates project status, priority, dates or ownership; only the touch_updated_at trigger exists",
+      "risk": "material scope, budget or status changes remain human-authority decisions"
+    },
+    {
+      "action": "project.read.list",
+      "owner_story": "PV1-DATA-03",
+      "v1_selected": true,
+      "proposed_function": null,
+      "required_identity": "authenticated human scope",
+      "evidence": "no OMS function returns a project collection; only the trusted-operator snapshot reads projects",
+      "risk": "the adapter read must not be presented as RLS or authentication"
+    },
+    {
+      "action": "task.create",
+      "owner_story": "PV1-DATA-05",
+      "v1_selected": true,
+      "proposed_function": "oms.create_work_item",
+      "required_identity": "human",
+      "evidence": "oms.work_item has no insert function; related tables acceptance_criterion and assignment have none either",
+      "risk": "project relationship, criteria and code uniqueness must be validated inside one transaction"
+    },
+    {
+      "action": "task.update",
+      "owner_story": "PV1-DATA-05",
+      "v1_selected": true,
+      "proposed_function": "oms.update_work_item",
+      "required_identity": "human",
+      "evidence": "no baseline API edits work item title, status, priority or dates outside execution and review transitions",
+      "risk": "must not allow forcing done, cancelled or awaiting_final_approval through ordinary edits"
+    },
+    {
+      "action": "task.assign",
+      "owner_story": "PV1-DATA-05",
+      "v1_selected": true,
+      "proposed_function": "oms.create_assignment",
+      "required_identity": "human",
+      "evidence": "oms.assignment rows are only consumed by register_attempt; no function creates or releases them",
+      "risk": "requires eligible active profile, current admission and one-active-assignment enforcement"
+    },
+    {
+      "action": "task.criteria.publish",
+      "owner_story": "PV1-DATA-05",
+      "v1_selected": true,
+      "proposed_function": "oms.publish_acceptance_criteria",
+      "required_identity": "human",
+      "evidence": "oms.acceptance_criterion is read by get_task_status and record_review_result but never written by an API",
+      "risk": "criteria_version must be append-only so a review cannot be pointed at edited criteria"
+    },
+    {
+      "action": "task.read.list",
+      "owner_story": "PV1-DATA-03",
+      "v1_selected": true,
+      "proposed_function": null,
+      "required_identity": "authenticated human scope",
+      "evidence": "get_task_status requires an agent binding and a specific work item id; no collection read exists",
+      "risk": "full scoped counts must be reported separately from bounded rows"
+    },
+    {
+      "action": "approval.read.list",
+      "owner_story": "PV1-DATA-03",
+      "v1_selected": true,
+      "proposed_function": null,
+      "required_identity": "authenticated human scope",
+      "evidence": "oms.approval_request is only read through the operator snapshot; no API lists pending approvals",
+      "risk": "approval visibility must follow current workspace membership validity"
+    },
+    {
+      "action": "settings.catalog.read",
+      "owner_story": "PV1-DATA-06",
+      "v1_selected": true,
+      "proposed_function": null,
+      "required_identity": "authenticated human scope",
+      "evidence": "environment, platform, mcp_server, integration_binding, runtime_instance and configuration_revision tables exist with no read function or allowlisted projection",
+      "risk": "must exclude secret_ref, config_ref, raw JSON and connection strings; declared catalog status is not runtime health"
+    },
+    {
+      "action": "review.assignment.create",
+      "owner_story": "PV1-DATA-05",
+      "v1_selected": false,
+      "proposed_function": "oms.assign_reviewer",
+      "required_identity": "human or orchestrator",
+      "evidence": "record_review_result requires a pending oms.review_assignment row that no baseline API creates",
+      "risk": "blocks the review path end to end in a fresh environment; independence rules must be enforced at creation"
+    },
+    {
+      "action": "blocker.create",
+      "owner_story": "PV1-DATA-05",
+      "v1_selected": false,
+      "proposed_function": null,
+      "required_identity": "human",
+      "evidence": "oms.blocker rows are only read; request_handoff sets work item blocked without inserting a blocker row",
+      "risk": "the portal blocker card currently depends on operator snapshot data, not on a write API"
+    },
+    {
+      "action": "workspace.membership.manage",
+      "owner_story": "out of v1 scope",
+      "v1_selected": false,
+      "proposed_function": null,
+      "required_identity": "administrator outside the portal",
+      "evidence": "no API creates principal, workspace_membership, role_definition or api_allowed_approval_role rows",
+      "risk": "role and admission mutation stays outside this workstream"
+    },
+    {
+      "action": "agent.admission.manage",
+      "owner_story": "out of v1 scope",
+      "v1_selected": false,
+      "proposed_function": null,
+      "required_identity": "administrator outside the portal",
+      "evidence": "db_login_binding has no insert or revoke function; admission is required before any agent API call works",
+      "risk": "creating admission credentials is explicitly out of scope for this workstream"
+    }
+  ],
+  "v1_selected_actions": [
+    "project.create",
+    "project.update",
+    "project.read.list",
+    "task.create",
+    "task.update",
+    "task.assign",
+    "task.criteria.publish",
+    "task.read.list",
+    "approval.read.list",
+    "settings.catalog.read",
+    "task.read.status",
+    "task.attempt.start",
+    "task.evidence.attach",
+    "task.handoff.request",
+    "task.review.submit",
+    "deliverable.decision.record",
+    "task.usage.record",
+    "task.tool_call.record"
+  ],
+  "inventory_findings": [
+    "All 8 public API functions are SECURITY DEFINER with a fixed search_path and resolve the actor from SESSION_USER, so no function trusts a caller-supplied identity.",
+    "The baseline exposes execution, evidence, review, decision, usage and tool-call recording, plus one agent-scoped task read. It exposes no project, task, assignment or criteria write API.",
+    "Read access for the portal is currently a trusted-operator snapshot with fixed workspace constants, not per-user authorization; the schema enables no row-level security.",
+    "Effective grants and the runtime login role are not present in the schema-only reference and stay unknown until an approved read-only live observation.",
+    "The review path cannot be completed in a fresh environment without a separately created review_assignment row, which is a sequencing dependency for any review UI."
+  ],
+  "oms_008": {
+    "deployed": false,
+    "deployment_evidence_in_baseline": "none",
+    "migration_status": "proposal only; the baseline does not contain an approved live migration",
+    "isolated_suite_result": "declared pass in earlier workstream evidence, not re-executed and not re-verified by this story",
+    "labelling_rule": "isolated test success must never be reported as deployed"
+  },
+  "not_observed": [
+    "live role grants and the runtime login role",
+    "live table statistics, row counts and query plans",
+    "container, runtime or provider health",
+    "quota windows and provider cost reconciliation"
+  ],
+  "provenance": {
+    "method": "static reading of the published schema-only reference and the adapter projection, validated offline by tests/portal-data",
+    "inspected_paths": [
+      "reference/oms/baseline_schema.sql",
+      "apps/sam-oms-portal-adapter/snapshot.sql",
+      "apps/sam-oms-portal-adapter/snapshot.schema.json",
+      "apps/sam-oms-portal-adapter/validate_snapshot.py",
+      "portal-baseline-manifest.json"
+    ],
+    "database_connection_used": false,
+    "sql_executed": false
+  }
+}

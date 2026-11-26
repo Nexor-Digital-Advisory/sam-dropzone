@@ -1,0 +1,26 @@
+{
+  "fixture": {
+    "resource": "task_mutation",
+    "kind": "response",
+    "note": "Synthetic task mutation result. It returns the stored projection, not a client echo."
+  },
+  "document": {
+    "contract_version": "portal.v1",
+    "resource": "task_mutation",
+    "applied": "created",
+    "task": {
+      "id": "90000000-0000-4000-8000-000000000201",
+      "workspace_id": "90000000-0000-4000-8000-000000000010",
+      "project_id": "90000000-0000-4000-8000-000000000101",
+      "code": null,
+      "title": "Draft the fictional review checklist",
+      "status": "intake",
+      "priority": "high",
+      "work_type": "task",
+      "owner_id": null,
+      "owner_label": "Fictional agent label",
+      "target_at": null,
+      "updated_at": "2026-11-26T09:00:00Z"
+    }
+  }
+}
