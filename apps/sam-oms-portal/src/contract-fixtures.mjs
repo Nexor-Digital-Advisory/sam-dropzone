@@ -1,0 +1,157 @@
+/* Provisional portal.v1 contract fixtures (PV1-UI-04).
+   The DATA candidate pinned in data/contract-v1/pin.json is not accepted yet and SVC-03 is
+   pending, so this module reads only the synthetic fixtures committed beside the portal. It
+   never calls a network API, never accepts a write, and keeps every record labelled as sample. */
+
+const RESOURCES = Object.freeze([
+  "snapshot", "meta", "projects", "tasks", "agents", "approvals", "communications", "changes",
+]);
+const DOCUMENT_FIELDS = [
+  "contract_version", "resource", "generated_at", "provenance", "pagination", "counts", "truncated", "items",
+];
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function fail(message) {
+  throw new TypeError(message);
+}
+
+function requireDocument(document, resource) {
+  if (!document || typeof document !== "object") fail(`Missing portal.v1 ${resource} fixture document.`);
+  for (const field of DOCUMENT_FIELDS) {
+    if (!Object.hasOwn(document, field)) fail(`portal.v1 ${resource} fixture is missing ${field}.`);
+  }
+  if (document.contract_version !== "portal.v1") fail(`Unsupported contract version in the ${resource} fixture.`);
+  if (document.resource !== resource) fail(`The ${resource} fixture declares another resource.`);
+  const provenance = document.provenance;
+  if (!provenance || provenance.contract_version !== document.contract_version || provenance.read_only !== true) {
+    fail("The fixture provenance is not a read-only portal.v1 projection.");
+  }
+  if (typeof provenance.observed_at !== "string" || !Number.isFinite(Date.parse(provenance.observed_at))) {
+    fail("The fixture provenance has no valid observed_at.");
+  }
+  const workspaceId = provenance.scope?.workspace_id ?? null;
+  if (workspaceId !== null && !UUID.test(workspaceId)) fail("The fixture workspace identifier is invalid.");
+  const items = document.items;
+  if (!Array.isArray(items)) fail(`The ${resource} fixture has no items array.`);
+  const pagination = document.pagination;
+  if (!pagination || pagination.returned !== items.length) fail(`The ${resource} pagination does not match the returned rows.`);
+  if (pagination.has_more !== false) fail(`The ${resource} fixture must hold one complete page; this sample does not paginate.`);
+  if (!document.counts || document.counts.total !== items.length || document.truncated !== false) {
+    fail(`The ${resource} fixture counts do not match the included rows.`);
+  }
+  for (const item of items) {
+    if (!item || typeof item.id !== "string" || !UUID.test(item.id)) fail(`The ${resource} fixture has an invalid record identifier.`);
+    if (workspaceId && item.workspace_id !== workspaceId) fail(`A ${resource} record is outside the fixture workspace.`);
+  }
+  return document;
+}
+
+function requireFixtureFile(file, resource) {
+  if (!file?.fixture || file.fixture.resource !== resource || file.fixture.kind !== "response") {
+    fail(`The ${resource} file is not a portal.v1 response fixture.`);
+  }
+  return requireDocument(file.document, resource);
+}
+
+/** Map the pinned portal.v1 response documents onto the portal model.
+ * Fields the contract does not carry stay null so the UI can say "not included" instead of
+ * inventing a value; nothing here is treated as accepted production data. */
+export function normalizeContractFixtures({ pin, projects, tasks }) {
+  if (!pin || pin.contract !== "portal.v1" || typeof pin.commit !== "string" || !/^[0-9a-f]{40}$/i.test(pin.commit)
+    || typeof pin.branch !== "string" || typeof pin.schema !== "string") {
+    fail("The contract pin is incomplete; the sample needs a pinned portal.v1 commit.");
+  }
+  const projectDocument = requireFixtureFile(projects, "projects");
+  const taskDocument = requireFixtureFile(tasks, "tasks");
+  const shortCommit = pin.commit.slice(0, 7);
+  return {
+    meta: {
+      schemaVersion: "1.0",
+      mode: "contract-fixture",
+      source: `portal.v1 fixtures · ${shortCommit}`,
+      generatedAt: projectDocument.generated_at,
+      timezone: "Europe/London",
+      acceptedProduction: false,
+      readOnly: true,
+      label: `Synthetic portal.v1 fixture · pinned ${shortCommit} · not live`,
+      contract: { version: pin.contract, commit: pin.commit, branch: pin.branch, schema: pin.schema, status: pin.status, note: pin.note },
+      counts: { projects: projectDocument.counts.total, tasks: taskDocument.counts.total },
+    },
+    projects: projectDocument.items.map((row) => ({
+      id: row.id,
+      code: row.code ?? null,
+      name: row.name,
+      status: row.status,
+      priority: row.priority,
+      summary: row.objective || null,
+      phase: null,
+      owner: row.owner_label,
+      portfolioId: row.portfolio_id ?? null,
+      targetDate: row.target_date ?? null,
+      updatedAt: row.updated_at,
+    })),
+    tasks: taskDocument.items.map((row) => ({
+      id: row.id,
+      code: row.code ?? null,
+      projectId: row.project_id ?? null,
+      title: row.title,
+      description: null,
+      status: row.status,
+      priority: row.priority,
+      owner: row.owner_label,
+      agentId: null,
+      assignmentKnown: false,
+      dueAt: row.target_at ?? null,
+      updatedAt: row.updated_at,
+      dependencies: null,
+      evidence: null,
+      workType: row.work_type,
+    })),
+    agents: [],
+    approvals: [],
+    communications: [],
+    changes: [],
+  };
+}
+
+async function readJson(name, signal) {
+  const response = await fetch(new URL(`../data/contract-v1/${name}`, import.meta.url), {
+    method: "GET", mode: "same-origin", credentials: "omit", redirect: "error", cache: "no-store", signal,
+  });
+  if (!response.ok) throw new Error(`Could not read the portal.v1 fixture ${name} (${response.status}).`);
+  return response.json();
+}
+
+export async function loadContractFixtures({ signal } = {}) {
+  const [pin, projects, tasks] = await Promise.all([
+    readJson("pin.json", signal), readJson("projects.response.json", signal), readJson("tasks.response.json", signal),
+  ]);
+  return normalizeContractFixtures({ pin, projects, tasks });
+}
+
+/** GET-only adapter with the same shape as the mock adapter: request({ method, resource, id, signal }). */
+export function createContractFixtureAdapter({ loadFixtures = loadContractFixtures } = {}) {
+  let pending;
+  return Object.freeze({
+    mode: "contract-fixture",
+    source: "portal.v1-fixtures",
+    async request({ method = "GET", resource = "snapshot", id, signal } = {}) {
+      if (method !== "GET") throw new TypeError("Only GET is allowed. Writes are disabled.");
+      if (!RESOURCES.includes(resource)) throw new TypeError("Unknown read resource.");
+      if (id !== undefined && (typeof id !== "string" || ["snapshot", "meta"].includes(resource))) {
+        throw new TypeError("Invalid read identifier.");
+      }
+      if (signal?.aborted) throw signal.reason ?? new DOMException("Read cancelled", "AbortError");
+      pending ??= Promise.resolve().then(() => loadFixtures({ signal })).catch((error) => {
+        pending = undefined;
+        throw error;
+      });
+      const snapshot = await pending;
+      const resourceValue = resource === "snapshot" ? snapshot : snapshot[resource];
+      if (id === undefined) return structuredClone(resourceValue);
+      const record = resourceValue.find((item) => item.id === id);
+      if (!record) throw new RangeError("Sample record not found.");
+      return structuredClone(record);
+    },
+  });
+}
