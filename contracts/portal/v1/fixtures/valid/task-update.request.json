@@ -1,0 +1,13 @@
+{
+  "fixture": {
+    "resource": "task_update",
+    "kind": "request",
+    "note": "Synthetic update with optimistic concurrency. Actor and approval fields are server-derived."
+  },
+  "document": {
+    "task_id": "90000000-0000-4000-8000-000000000201",
+    "expected_updated_at": "2026-11-26T08:45:00Z",
+    "status": "in_review",
+    "priority": "high"
+  }
+}

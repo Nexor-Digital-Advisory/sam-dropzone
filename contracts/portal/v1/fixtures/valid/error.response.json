@@ -1,0 +1,17 @@
+{
+  "fixture": {
+    "resource": "error",
+    "kind": "error",
+    "note": "Synthetic conflict error. The message is stable and contains no SQL, path or record content."
+  },
+  "document": {
+    "contract_version": "portal.v1",
+    "error": {
+      "code": "conflict",
+      "message": "The record changed since it was read.",
+      "field": "expected_updated_at",
+      "retryable": true,
+      "request_id": "90000000-0000-4000-8000-000000000501"
+    }
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "fixture": {
+    "resource": "supervision",
+    "kind": "response",
+    "note": "Negative fixture: OMS records no acknowledgment or unread data in this scope, so the field must be rejected rather than invented."
+  },
+  "document": {
+    "contract_version": "portal.v1",
+    "resource": "supervision",
+    "generated_at": "2026-11-26T09:00:00Z",
+    "provenance": {
+      "source": "postgresql:oms",
+      "contract_version": "portal.v1",
+      "mode": "snapshot",
+      "authorization": "trusted_operator_projection",
+      "scope": { "label": "Synthetic fixture scope; no real workspace", "workspace_id": "90000000-0000-4000-8000-000000000010" },
+      "observed_at": "2026-11-26T08:59:00Z",
+      "read_only": true
+    },
+    "summary": {
+      "project_count": 0,
+      "active_project_count": 0,
+      "task_in_progress_count": 0,
+      "blocked_task_count": 0,
+      "pending_decision_count": 0,
+      "basis": "scoped_rows",
+      "unread_count": 7
+    },
+    "items": [],
+    "items_limit": 50,
+    "truncated": false
+  }
+}

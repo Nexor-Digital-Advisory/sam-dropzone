@@ -1,0 +1,26 @@
+{
+  "fixture": {
+    "resource": "project_mutation",
+    "kind": "response",
+    "note": "Synthetic mutation result. It returns the stored projection, not a client echo."
+  },
+  "document": {
+    "contract_version": "portal.v1",
+    "resource": "project_mutation",
+    "applied": "updated",
+    "project": {
+      "id": "90000000-0000-4000-8000-000000000101",
+      "workspace_id": "90000000-0000-4000-8000-000000000010",
+      "portfolio_id": null,
+      "code": "PRJ-DEMO-A",
+      "name": "Fictional portal project",
+      "objective": "Synthetic fixture text; it describes no real project.",
+      "status": "active",
+      "priority": "high",
+      "owner_principal_id": null,
+      "owner_label": "Fictional owner label",
+      "target_date": "2026-12-31",
+      "updated_at": "2026-11-26T09:01:00Z"
+    }
+  }
+}

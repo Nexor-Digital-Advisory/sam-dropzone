@@ -1,0 +1,856 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:sam:portal:contract:1",
+  "title": "SAM Portal contract v1",
+  "description": "Single authoritative contract for the SAM Portal: minimum Projects, Tasks, supervision and Settings documents, their enumerations, provenance, pagination and errors. It is derived from the schema-only OMS reference and describes no live deployment.",
+  "x-sam": {
+    "contract_version": "portal.v1",
+    "status": "READY FOR REVIEW",
+    "authority": "This file is the only authority for portal field names, enumerations and limits. Consumers must not define independent copies; a breaking change requires a new contract version.",
+    "source_reference": {
+      "path": "reference/oms/baseline_schema.sql",
+      "sha256": "b1d593441bab3e30b5b8197bee5268fb51a0ae042c3a7ffe43d23adcabacddec",
+      "basis": "schema_only_reference_not_applied"
+    },
+    "inventory_reference": {
+      "path": "apps/sam-oms-portal-adapter/inventory/oms-capabilities.v1.json",
+      "story": "PV1-DATA-01"
+    },
+    "consumers": [
+      {
+        "name": "portal-ui",
+        "path": "apps/sam-oms-portal/",
+        "required_version": "portal.v1",
+        "note": "Read-only preview. Its snapshot schema mirror must stay semantically identical to the adapter projection and a subset of this contract."
+      },
+      {
+        "name": "portal-adapter",
+        "path": "apps/sam-oms-portal-adapter/",
+        "required_version": "portal.v1",
+        "note": "Trusted operator SELECT projection; not database RLS, multiuser authentication or a live API."
+      },
+      {
+        "name": "portal-service",
+        "path": "not-yet-created (SVC workstream)",
+        "required_version": "portal.v1",
+        "note": "Owns HTTP transport, sessions and actor resolution; never accepts an actor identity from the browser."
+      }
+    ],
+    "change_policy": {
+      "within_v1": "Additive optional fields only, after consumer review; required fields, enums, limits and error codes are frozen.",
+      "breaking": "Publish portal.v2, keep v1 readable for one migration window, and notify every listed consumer before removal.",
+      "prohibited": "Editing a consumer's copy as the source of truth, or silently changing an enum value that OMS already stores."
+    },
+    "identity_boundary": "The acting identity is resolved server-side from an authenticated session or a trusted operator export. No request accepts an actor, session, capacity, role, approver or authority reference from the client.",
+    "server_derived_fields": [
+      "actor_id",
+      "assigned_by",
+      "requested_by",
+      "approved_by",
+      "authority_ref",
+      "session_user",
+      "db_login",
+      "role",
+      "capacity",
+      "human_id"
+    ],
+    "excluded_fields": [
+      {
+        "field": "description",
+        "scope": "task list",
+        "reason": "Free-text payload; task detail requires the separately reviewed read contract in PV1-DATA-03."
+      },
+      {
+        "field": "authority_ref",
+        "scope": "assignment",
+        "reason": "Server-derived approval authority for the assignment; not client input."
+      },
+      {
+        "field": "secret_reference, endpoint_url",
+        "scope": "settings",
+        "reason": "Discloses access paths; Settings shows catalog status and counts only."
+      },
+      {
+        "field": "reason, evidence_ref, event_data",
+        "scope": "changelog",
+        "reason": "Arbitrary payloads stay in OMS; the portal does not mirror them."
+      }
+    ],
+    "forbidden_property_names": [
+      "secret",
+      "secret_ref",
+      "secret_reference",
+      "secret_ref_id",
+      "password",
+      "token",
+      "api_key",
+      "private_key",
+      "dsn",
+      "connection_string",
+      "endpoint_url",
+      "attributes",
+      "execution_limits",
+      "escalation_rules",
+      "event_data",
+      "event_payload",
+      "body_summary",
+      "external_url",
+      "github_repository_url",
+      "notion_url",
+      "reason",
+      "rationale",
+      "evidence_ref",
+      "config_ref"
+    ],
+    "resource_defs": {
+      "projects": { "response": "projectsResponse" },
+      "tasks": { "response": "tasksResponse" },
+      "settings": { "response": "settingsResponse" },
+      "supervision": { "response": "supervisionResponse" },
+      "project_mutation": { "response": "projectMutation" },
+      "task_mutation": { "response": "taskMutation" },
+      "error": { "error": "errorResponse" },
+      "project_create": { "request": "projectCreate" },
+      "project_update": { "request": "projectUpdate" },
+      "task_create": { "request": "taskCreate" },
+      "task_update": { "request": "taskUpdate" },
+      "task_assign": { "request": "taskAssign" }
+    },
+    "operations": [
+      {
+        "id": "projects.list",
+        "kind": "read",
+        "resource": "projects",
+        "availability": "snapshot_available",
+        "backed_by": "apps/sam-oms-portal-adapter/snapshot.sql",
+        "blocked_by": null
+      },
+      {
+        "id": "tasks.list",
+        "kind": "read",
+        "resource": "tasks",
+        "availability": "snapshot_available",
+        "backed_by": "apps/sam-oms-portal-adapter/snapshot.sql",
+        "blocked_by": null
+      },
+      {
+        "id": "supervision.overview",
+        "kind": "read",
+        "resource": "supervision",
+        "availability": "snapshot_available",
+        "backed_by": "apps/sam-oms-portal-adapter/snapshot.sql",
+        "blocked_by": null
+      },
+      {
+        "id": "settings.catalog",
+        "kind": "read",
+        "resource": "settings",
+        "availability": "proposed",
+        "backed_by": null,
+        "blocked_by": "PV1-DATA-06"
+      },
+      {
+        "id": "project.create",
+        "kind": "write",
+        "resource": "project_create",
+        "availability": "proposed",
+        "backed_by": null,
+        "blocked_by": "PV1-DATA-04"
+      },
+      {
+        "id": "project.update",
+        "kind": "write",
+        "resource": "project_update",
+        "availability": "proposed",
+        "backed_by": null,
+        "blocked_by": "PV1-DATA-04"
+      },
+      {
+        "id": "task.create",
+        "kind": "write",
+        "resource": "task_create",
+        "availability": "proposed",
+        "backed_by": null,
+        "blocked_by": "PV1-DATA-05"
+      },
+      {
+        "id": "task.update",
+        "kind": "write",
+        "resource": "task_update",
+        "availability": "proposed",
+        "backed_by": null,
+        "blocked_by": "PV1-DATA-05"
+      },
+      {
+        "id": "task.assign",
+        "kind": "write",
+        "resource": "task_assign",
+        "availability": "proposed",
+        "backed_by": null,
+        "blocked_by": "PV1-DATA-05"
+      }
+    ],
+    "pagination": {
+      "style": "opaque_cursor",
+      "default_limit": 50,
+      "page_limit_max": 200,
+      "cursor_max_length": 512,
+      "order": {
+        "projects": "updated_at desc, id asc",
+        "tasks": "updated_at desc, id asc"
+      },
+      "counts": "totals are computed for the authorized scope and never inferred from a bounded page",
+      "truncated": "true whenever more scoped rows exist than were returned"
+    },
+    "date_rules": {
+      "date-time": "RFC 3339 with an explicit UTC offset; Z is the canonical form",
+      "date": "Calendar date, YYYY-MM-DD, no timezone",
+      "nulls": "Every nullable field is present with null; omitted fields are invalid"
+    },
+    "errors": [
+      { "code": "invalid_request", "http_status": 400, "retryable": false },
+      { "code": "unknown_field", "http_status": 400, "retryable": false },
+      { "code": "forbidden_actor_field", "http_status": 400, "retryable": false },
+      { "code": "unauthenticated", "http_status": 401, "retryable": false },
+      { "code": "out_of_scope", "http_status": 403, "retryable": false },
+      { "code": "not_found", "http_status": 404, "retryable": false },
+      { "code": "conflict", "http_status": 409, "retryable": true },
+      { "code": "version_mismatch", "http_status": 412, "retryable": false },
+      { "code": "rate_limited", "http_status": 429, "retryable": true },
+      { "code": "unavailable", "http_status": 503, "retryable": true },
+      { "code": "internal", "http_status": 500, "retryable": false }
+    ],
+    "error_boundary": "Messages are short and stable; they never contain SQL, stack traces, host paths, credentials or record contents.",
+    "mappings": {
+      "project_status": {
+        "source": "oms.project.status",
+        "values": ["proposed", "discovery", "awaiting_approval", "approved", "active", "blocked", "on_hold", "completed", "cancelled", "archived"],
+        "labels": {
+          "proposed": "Proposed",
+          "discovery": "Discovery",
+          "awaiting_approval": "Awaiting approval",
+          "approved": "Approved",
+          "active": "Active",
+          "blocked": "Blocked",
+          "on_hold": "On hold",
+          "completed": "Completed",
+          "cancelled": "Cancelled",
+          "archived": "Archived"
+        }
+      },
+      "task_status": {
+        "source": "oms.work_item.status",
+        "values": ["intake", "triage", "planned", "awaiting_approval", "ready", "assigned", "in_progress", "blocked", "in_review", "partially_accepted", "awaiting_final_approval", "done", "cancelled", "archived"],
+        "labels": {
+          "intake": "Intake",
+          "triage": "Triage",
+          "planned": "Planned",
+          "awaiting_approval": "Awaiting approval",
+          "ready": "Ready",
+          "assigned": "Assigned",
+          "in_progress": "In progress",
+          "blocked": "Blocked",
+          "in_review": "In review",
+          "partially_accepted": "Partially accepted",
+          "awaiting_final_approval": "Awaiting final approval",
+          "done": "Completed",
+          "cancelled": "Cancelled",
+          "archived": "Archived"
+        },
+        "tabs": {
+          "intake": { "tab": "backlog", "discoverable": true },
+          "triage": { "tab": "backlog", "discoverable": true },
+          "planned": { "tab": "backlog", "discoverable": true },
+          "awaiting_approval": { "tab": "backlog", "discoverable": true },
+          "ready": { "tab": "backlog", "discoverable": true },
+          "assigned": { "tab": "in_progress", "discoverable": true },
+          "in_progress": { "tab": "in_progress", "discoverable": true },
+          "blocked": { "tab": null, "discoverable": true, "discoverable_by": "blocked_filter" },
+          "in_review": { "tab": "in_review", "discoverable": true },
+          "partially_accepted": { "tab": "in_review", "discoverable": true },
+          "awaiting_final_approval": { "tab": "in_review", "discoverable": true },
+          "done": { "tab": "completed", "discoverable": true },
+          "cancelled": { "tab": null, "discoverable": true, "discoverable_by": "status_filter" },
+          "archived": { "tab": null, "discoverable": false }
+        }
+      },
+      "priority": {
+        "source": "oms.work_item.priority and oms.project.priority",
+        "values": ["critical", "high", "normal", "low"],
+        "labels": {
+          "critical": "Critical",
+          "high": "High",
+          "normal": "Normal",
+          "low": "Low"
+        },
+        "rank": { "critical": 0, "high": 1, "normal": 2, "low": 3 }
+      },
+      "work_type": {
+        "source": "oms.work_item.work_type",
+        "values": ["epic", "feature", "story", "task", "incident", "research", "decision", "change"],
+        "labels": {
+          "epic": "Epic",
+          "feature": "Feature",
+          "story": "Story",
+          "task": "Task",
+          "incident": "Incident",
+          "research": "Research",
+          "decision": "Decision",
+          "change": "Change"
+        }
+      },
+      "assignment_status": {
+        "source": "oms.assignment.assignment_status",
+        "values": ["active", "paused", "released", "completed", "failed"],
+        "labels": {
+          "active": "Active",
+          "paused": "Paused",
+          "released": "Released",
+          "completed": "Completed",
+          "failed": "Failed"
+        }
+      },
+      "environment_type": {
+        "source": "oms.environment.environment_type",
+        "values": ["local", "vps", "cloud", "development", "staging", "production"],
+        "labels": {
+          "local": "Local",
+          "vps": "VPS",
+          "cloud": "Cloud",
+          "development": "Development",
+          "staging": "Staging",
+          "production": "Production"
+        }
+      },
+      "environment_status": {
+        "source": "oms.environment.status",
+        "values": ["planned", "active", "degraded", "offline", "retired"],
+        "labels": {
+          "planned": "Planned",
+          "active": "Active",
+          "degraded": "Degraded",
+          "offline": "Offline",
+          "retired": "Retired"
+        }
+      },
+      "mcp_status": {
+        "source": "oms.mcp_server.status",
+        "values": ["proposed", "configured", "authorized", "verified", "disabled", "retired"],
+        "labels": {
+          "proposed": "Proposed",
+          "configured": "Configured",
+          "authorized": "Authorized",
+          "verified": "Verified",
+          "disabled": "Disabled",
+          "retired": "Retired"
+        }
+      },
+      "integration_status": {
+        "source": "oms.integration_binding.status",
+        "values": ["proposed", "configured", "authorized", "verified", "disabled", "revoked"],
+        "labels": {
+          "proposed": "Proposed",
+          "configured": "Configured",
+          "authorized": "Authorized",
+          "verified": "Verified",
+          "disabled": "Disabled",
+          "revoked": "Revoked"
+        }
+      },
+      "integration_scope_type": {
+        "source": "oms.integration_binding.scope_type",
+        "values": ["environment", "runtime", "agent_group", "agent", "workspace"],
+        "labels": {
+          "environment": "Environment",
+          "runtime": "Runtime",
+          "agent_group": "Agent group",
+          "agent": "Agent",
+          "workspace": "Workspace"
+        }
+      },
+      "tool_operation_class": {
+        "source": "oms.tool_definition.operation_class",
+        "values": ["read", "write", "create", "delete", "admin", "other"],
+        "labels": {
+          "read": "Read",
+          "write": "Write",
+          "create": "Create",
+          "delete": "Delete",
+          "admin": "Admin",
+          "other": "Other"
+        }
+      }
+    },
+    "field_provenance": {
+      "project": {
+        "id": "project.id",
+        "workspace_id": "project.workspace_id",
+        "portfolio_id": "project.portfolio_id",
+        "code": "project.code",
+        "name": "project.name",
+        "objective": "project.objective",
+        "status": "project.status",
+        "priority": "project.priority",
+        "owner_principal_id": "project.owner_principal_id",
+        "owner_label": "server_derived",
+        "target_date": "project.target_date",
+        "updated_at": "project.updated_at"
+      },
+      "task": {
+        "id": "work_item.id",
+        "workspace_id": "work_item.workspace_id",
+        "project_id": "work_item.project_id",
+        "code": "work_item.code",
+        "title": "work_item.title",
+        "status": "work_item.status",
+        "priority": "work_item.priority",
+        "work_type": "work_item.work_type",
+        "owner_id": "work_item.owner_id",
+        "owner_label": "server_derived",
+        "target_at": "work_item.target_at",
+        "updated_at": "work_item.updated_at"
+      },
+      "assignment": {
+        "id": "assignment.id",
+        "work_item_id": "assignment.work_item_id",
+        "agent_profile_id": "assignment.agent_profile_id",
+        "assignment_status": "assignment.assignment_status",
+        "assigned_at": "assignment.assigned_at",
+        "due_at": "assignment.due_at",
+        "released_at": "assignment.released_at",
+        "updated_at": "assignment.updated_at"
+      },
+      "settings_environment": {
+        "code": "environment.code",
+        "name": "environment.name",
+        "environment_type": "environment.environment_type",
+        "status": "environment.status",
+        "observed_at": "environment.observed_at"
+      },
+      "settings_mcp_server": {
+        "code": "mcp_server.code",
+        "status": "mcp_server.status"
+      },
+      "settings_integration": {
+        "scope_type": "integration_binding.scope_type",
+        "status": "integration_binding.status"
+      },
+      "settings_tool": {
+        "operation_class": "tool_definition.operation_class"
+      },
+      "settings_permissions": {
+        "role_code_count": "server_derived",
+        "membership_count": "server_derived",
+        "basis": "server_derived"
+      }
+    },
+    "derived_projections": [
+      {
+        "path": "apps/sam-oms-portal-adapter/snapshot.schema.json",
+        "role": "read-only operator export",
+        "rule": "project and task projections must remain a subset of this contract with identical enumerations and limits"
+      },
+      {
+        "path": "apps/sam-oms-portal/src/snapshot-schema.mjs",
+        "role": "browser mirror of the adapter projection",
+        "rule": "must stay semantically identical to the adapter schema and must not add fields"
+      }
+    ],
+    "unknowns": {
+      "grants": "No GRANT or CREATE ROLE appears in the reference; effective privileges are unknown, not zero.",
+      "live_behavior": "No database, role or HTTP transport was observed while producing this contract.",
+      "oms_008": "The proposed OMS-008 package is not deployed and is not assumed by any field here."
+    }
+  },
+  "$defs": {
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source", "contract_version", "mode", "authorization", "scope", "observed_at", "read_only"],
+      "properties": {
+        "source": { "const": "postgresql:oms" },
+        "contract_version": { "const": "portal.v1" },
+        "mode": { "enum": ["snapshot", "live"] },
+        "authorization": { "enum": ["server_authorized_scope", "trusted_operator_projection"] },
+        "scope": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["label", "workspace_id"],
+          "properties": {
+            "label": { "type": "string", "minLength": 1, "maxLength": 120 },
+            "workspace_id": { "type": ["string", "null"], "format": "uuid" }
+          }
+        },
+        "observed_at": { "type": "string", "format": "date-time" },
+        "read_only": { "type": "boolean" }
+      }
+    },
+    "pagination": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["limit", "returned", "has_more", "next_cursor", "order"],
+      "properties": {
+        "limit": { "type": "integer", "minimum": 1, "maximum": 200 },
+        "returned": { "type": "integer", "minimum": 0 },
+        "has_more": { "type": "boolean" },
+        "next_cursor": { "type": ["string", "null"], "maxLength": 512 },
+        "order": { "enum": ["updated_at_desc_id_asc"] }
+      }
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["total", "basis"],
+      "properties": {
+        "total": { "type": ["integer", "null"], "minimum": 0 },
+        "basis": { "enum": ["scoped_rows", "unavailable"] }
+      }
+    },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "workspace_id", "portfolio_id", "code", "name", "objective", "status", "priority", "owner_principal_id", "owner_label", "target_date", "updated_at"],
+      "properties": {
+        "id": { "type": "string", "format": "uuid" },
+        "workspace_id": { "type": "string", "format": "uuid" },
+        "portfolio_id": { "type": ["string", "null"], "format": "uuid" },
+        "code": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "objective": { "type": "string", "maxLength": 2000 },
+        "status": { "enum": ["proposed", "discovery", "awaiting_approval", "approved", "active", "blocked", "on_hold", "completed", "cancelled", "archived"] },
+        "priority": { "enum": ["critical", "high", "normal", "low"] },
+        "owner_principal_id": { "type": ["string", "null"], "format": "uuid" },
+        "owner_label": { "type": ["string", "null"], "maxLength": 120 },
+        "target_date": { "type": ["string", "null"], "format": "date" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      }
+    },
+    "task": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "workspace_id", "project_id", "code", "title", "status", "priority", "work_type", "owner_id", "owner_label", "target_at", "updated_at"],
+      "properties": {
+        "id": { "type": "string", "format": "uuid" },
+        "workspace_id": { "type": "string", "format": "uuid" },
+        "project_id": { "type": ["string", "null"], "format": "uuid" },
+        "code": { "type": ["string", "null"], "maxLength": 120 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "status": { "enum": ["intake", "triage", "planned", "awaiting_approval", "ready", "assigned", "in_progress", "blocked", "in_review", "partially_accepted", "awaiting_final_approval", "done", "cancelled", "archived"] },
+        "priority": { "enum": ["critical", "high", "normal", "low"] },
+        "work_type": { "enum": ["epic", "feature", "story", "task", "incident", "research", "decision", "change"] },
+        "owner_id": { "type": ["string", "null"], "format": "uuid" },
+        "owner_label": { "type": ["string", "null"], "maxLength": 120 },
+        "target_at": { "type": ["string", "null"], "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      }
+    },
+    "assignment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "work_item_id", "agent_profile_id", "assignment_status", "assigned_at", "due_at", "released_at", "updated_at"],
+      "properties": {
+        "id": { "type": "string", "format": "uuid" },
+        "work_item_id": { "type": "string", "format": "uuid" },
+        "agent_profile_id": { "type": "string", "format": "uuid" },
+        "assignment_status": { "enum": ["active", "paused", "released", "completed", "failed"] },
+        "assigned_at": { "type": "string", "format": "date-time" },
+        "due_at": { "type": ["string", "null"], "format": "date-time" },
+        "released_at": { "type": ["string", "null"], "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      }
+    },
+    "attentionItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "category", "subject_type", "subject_id", "project_id", "title", "priority", "due_at", "age_days"],
+      "properties": {
+        "id": { "type": "string", "format": "uuid" },
+        "category": { "enum": ["blocked_project", "blocked_task", "pending_approval", "open_blocker", "overdue_task"] },
+        "subject_type": { "enum": ["project", "task", "approval_request", "blocker"] },
+        "subject_id": { "type": "string", "format": "uuid" },
+        "project_id": { "type": ["string", "null"], "format": "uuid" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "priority": { "enum": ["critical", "high", "normal", "low"] },
+        "due_at": { "type": ["string", "null"], "format": "date-time" },
+        "age_days": { "type": ["integer", "null"], "minimum": 0 }
+      }
+    },
+    "settingsEnvironment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "name", "environment_type", "status", "observed_at"],
+      "properties": {
+        "code": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "environment_type": { "enum": ["local", "vps", "cloud", "development", "staging", "production"] },
+        "status": { "enum": ["planned", "active", "degraded", "offline", "retired"] },
+        "observed_at": { "type": ["string", "null"], "format": "date-time" }
+      }
+    },
+    "toolCounts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["count", "by_operation_class", "truncated"],
+      "properties": {
+        "count": { "type": "integer", "minimum": 0 },
+        "by_operation_class": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["read", "write", "create", "delete", "admin", "other"],
+          "properties": {
+            "read": { "type": "integer", "minimum": 0 },
+            "write": { "type": "integer", "minimum": 0 },
+            "create": { "type": "integer", "minimum": 0 },
+            "delete": { "type": "integer", "minimum": 0 },
+            "admin": { "type": "integer", "minimum": 0 },
+            "other": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "truncated": { "type": "boolean" }
+      }
+    },
+    "mcpCounts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["count", "by_status", "truncated"],
+      "properties": {
+        "count": { "type": "integer", "minimum": 0 },
+        "by_status": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["proposed", "configured", "authorized", "verified", "disabled", "retired"],
+          "properties": {
+            "proposed": { "type": "integer", "minimum": 0 },
+            "configured": { "type": "integer", "minimum": 0 },
+            "authorized": { "type": "integer", "minimum": 0 },
+            "verified": { "type": "integer", "minimum": 0 },
+            "disabled": { "type": "integer", "minimum": 0 },
+            "retired": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "truncated": { "type": "boolean" }
+      }
+    },
+    "integrationCounts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["count", "by_status", "truncated"],
+      "properties": {
+        "count": { "type": "integer", "minimum": 0 },
+        "by_status": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["proposed", "configured", "authorized", "verified", "disabled", "revoked"],
+          "properties": {
+            "proposed": { "type": "integer", "minimum": 0 },
+            "configured": { "type": "integer", "minimum": 0 },
+            "authorized": { "type": "integer", "minimum": 0 },
+            "verified": { "type": "integer", "minimum": 0 },
+            "disabled": { "type": "integer", "minimum": 0 },
+            "revoked": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "truncated": { "type": "boolean" }
+      }
+    },
+    "permissionCounts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["role_code_count", "membership_count", "basis"],
+      "properties": {
+        "role_code_count": { "type": ["integer", "null"], "minimum": 0 },
+        "membership_count": { "type": ["integer", "null"], "minimum": 0 },
+        "basis": { "enum": ["scoped_rows", "unavailable"] }
+      }
+    },
+    "projectsResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract_version", "resource", "generated_at", "provenance", "pagination", "counts", "truncated", "items"],
+      "properties": {
+        "contract_version": { "const": "portal.v1" },
+        "resource": { "const": "projects" },
+        "generated_at": { "type": "string", "format": "date-time" },
+        "provenance": { "$ref": "#/$defs/provenance" },
+        "pagination": { "$ref": "#/$defs/pagination" },
+        "counts": { "$ref": "#/$defs/counts" },
+        "truncated": { "type": "boolean" },
+        "items": { "type": "array", "maxItems": 200, "items": { "$ref": "#/$defs/project" } }
+      }
+    },
+    "tasksResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract_version", "resource", "generated_at", "provenance", "pagination", "counts", "truncated", "items"],
+      "properties": {
+        "contract_version": { "const": "portal.v1" },
+        "resource": { "const": "tasks" },
+        "generated_at": { "type": "string", "format": "date-time" },
+        "provenance": { "$ref": "#/$defs/provenance" },
+        "pagination": { "$ref": "#/$defs/pagination" },
+        "counts": { "$ref": "#/$defs/counts" },
+        "truncated": { "type": "boolean" },
+        "items": { "type": "array", "maxItems": 200, "items": { "$ref": "#/$defs/task" } }
+      }
+    },
+    "settingsResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract_version", "resource", "generated_at", "provenance", "environments", "tools", "mcp_servers", "integrations", "permissions"],
+      "properties": {
+        "contract_version": { "const": "portal.v1" },
+        "resource": { "const": "settings" },
+        "generated_at": { "type": "string", "format": "date-time" },
+        "provenance": { "$ref": "#/$defs/provenance" },
+        "environments": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/settingsEnvironment" } },
+        "tools": { "$ref": "#/$defs/toolCounts" },
+        "mcp_servers": { "$ref": "#/$defs/mcpCounts" },
+        "integrations": { "$ref": "#/$defs/integrationCounts" },
+        "permissions": { "$ref": "#/$defs/permissionCounts" }
+      }
+    },
+    "supervisionResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract_version", "resource", "generated_at", "provenance", "summary", "items", "items_limit", "truncated"],
+      "properties": {
+        "contract_version": { "const": "portal.v1" },
+        "resource": { "const": "supervision" },
+        "generated_at": { "type": "string", "format": "date-time" },
+        "provenance": { "$ref": "#/$defs/provenance" },
+        "summary": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["project_count", "active_project_count", "task_in_progress_count", "blocked_task_count", "pending_decision_count", "basis"],
+          "properties": {
+            "project_count": { "type": ["integer", "null"], "minimum": 0 },
+            "active_project_count": { "type": ["integer", "null"], "minimum": 0 },
+            "task_in_progress_count": { "type": ["integer", "null"], "minimum": 0 },
+            "blocked_task_count": { "type": ["integer", "null"], "minimum": 0 },
+            "pending_decision_count": { "type": ["integer", "null"], "minimum": 0 },
+            "basis": { "enum": ["scoped_rows", "unavailable"] }
+          }
+        },
+        "items": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/attentionItem" } },
+        "items_limit": { "type": "integer", "minimum": 1, "maximum": 50 },
+        "truncated": { "type": "boolean" }
+      }
+    },
+    "projectCreate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["workspace_id", "code", "name", "objective", "priority", "owner_principal_id", "sponsor_principal_id", "target_date"],
+      "properties": {
+        "workspace_id": { "type": "string", "format": "uuid" },
+        "code": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "objective": { "type": "string", "maxLength": 2000 },
+        "priority": { "enum": ["critical", "high", "normal", "low"] },
+        "owner_principal_id": { "type": ["string", "null"], "format": "uuid" },
+        "sponsor_principal_id": { "type": ["string", "null"], "format": "uuid" },
+        "target_date": { "type": ["string", "null"], "format": "date" }
+      }
+    },
+    "projectUpdate": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 3,
+      "required": ["project_id", "expected_updated_at"],
+      "properties": {
+        "project_id": { "type": "string", "format": "uuid" },
+        "expected_updated_at": { "type": "string", "format": "date-time" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "objective": { "type": "string", "maxLength": 2000 },
+        "status": { "enum": ["proposed", "discovery", "awaiting_approval", "approved", "active", "blocked", "on_hold", "completed", "cancelled", "archived"] },
+        "priority": { "enum": ["critical", "high", "normal", "low"] },
+        "owner_principal_id": { "type": ["string", "null"], "format": "uuid" },
+        "sponsor_principal_id": { "type": ["string", "null"], "format": "uuid" },
+        "target_date": { "type": ["string", "null"], "format": "date" }
+      }
+    },
+    "taskCreate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["workspace_id", "project_id", "code", "title", "work_type", "priority", "owner_id", "target_at"],
+      "properties": {
+        "workspace_id": { "type": "string", "format": "uuid" },
+        "project_id": { "type": ["string", "null"], "format": "uuid" },
+        "code": { "type": ["string", "null"], "minLength": 1, "maxLength": 120 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "work_type": { "enum": ["epic", "feature", "story", "task", "incident", "research", "decision", "change"] },
+        "priority": { "enum": ["critical", "high", "normal", "low"] },
+        "owner_id": { "type": ["string", "null"], "format": "uuid" },
+        "target_at": { "type": ["string", "null"], "format": "date-time" }
+      }
+    },
+    "taskUpdate": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 3,
+      "required": ["task_id", "expected_updated_at"],
+      "properties": {
+        "task_id": { "type": "string", "format": "uuid" },
+        "expected_updated_at": { "type": "string", "format": "date-time" },
+        "code": { "type": ["string", "null"], "minLength": 1, "maxLength": 120 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "status": { "enum": ["intake", "triage", "planned", "awaiting_approval", "ready", "assigned", "in_progress", "blocked", "in_review", "partially_accepted", "awaiting_final_approval", "done", "cancelled", "archived"] },
+        "priority": { "enum": ["critical", "high", "normal", "low"] },
+        "owner_id": { "type": ["string", "null"], "format": "uuid" },
+        "target_at": { "type": ["string", "null"], "format": "date-time" }
+      }
+    },
+    "taskAssign": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["task_id", "agent_profile_id", "due_at", "expected_updated_at"],
+      "properties": {
+        "task_id": { "type": "string", "format": "uuid" },
+        "agent_profile_id": { "type": "string", "format": "uuid" },
+        "due_at": { "type": ["string", "null"], "format": "date-time" },
+        "expected_updated_at": { "type": "string", "format": "date-time" }
+      }
+    },
+    "projectMutation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract_version", "resource", "applied", "project"],
+      "properties": {
+        "contract_version": { "const": "portal.v1" },
+        "resource": { "const": "project_mutation" },
+        "applied": { "enum": ["created", "updated"] },
+        "project": { "$ref": "#/$defs/project" }
+      }
+    },
+    "taskMutation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract_version", "resource", "applied", "task"],
+      "properties": {
+        "contract_version": { "const": "portal.v1" },
+        "resource": { "const": "task_mutation" },
+        "applied": { "enum": ["created", "updated"] },
+        "task": { "$ref": "#/$defs/task" }
+      }
+    },
+    "errorResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract_version", "error"],
+      "properties": {
+        "contract_version": { "const": "portal.v1" },
+        "error": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["code", "message", "field", "retryable", "request_id"],
+          "properties": {
+            "code": { "enum": ["invalid_request", "unknown_field", "forbidden_actor_field", "unauthenticated", "out_of_scope", "not_found", "conflict", "version_mismatch", "rate_limited", "unavailable", "internal"] },
+            "message": { "type": "string", "minLength": 1, "maxLength": 300 },
+            "field": { "type": ["string", "null"], "maxLength": 200 },
+            "retryable": { "type": "boolean" },
+            "request_id": { "type": ["string", "null"], "format": "uuid" }
+          }
+        }
+      }
+    }
+  }
+}

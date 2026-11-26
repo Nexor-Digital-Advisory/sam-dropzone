@@ -1,0 +1,122 @@
+{
+  "contract_version": "portal.v1",
+  "status": "READY FOR REVIEW",
+  "source_reference": {
+    "path": "reference/oms/baseline_schema.sql",
+    "sha256": "b1d593441bab3e30b5b8197bee5268fb51a0ae042c3a7ffe43d23adcabacddec",
+    "basis": "schema_only_reference_not_applied"
+  },
+  "hash_basis": "sha256 of committed file bytes",
+  "consumers": [
+    "apps/sam-oms-portal/",
+    "apps/sam-oms-portal-adapter/",
+    "not-yet-created (SVC workstream)"
+  ],
+  "contract": {
+    "path": "contracts/portal/v1/portal-contract.v1.json",
+    "bytes": 36751,
+    "sha256": "6b37bd5ea96b7bf0c90e1737103ce1c2634d5e9c6bf1b44346f506ee2f369d02"
+  },
+  "expectations": {
+    "path": "contracts/portal/v1/fixtures/expectations.v1.json",
+    "bytes": 2497,
+    "sha256": "8085e15571252d66a080ca20ce9a420d694ac412721a19abc6e14e77601e0f85"
+  },
+  "fixtures": [
+    {
+      "path": "contracts/portal/v1/fixtures/invalid/project-bad-uuid.response.json",
+      "bytes": 1340,
+      "sha256": "bce89a253798f324684f22a7eb4f9a868f23e986b0aace459f3e56a203ccccc1"
+    },
+    {
+      "path": "contracts/portal/v1/fixtures/invalid/project-client-actor.request.json",
+      "bytes": 531,
+      "sha256": "fcdb5daf7459dee3dad8c24d84fcf4623752ee84355aea54d480dbc3c0151767"
+    },
+    {
+      "path": "contracts/portal/v1/fixtures/invalid/project-unknown-field.response.json",
+      "bytes": 1411,
+      "sha256": "c26c3f38f8250eefa75d93614be9f24afabb5f435ac193adf78e6be035400f69"
+    },
+    {
+      "path": "contracts/portal/v1/fixtures/invalid/settings-secret-integration.response.json",
+      "bytes": 1410,
+      "sha256": "cd16d56170ac7f28d1ec4a4b7076ac31a619801cf3596e35f6325038aac76852"
+    },
+    {
+      "path": "contracts/portal/v1/fixtures/invalid/supervision-unknown-ack.response.json",
+      "bytes": 1035,
+      "sha256": "fceb9d6b00d06d0cad776533de5c4d0f8c1223d253d3af1457b1df856f02de93"
+    },
+    {
+      "path": "contracts/portal/v1/fixtures/invalid/task-bad-status.response.json",
+      "bytes": 1380,
+      "sha256": "f7e3b59d315fbe9507452ba5922caac62d0292fd6402c275026916b943d5c7fd"
+    },
+    {
+      "path": "contracts/portal/v1/fixtures/invalid/task-secret.response.json",
+      "bytes": 1448,
+      "sha256": "f8b853fd0ff64908b3ecc94d677d939d1c7bf8a5b5c5976c13df1765e8f4d1c8"
+    },
+    {
+      "path": "contracts/portal/v1/fixtures/invalid/task-update-actor.request.json",
+      "bytes": 442,
+      "sha256": "a1b13cd6be57bc7295c8caa1f98831936c5efd0836dea17dec56659f3cd74f2e"
+    },
+    {
+      "path": "contracts/portal/v1/fixtures/invalid/task-update-empty.request.json",
+      "bytes": 325,
+      "sha256": "687f8ab3c9bc16e72938227373b785337f78a7f826d6a20bf2cd2f3ff815172b"
+    },
+    {
+      "path": "contracts/portal/v1/fixtures/invalid/tasks-missing-provenance.response.json",
+      "bytes": 534,
+      "sha256": "4a32b2fb95024cbac5832a3b78d371d4fe524dbcc0078660bff70b1bbaec45e0"
+    },
+    {
+      "path": "contracts/portal/v1/fixtures/valid/error.response.json",
+      "bytes": 461,
+      "sha256": "75673602a0d54f3639e3aecb51c571e986846fd6ea74bd8c01dec3413f881e4d"
+    },
+    {
+      "path": "contracts/portal/v1/fixtures/valid/project-create.request.json",
+      "bytes": 473,
+      "sha256": "dba371ecd4de90a62250341a31eabf83547a86b41189e00b93aab7c3b88c4eea"
+    },
+    {
+      "path": "contracts/portal/v1/fixtures/valid/project-mutation.response.json",
+      "bytes": 818,
+      "sha256": "176b71175be19996565bb60c819bfa18dc04d41a01418ef0c28e19ba3845606c"
+    },
+    {
+      "path": "contracts/portal/v1/fixtures/valid/projects.response.json",
+      "bytes": 2075,
+      "sha256": "748eb94636c93fa878f12081843d65797918468e502ba3a84d59c2cdf9561b12"
+    },
+    {
+      "path": "contracts/portal/v1/fixtures/valid/settings.response.json",
+      "bytes": 1745,
+      "sha256": "4271f6b547009a21eededda5fec479ccb389c7363f6136992c981044a0c89c6f"
+    },
+    {
+      "path": "contracts/portal/v1/fixtures/valid/supervision.response.json",
+      "bytes": 1808,
+      "sha256": "c8e4ce09c117631a060c1d46a6b20f7b8c9204173ad877b026b4972957ce4852"
+    },
+    {
+      "path": "contracts/portal/v1/fixtures/valid/task-assign.request.json",
+      "bytes": 402,
+      "sha256": "2f6daebb7cb7a5b77c5970418e8942110ba1281faceb8cf5c6f97b3e9a74c9c9"
+    },
+    {
+      "path": "contracts/portal/v1/fixtures/valid/task-update.request.json",
+      "bytes": 360,
+      "sha256": "2d73666890c7d78f438449e55703fc3a89b88c423469725e1b9ac82262489f3c"
+    },
+    {
+      "path": "contracts/portal/v1/fixtures/valid/tasks.response.json",
+      "bytes": 2044,
+      "sha256": "f5948712bd31460e511e7a6395aced796c97068342bceca7594ee8cbcf1d99a8"
+    }
+  ]
+}

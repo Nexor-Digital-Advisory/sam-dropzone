@@ -1,0 +1,74 @@
+{
+  "fixture": {
+    "resource": "settings",
+    "kind": "response",
+    "note": "Synthetic catalog counts. No secret reference, endpoint or credential appears by design."
+  },
+  "document": {
+    "contract_version": "portal.v1",
+    "resource": "settings",
+    "generated_at": "2026-11-26T09:00:00Z",
+    "provenance": {
+      "source": "postgresql:oms",
+      "contract_version": "portal.v1",
+      "mode": "snapshot",
+      "authorization": "trusted_operator_projection",
+      "scope": {
+        "label": "Synthetic fixture scope; no real workspace",
+        "workspace_id": "90000000-0000-4000-8000-000000000010"
+      },
+      "observed_at": "2026-11-26T08:59:00Z",
+      "read_only": true
+    },
+    "environments": [
+      {
+        "code": "demo-local",
+        "name": "Fictional local environment",
+        "environment_type": "local",
+        "status": "planned",
+        "observed_at": null
+      }
+    ],
+    "tools": {
+      "count": 3,
+      "by_operation_class": {
+        "read": 2,
+        "write": 1,
+        "create": 0,
+        "delete": 0,
+        "admin": 0,
+        "other": 0
+      },
+      "truncated": false
+    },
+    "mcp_servers": {
+      "count": 1,
+      "by_status": {
+        "proposed": 1,
+        "configured": 0,
+        "authorized": 0,
+        "verified": 0,
+        "disabled": 0,
+        "retired": 0
+      },
+      "truncated": false
+    },
+    "integrations": {
+      "count": 1,
+      "by_status": {
+        "proposed": 1,
+        "configured": 0,
+        "authorized": 0,
+        "verified": 0,
+        "disabled": 0,
+        "revoked": 0
+      },
+      "truncated": false
+    },
+    "permissions": {
+      "role_code_count": 3,
+      "membership_count": 4,
+      "basis": "scoped_rows"
+    }
+  }
+}

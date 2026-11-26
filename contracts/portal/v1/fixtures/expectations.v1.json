@@ -1,0 +1,64 @@
+{
+  "contract_version": "portal.v1",
+  "fixtures": [
+    { "path": "fixtures/valid/projects.response.json", "expect": "valid" },
+    { "path": "fixtures/valid/tasks.response.json", "expect": "valid" },
+    { "path": "fixtures/valid/settings.response.json", "expect": "valid" },
+    { "path": "fixtures/valid/supervision.response.json", "expect": "valid" },
+    { "path": "fixtures/valid/project-create.request.json", "expect": "valid" },
+    { "path": "fixtures/valid/task-update.request.json", "expect": "valid" },
+    { "path": "fixtures/valid/task-assign.request.json", "expect": "valid" },
+    { "path": "fixtures/valid/project-mutation.response.json", "expect": "valid" },
+    { "path": "fixtures/valid/error.response.json", "expect": "valid" },
+    {
+      "path": "fixtures/invalid/project-unknown-field.response.json",
+      "expect": "invalid",
+      "contains": ["document.items[0]: unexpected field (template)"]
+    },
+    {
+      "path": "fixtures/invalid/project-client-actor.request.json",
+      "expect": "invalid",
+      "contains": ["document: unexpected field (actor_id)"]
+    },
+    {
+      "path": "fixtures/invalid/task-secret.response.json",
+      "expect": "invalid",
+      "contains": ["document.items[0]: unexpected field (secret_reference)"]
+    },
+    {
+      "path": "fixtures/invalid/task-bad-status.response.json",
+      "expect": "invalid",
+      "contains": ["document.items[0].status: unsupported value"]
+    },
+    {
+      "path": "fixtures/invalid/project-bad-uuid.response.json",
+      "expect": "invalid",
+      "contains": ["document.items[0].id: invalid uuid"]
+    },
+    {
+      "path": "fixtures/invalid/tasks-missing-provenance.response.json",
+      "expect": "invalid",
+      "contains": ["document.provenance: required field missing"]
+    },
+    {
+      "path": "fixtures/invalid/settings-secret-integration.response.json",
+      "expect": "invalid",
+      "contains": ["document.integrations: unexpected field (secret_reference)"]
+    },
+    {
+      "path": "fixtures/invalid/task-update-empty.request.json",
+      "expect": "invalid",
+      "contains": ["document: fewer than 3 fields"]
+    },
+    {
+      "path": "fixtures/invalid/supervision-unknown-ack.response.json",
+      "expect": "invalid",
+      "contains": ["document.summary: unexpected field (unread_count)"]
+    },
+    {
+      "path": "fixtures/invalid/task-update-actor.request.json",
+      "expect": "invalid",
+      "contains": ["document: unexpected field (assigned_by)"]
+    }
+  ]
+}
