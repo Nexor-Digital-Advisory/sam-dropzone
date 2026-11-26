@@ -12,7 +12,8 @@
       "operations[].implemented_by and operations[].scope_source",
       "settingsResponse catalog_scope, health, platform inventory, totals and nullable catalog counts",
       "attentionItem nullable priority and the usage document definitions",
-      "write_rules for project create and project update"
+      "write_rules for project create and project update",
+      "task_write_rules, taskCriteriaPublish, taskAssignment and the task.criteria.publish operation"
     ],
     "source_reference": {
       "path": "reference/oms/baseline_schema.sql",
@@ -122,7 +123,9 @@
       "project_update": { "request": "projectUpdate" },
       "task_create": { "request": "taskCreate" },
       "task_update": { "request": "taskUpdate" },
-      "task_assign": { "request": "taskAssign" }
+      "task_assign": { "request": "taskAssign" },
+      "task_criteria_publish": { "request": "taskCriteriaPublish" },
+      "task_assignment": { "response": "taskAssignment" }
     },
     "operations": [
       {
@@ -202,6 +205,14 @@
         "availability": "proposed",
         "backed_by": null,
         "blocked_by": "PV1-DATA-05"
+      },
+      {
+        "id": "task.criteria.publish",
+        "kind": "write",
+        "resource": "task_criteria_publish",
+        "availability": "proposed",
+        "backed_by": null,
+        "blocked_by": "PV1-DATA-05"
       }
     ],
     "pagination": {
@@ -229,6 +240,22 @@
       "functions": {
         "project.create": "oms.create_project (proposed, not applied)",
         "project.update": "oms.update_project (proposed, not applied)"
+      },
+      "grants": "No grant is proposed. The web runtime receives no direct table permission; effective privileges remain unknown until reviewed."
+    },
+    "task_write_rules": {
+      "idempotency": "Every task write carries a client-supplied key of 16 to 128 characters from A-Z a-z 0-9 . _ : ~ -. Reusing a key with a different payload is a conflict, never a silent second write.",
+      "concurrency": "taskUpdate, task.criteria.publish and task.assign require expected_updated_at to equal the stored task updated_at; otherwise nothing changes.",
+      "creation": "A task is always created in intake. Status is not a create field, so an ordinary create cannot start a task as ready, assigned or done.",
+      "authority": "assigned, in_progress, in_review, partially_accepted, awaiting_final_approval, done, cancelled and archived are produced only by the assignment, execution, review or human decision boundary. Ordinary task edits cannot set them.",
+      "criteria": "Acceptance criteria are append-only and versioned server-side. Publishing is refused once a task is assigned, in progress or in review, so a review cannot be pointed at a different version.",
+      "assignment": "An assignment requires a published criteria version, an active profile and principal, one active deployment and a live execution admission. Only one active assignment per task is allowed and no executor is launched.",
+      "audit": "Each applied write appends one audit event naming only the operation and the changed field names, never their values.",
+      "functions": {
+        "task.create": "oms.create_work_item (proposed, not applied)",
+        "task.update": "oms.update_work_item (proposed, not applied)",
+        "task.criteria.publish": "oms.publish_acceptance_criteria (proposed, not applied)",
+        "task.assign": "oms.create_assignment (proposed, not applied)"
       },
       "grants": "No grant is proposed. The web runtime receives no direct table permission; effective privileges remain unknown until reviewed."
     },
@@ -1005,6 +1032,32 @@
         "expected_updated_at": { "type": "string", "format": "date-time" }
       }
     },
+    "taskCriteriaPublish": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["task_id", "expected_updated_at", "criteria"],
+      "properties": {
+        "task_id": { "type": "string", "format": "uuid" },
+        "expected_updated_at": { "type": "string", "format": "date-time" },
+        "criteria": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 50,
+          "items": { "$ref": "#/$defs/criterionInput" }
+        }
+      }
+    },
+    "criterionInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ordinal", "criterion_text", "required", "verification_method"],
+      "properties": {
+        "ordinal": { "type": "integer", "minimum": 1, "maximum": 50 },
+        "criterion_text": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "required": { "type": "boolean" },
+        "verification_method": { "enum": ["review", "automated", "demonstration", "measurement", "other"] }
+      }
+    },
     "projectMutation": {
       "type": "object",
       "additionalProperties": false,
@@ -1025,6 +1078,18 @@
         "resource": { "const": "task_mutation" },
         "applied": { "enum": ["created", "updated"] },
         "task": { "$ref": "#/$defs/task" }
+      }
+    },
+    "taskAssignment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract_version", "resource", "applied", "task", "assignment"],
+      "properties": {
+        "contract_version": { "const": "portal.v1" },
+        "resource": { "const": "task_assignment" },
+        "applied": { "const": "assigned" },
+        "task": { "$ref": "#/$defs/task" },
+        "assignment": { "$ref": "#/$defs/assignment" }
       }
     },
     "errorResponse": {

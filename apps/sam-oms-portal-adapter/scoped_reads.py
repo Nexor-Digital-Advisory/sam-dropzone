@@ -165,6 +165,24 @@ def project_projection(row: Mapping[str, Any]) -> dict:
     }
 
 
+def task_projection(row: Mapping[str, Any]) -> dict:
+    """The single task projection shared by reads and mutation results."""
+    return {
+        "id": row["id"],
+        "workspace_id": row["workspace_id"],
+        "project_id": row.get("project_id"),
+        "code": _optional_text(row.get("code"), 120),
+        "title": _text(row["title"], 240),
+        "status": row["status"],
+        "priority": row["priority"],
+        "work_type": row["work_type"],
+        "owner_id": row.get("owner_id"),
+        "owner_label": _owner_label(row.get("owner_label")),
+        "target_at": row.get("target_at"),
+        "updated_at": row["updated_at"],
+    }
+
+
 def _encode_cursor(row: Mapping[str, Any]) -> str:
     payload = json.dumps({"u": row["updated_at"], "i": row["id"]}, separators=(",", ":")).encode()
     return base64.urlsafe_b64encode(payload).decode().rstrip("=")
@@ -285,20 +303,7 @@ class ScopedReader:
 
     @staticmethod
     def _task_row(row: Mapping[str, Any]) -> dict:
-        return {
-            "id": row["id"],
-            "workspace_id": row["workspace_id"],
-            "project_id": row.get("project_id"),
-            "code": _optional_text(row.get("code"), 120),
-            "title": _text(row["title"], 240),
-            "status": row["status"],
-            "priority": row["priority"],
-            "work_type": row["work_type"],
-            "owner_id": row.get("owner_id"),
-            "owner_label": _owner_label(row.get("owner_label")),
-            "target_at": row.get("target_at"),
-            "updated_at": row["updated_at"],
-        }
+        return task_projection(row)
 
     def _document(self, resource: str, rows: list[dict], query: dict) -> dict:
         ordered = sorted(rows, key=lambda row: (-_timestamp(row["updated_at"], "updated_at").timestamp(), row["id"]))

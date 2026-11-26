@@ -244,7 +244,8 @@ class OperationAndPaginationTests(unittest.TestCase):
         operations = {item["id"]: item for item in META["operations"]}
         self.assertEqual(
             {"projects.list", "tasks.list", "supervision.overview", "settings.catalog",
-             "project.create", "project.update", "task.create", "task.update", "task.assign"},
+             "project.create", "project.update", "task.create", "task.update", "task.assign",
+             "task.criteria.publish"},
             set(operations),
         )
         for operation in META["operations"]:

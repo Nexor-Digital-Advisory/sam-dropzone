@@ -1,0 +1,25 @@
+{
+  "fixture": {
+    "resource": "task_criteria_publish",
+    "kind": "request",
+    "note": "Synthetic append-only criteria publication. The criteria version is assigned by the server, never by the client."
+  },
+  "document": {
+    "task_id": "90000000-0000-4000-8000-000000000201",
+    "expected_updated_at": "2026-11-26T08:45:00Z",
+    "criteria": [
+      {
+        "ordinal": 1,
+        "criterion_text": "The fictional checklist names every required review step.",
+        "required": true,
+        "verification_method": "review"
+      },
+      {
+        "ordinal": 2,
+        "criterion_text": "A synthetic render check reports no missing rows.",
+        "required": false,
+        "verification_method": "automated"
+      }
+    ]
+  }
+}

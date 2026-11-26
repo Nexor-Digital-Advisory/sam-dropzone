@@ -9,6 +9,10 @@
     { "path": "fixtures/valid/project-create.request.json", "expect": "valid" },
     { "path": "fixtures/valid/task-update.request.json", "expect": "valid" },
     { "path": "fixtures/valid/task-assign.request.json", "expect": "valid" },
+    { "path": "fixtures/valid/task-create.request.json", "expect": "valid" },
+    { "path": "fixtures/valid/task-criteria-publish.request.json", "expect": "valid" },
+    { "path": "fixtures/valid/task-mutation.response.json", "expect": "valid" },
+    { "path": "fixtures/valid/task-assignment.response.json", "expect": "valid" },
     { "path": "fixtures/valid/project-mutation.response.json", "expect": "valid" },
     { "path": "fixtures/valid/error.response.json", "expect": "valid" },
     {
@@ -78,6 +82,16 @@
     },
     {
       "path": "fixtures/invalid/task-update-actor.request.json",
+      "expect": "invalid",
+      "contains": ["document: unexpected field (assigned_by)"]
+    },
+    {
+      "path": "fixtures/invalid/task-criteria-empty.request.json",
+      "expect": "invalid",
+      "contains": ["document.criteria: too few items"]
+    },
+    {
+      "path": "fixtures/invalid/task-assign-actor.request.json",
       "expect": "invalid",
       "contains": ["document: unexpected field (assigned_by)"]
     }
