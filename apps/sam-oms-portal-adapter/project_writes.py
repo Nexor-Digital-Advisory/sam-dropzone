@@ -40,6 +40,14 @@ SERVER_DERIVED_FIELDS = frozenset({
 AUTHORITY_STATUSES = ("approved", "active", "completed", "cancelled", "archived")
 EDITABLE_STATUSES = ("proposed", "discovery", "awaiting_approval", "blocked", "on_hold")
 
+# oms.api_request stores the operation name the SQL function passes to
+# oms_private.idempotency_begin, which is not the contract action identifier.
+# Replay rows are read from that table, so lookups must use these names.
+STORED_OPERATIONS = {
+    "project.create": "create_project",
+    "project.update": "update_project",
+}
+
 IDEMPOTENCY_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:~-]{15,127}$")
 IDEMPOTENCY_MAX = 128
 SECRET_MARKERS = ("secret", "password", "token", "api_key", "private_key", "dsn", "connection_string")
@@ -120,8 +128,18 @@ def _closed(payload: Any, allowed: Sequence[str], resource: str) -> dict:
     return payload
 
 
+def _jsonb_text(payload: Mapping[str, Any]) -> str:
+    """Render a payload the way PostgreSQL renders jsonb as text.
+
+    ``oms_private.payload_hash`` hashes ``operation || chr(31) || payload::text``,
+    and jsonb text puts a space after each colon and comma. A stored payload hash
+    can only be recognised if this module reproduces that rendering.
+    """
+    return json.dumps(payload, sort_keys=True, separators=(", ", ": "), ensure_ascii=False)
+
+
 def _canonical_hash(operation: str, payload: Mapping[str, Any]) -> str:
-    material = operation + "\x1f" + json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+    material = operation + "\x1f" + _jsonb_text(payload)
     return hashlib.sha256(material.encode("utf-8")).hexdigest()
 
 
@@ -177,8 +195,9 @@ def plan_create(scope, payload: Any, existing_projects: Sequence[Mapping[str, An
     """Return the create plan, or the stored result when the key replays."""
     command = normalize_create(scope, payload)
     key = _idempotency_key(idempotency_key)
-    payload_hash = _canonical_hash("project.create", command)
-    replayed = _replay("project.create", key, payload_hash, seen_requests)
+    operation = STORED_OPERATIONS["project.create"]
+    payload_hash = _canonical_hash(operation, command)
+    replayed = _replay(operation, key, payload_hash, seen_requests)
     if replayed is not None:
         return replayed
     for row in existing_projects:
@@ -187,7 +206,7 @@ def plan_create(scope, payload: Any, existing_projects: Sequence[Mapping[str, An
         if row.get("code") == command["code"]:
             raise WriteError("conflict", "A project with that code already exists in this workspace.", "code")
     return {
-        "operation": "project.create",
+        "operation": operation,
         "replayed": False,
         "workspace_id": command["workspace_id"],
         "payload": command,
@@ -262,12 +281,20 @@ def plan_update(scope, payload: Any, project: Mapping[str, Any] | None, *,
     """Return the update plan, or the stored result when the key replays."""
     command = normalize_update(scope, payload, project)
     key = _idempotency_key(idempotency_key)
-    payload_hash = _canonical_hash("project.update", command)
-    replayed = _replay("project.update", key, payload_hash, seen_requests)
+    operation = STORED_OPERATIONS["project.update"]
+    # oms.update_project hashes every change parameter, passing NULL for the ones
+    # the caller omitted, so the equivalent payload carries explicit nulls.
+    stored_payload = {
+        "project_id": command["project_id"],
+        "expected_updated_at": command["expected_updated_at"],
+        **{field: command["changes"].get(field) for field in CHANGE_FIELDS},
+    }
+    payload_hash = _canonical_hash(operation, stored_payload)
+    replayed = _replay(operation, key, payload_hash, seen_requests)
     if replayed is not None:
         return replayed
     return {
-        "operation": "project.update",
+        "operation": operation,
         "replayed": False,
         "workspace_id": project["workspace_id"],
         "payload": command,
@@ -295,9 +322,9 @@ def mutation_document(scope, applied: str, project: Mapping[str, Any]) -> dict:
 def audit_entry(plan: Mapping[str, Any], project_id: str) -> dict:
     """The single audit record for an applied write; field names only, no values."""
     operation = plan["operation"]
-    if operation == "project.create":
+    if operation == STORED_OPERATIONS["project.create"]:
         event_type, changed = "project_created", sorted(plan["payload"])
-    elif operation == "project.update":
+    elif operation == STORED_OPERATIONS["project.update"]:
         event_type, changed = "project_updated", sorted(plan["payload"]["changes"])
     else:
         raise WriteError("invalid_request", "Unknown project operation.", "operation")
@@ -332,7 +359,8 @@ def check_mutation_document(document: Mapping[str, Any]) -> list[str]:
 
 
 __all__ = [
-    "AUTHORITY_STATUSES", "CREATE_FIELDS", "EDITABLE_STATUSES", "UPDATE_FIELDS", "WriteError",
+    "AUTHORITY_STATUSES", "CREATE_FIELDS", "EDITABLE_STATUSES", "STORED_OPERATIONS",
+    "UPDATE_FIELDS", "WriteError",
     "audit_entry", "check_mutation_document", "mutation_document", "normalize_create",
     "normalize_update", "plan_create", "plan_update",
 ]
