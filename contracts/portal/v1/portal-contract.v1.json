@@ -10,7 +10,8 @@
     "additive_changes_pending_review": [
       "projectsQuery and tasksQuery definitions",
       "operations[].implemented_by and operations[].scope_source",
-      "settingsResponse catalog_scope, health, platform inventory, totals and nullable catalog counts"
+      "settingsResponse catalog_scope, health, platform inventory, totals and nullable catalog counts",
+      "attentionItem nullable priority and the usage document definitions"
     ],
     "source_reference": {
       "path": "reference/oms/baseline_schema.sql",
@@ -115,6 +116,7 @@
       "project_mutation": { "response": "projectMutation" },
       "task_mutation": { "response": "taskMutation" },
       "error": { "error": "errorResponse" },
+      "usage": { "response": "usageResponse" },
       "project_create": { "request": "projectCreate" },
       "project_update": { "request": "projectUpdate" },
       "task_create": { "request": "taskCreate" },
@@ -217,6 +219,18 @@
       "date-time": "RFC 3339 with an explicit UTC offset; Z is the canonical form",
       "date": "Calendar date, YYYY-MM-DD, no timezone",
       "nulls": "Every nullable field is present with null; omitted fields are invalid"
+    },
+    "usage_units": {
+      "input_tokens": "usage_summary.input_tokens",
+      "output_tokens": "usage_summary.output_tokens",
+      "cached_tokens": "usage_summary.cached_tokens"
+    },
+    "usage_rules": {
+      "source": "oms.current_usage view, which excludes superseded rows",
+      "combining": "Observations are never summed across different units or windows. The aggregate is null unless every observation shares one unit, one window and a known quantity.",
+      "cost": "Reported cost is decimal text, kept per observation with its own currency and basis; it is never added to token counts or summed across currencies.",
+      "quota": "OMS records consumption, not entitlement. Remaining quota is unknown and must never be shown as zero or unlimited.",
+      "stale": "An observation older than the declared stale threshold is stale, not current."
     },
     "errors": [
       { "code": "invalid_request", "http_status": 400, "retryable": false },
@@ -611,7 +625,7 @@
         "subject_id": { "type": "string", "format": "uuid" },
         "project_id": { "type": ["string", "null"], "format": "uuid" },
         "title": { "type": "string", "minLength": 1, "maxLength": 240 },
-        "priority": { "enum": ["critical", "high", "normal", "low"] },
+        "priority": { "enum": ["critical", "high", "normal", "low", null] },
         "due_at": { "type": ["string", "null"], "format": "date-time" },
         "age_days": { "type": ["integer", "null"], "minimum": 0 }
       }
@@ -830,6 +844,79 @@
         "priority": { "enum": ["critical", "high", "normal", "low", null] },
         "limit": { "type": "integer", "minimum": 1, "maximum": 200 },
         "cursor": { "type": ["string", "null"], "maxLength": 512 }
+      }
+    },
+    "usageObservation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "provider_id", "model_id", "unit", "quantity", "state", "observed_at", "cost"],
+      "properties": {
+        "id": { "type": "string", "format": "uuid" },
+        "provider_id": { "type": ["string", "null"], "format": "uuid" },
+        "model_id": { "type": ["string", "null"], "format": "uuid" },
+        "unit": { "enum": ["input_tokens", "output_tokens", "cached_tokens"] },
+        "quantity": { "type": ["integer", "null"], "minimum": 0 },
+        "state": { "enum": ["observed", "stale", "unknown"] },
+        "observed_at": { "type": "string", "format": "date-time" },
+        "cost": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["amount", "currency", "basis"],
+          "properties": {
+            "amount": { "type": ["string", "null"], "maxLength": 32 },
+            "currency": { "type": ["string", "null"], "maxLength": 3 },
+            "basis": { "enum": ["measured", "estimated", "unknown", null] }
+          }
+        }
+      }
+    },
+    "usageAggregate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["count", "basis", "unit", "window_name", "quantity", "cost_aggregation"],
+      "properties": {
+        "count": { "type": ["integer", "null"], "minimum": 0 },
+        "basis": { "enum": ["same_unit_window", "mixed_units_windows", "incomplete", "unavailable"] },
+        "unit": { "enum": ["input_tokens", "output_tokens", "cached_tokens", null] },
+        "window_name": { "type": ["string", "null"], "maxLength": 40 },
+        "quantity": { "type": ["integer", "null"], "minimum": 0 },
+        "cost_aggregation": { "const": "not_aggregated" }
+      }
+    },
+    "usageResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract_version", "resource", "generated_at", "provenance", "window", "stale_after_seconds", "observations", "aggregate", "quota", "excluded_count", "unknown_rows", "truncated"],
+      "properties": {
+        "contract_version": { "const": "portal.v1" },
+        "resource": { "const": "usage" },
+        "generated_at": { "type": "string", "format": "date-time" },
+        "provenance": { "$ref": "#/$defs/provenance" },
+        "window": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["start", "end", "label"],
+          "properties": {
+            "start": { "type": "string", "format": "date-time" },
+            "end": { "type": "string", "format": "date-time" },
+            "label": { "type": "string", "minLength": 1, "maxLength": 40 }
+          }
+        },
+        "stale_after_seconds": { "type": "integer", "minimum": 0 },
+        "observations": { "type": "array", "maxItems": 200, "items": { "$ref": "#/$defs/usageObservation" } },
+        "aggregate": { "$ref": "#/$defs/usageAggregate" },
+        "quota": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status", "basis"],
+          "properties": {
+            "status": { "const": "unknown" },
+            "basis": { "const": "no entitlement or quota source in OMS" }
+          }
+        },
+        "excluded_count": { "type": "integer", "minimum": 0 },
+        "unknown_rows": { "type": "integer", "minimum": 0 },
+        "truncated": { "type": "boolean" }
       }
     },
     "projectCreate": {

@@ -1,0 +1,47 @@
+{
+  "fixture": {
+    "resource": "usage",
+    "kind": "response",
+    "note": "Negative fixture: currency is not a token unit and must never be summed with tokens."
+  },
+  "document": {
+    "contract_version": "portal.v1",
+    "resource": "usage",
+    "generated_at": "2026-11-26T12:00:00Z",
+    "provenance": {
+      "source": "postgresql:oms",
+      "contract_version": "portal.v1",
+      "mode": "snapshot",
+      "authorization": "server_authorized_scope",
+      "scope": { "label": "Synthetic fixture scope; no real workspace", "workspace_id": "90000000-0000-4000-8000-000000000010" },
+      "observed_at": "2026-11-26T12:00:00Z",
+      "read_only": true
+    },
+    "window": { "start": "2026-11-19T00:00:00Z", "end": "2026-11-26T00:00:00Z", "label": "Week of 2026-11-19" },
+    "stale_after_seconds": 86400,
+    "observations": [
+      {
+        "id": "90000000-0000-4000-8000-000000000601",
+        "provider_id": null,
+        "model_id": null,
+        "unit": "usd",
+        "quantity": 10,
+        "state": "observed",
+        "observed_at": "2026-11-25T10:00:00Z",
+        "cost": { "amount": "0.01000000", "currency": "USD", "basis": "measured" }
+      }
+    ],
+    "aggregate": {
+      "count": 1,
+      "basis": "same_unit_window",
+      "unit": "usd",
+      "window_name": "Week of 2026-11-19",
+      "quantity": 10,
+      "cost_aggregation": "not_aggregated"
+    },
+    "quota": { "status": "unknown", "basis": "no entitlement or quota source in OMS" },
+    "excluded_count": 0,
+    "unknown_rows": 0,
+    "truncated": false
+  }
+}

@@ -14,13 +14,13 @@
   ],
   "contract": {
     "path": "contracts/portal/v1/portal-contract.v1.json",
-    "bytes": 41790,
-    "sha256": "11f32d429b0a09e256dfac6f933605e71995bd293f3472f29f0bb7a4ccbe83aa"
+    "bytes": 46203,
+    "sha256": "5c53c28404260583d648e881663bb6cf65591d2dc9bf07001c868401c80dc622"
   },
   "expectations": {
     "path": "contracts/portal/v1/fixtures/expectations.v1.json",
-    "bytes": 2869,
-    "sha256": "99380c146f4dda0c52e61609b35534a305f11182e87bada77354f76dd5d60cd1"
+    "bytes": 3305,
+    "sha256": "d975fb1d879cd34ab29026f0393561eace9603bfe9aeacb7e04059ce808aa26b"
   },
   "fixtures": [
     {
@@ -54,6 +54,11 @@
       "sha256": "b6f2c73ea2c3ee2df214227f53c4d60c364392424ed0268acf9e1ed1eee2f8a6"
     },
     {
+      "path": "contracts/portal/v1/fixtures/invalid/supervision-action-field.response.json",
+      "bytes": 1404,
+      "sha256": "9174f44e9873bb3d094dbab3fb8ac73b23bf22470b29aaa2cb323535aa2ad2dd"
+    },
+    {
       "path": "contracts/portal/v1/fixtures/invalid/supervision-unknown-ack.response.json",
       "bytes": 1035,
       "sha256": "fceb9d6b00d06d0cad776533de5c4d0f8c1223d253d3af1457b1df856f02de93"
@@ -82,6 +87,11 @@
       "path": "contracts/portal/v1/fixtures/invalid/tasks-missing-provenance.response.json",
       "bytes": 534,
       "sha256": "4a32b2fb95024cbac5832a3b78d371d4fe524dbcc0078660bff70b1bbaec45e0"
+    },
+    {
+      "path": "contracts/portal/v1/fixtures/invalid/usage-unknown-unit.response.json",
+      "bytes": 1547,
+      "sha256": "dab2fcae47e5cab5c0af981ba5e2cf92b2b74376791dfa6c189be247e75b1ed5"
     },
     {
       "path": "contracts/portal/v1/fixtures/valid/error.response.json",
@@ -127,6 +137,11 @@
       "path": "contracts/portal/v1/fixtures/valid/tasks.response.json",
       "bytes": 2044,
       "sha256": "f5948712bd31460e511e7a6395aced796c97068342bceca7594ee8cbcf1d99a8"
+    },
+    {
+      "path": "contracts/portal/v1/fixtures/valid/usage.response.json",
+      "bytes": 2048,
+      "sha256": "5bffd396387f88766209ace03a4800ca4e46936a54f9c2c373072fa88b740b5f"
     }
   ]
 }

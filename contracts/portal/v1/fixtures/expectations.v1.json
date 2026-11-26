@@ -5,6 +5,7 @@
     { "path": "fixtures/valid/tasks.response.json", "expect": "valid" },
     { "path": "fixtures/valid/settings.response.json", "expect": "valid" },
     { "path": "fixtures/valid/supervision.response.json", "expect": "valid" },
+    { "path": "fixtures/valid/usage.response.json", "expect": "valid" },
     { "path": "fixtures/valid/project-create.request.json", "expect": "valid" },
     { "path": "fixtures/valid/task-update.request.json", "expect": "valid" },
     { "path": "fixtures/valid/task-assign.request.json", "expect": "valid" },
@@ -54,6 +55,16 @@
       "path": "fixtures/invalid/settings-platform-unknown-type.response.json",
       "expect": "invalid",
       "contains": ["document.platforms[0].platform_type: unsupported value"]
+    },
+    {
+      "path": "fixtures/invalid/usage-unknown-unit.response.json",
+      "expect": "invalid",
+      "contains": ["document.observations[0].unit: unsupported value"]
+    },
+    {
+      "path": "fixtures/invalid/supervision-action-field.response.json",
+      "expect": "invalid",
+      "contains": ["document.items[0]: unexpected field (can_approve)"]
     },
     {
       "path": "fixtures/invalid/task-update-empty.request.json",

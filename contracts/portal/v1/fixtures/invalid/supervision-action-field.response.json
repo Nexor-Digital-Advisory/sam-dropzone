@@ -1,0 +1,45 @@
+{
+  "fixture": {
+    "resource": "supervision",
+    "kind": "response",
+    "note": "Negative fixture: attention data is read-only and must not advertise an action or approval capability."
+  },
+  "document": {
+    "contract_version": "portal.v1",
+    "resource": "supervision",
+    "generated_at": "2026-11-26T12:00:00Z",
+    "provenance": {
+      "source": "postgresql:oms",
+      "contract_version": "portal.v1",
+      "mode": "snapshot",
+      "authorization": "server_authorized_scope",
+      "scope": { "label": "Synthetic fixture scope; no real workspace", "workspace_id": "90000000-0000-4000-8000-000000000010" },
+      "observed_at": "2026-11-26T12:00:00Z",
+      "read_only": true
+    },
+    "summary": {
+      "project_count": 1,
+      "active_project_count": 1,
+      "task_in_progress_count": 0,
+      "blocked_task_count": 0,
+      "pending_decision_count": 0,
+      "basis": "scoped_rows"
+    },
+    "items": [
+      {
+        "id": "90000000-0000-4000-8000-000000000101",
+        "category": "blocked_project",
+        "subject_type": "project",
+        "subject_id": "90000000-0000-4000-8000-000000000101",
+        "project_id": "90000000-0000-4000-8000-000000000101",
+        "title": "Fictional blocked project",
+        "priority": "high",
+        "due_at": null,
+        "age_days": null,
+        "can_approve": true
+      }
+    ],
+    "items_limit": 50,
+    "truncated": false
+  }
+}
