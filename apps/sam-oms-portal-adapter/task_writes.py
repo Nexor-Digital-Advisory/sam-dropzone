@@ -27,6 +27,8 @@ TASK_CREATE_FIELDS = (
 TASK_UPDATE_FIELDS = (
     "task_id", "expected_updated_at", "code", "title", "status", "priority", "owner_id", "target_at",
 )
+TASK_CHANGE_FIELDS = ("code", "title", "status", "priority", "owner_id", "target_at")
+
 CRITERIA_FIELDS = ("task_id", "expected_updated_at", "criteria")
 CRITERION_FIELDS = ("ordinal", "criterion_text", "required", "verification_method")
 ASSIGN_FIELDS = ("task_id", "agent_profile_id", "due_at", "expected_updated_at")
@@ -124,8 +126,18 @@ def _closed(payload: Any, allowed: Sequence[str], resource: str) -> dict:
     return payload
 
 
+def _jsonb_text(payload: Mapping[str, Any]) -> str:
+    """Render a payload the way PostgreSQL renders jsonb as text.
+
+    ``oms_private.payload_hash`` hashes ``operation || chr(31) || payload::text``,
+    and jsonb text separates keys and values with ``, `` and ``: ``. A stored
+    payload hash is only recognised if this module produces the same rendering.
+    """
+    return json.dumps(payload, sort_keys=True, separators=(", ", ": "), ensure_ascii=False)
+
+
 def _canonical_hash(operation: str, payload: Mapping[str, Any]) -> str:
-    material = operation + "\x1f" + json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+    material = operation + "\x1f" + _jsonb_text(payload)
     return hashlib.sha256(material.encode("utf-8")).hexdigest()
 
 
@@ -307,7 +319,14 @@ def plan_task_update(scope, payload: Any, task: Mapping[str, Any] | None, *,
     """Return the update plan, or the stored result when the key replays."""
     command = normalize_task_update(scope, payload, task, criteria_versions)
     key = _idempotency_key(idempotency_key)
-    payload_hash = _canonical_hash("update_task", command)
+    # oms.update_work_item hashes the change parameters with NULL for the ones the
+    # caller omitted, so the equivalent payload carries explicit nulls.
+    stored_payload = {
+        "task_id": command["task_id"],
+        "expected_updated_at": command["expected_updated_at"],
+        **{field: command["changes"].get(field) for field in TASK_CHANGE_FIELDS},
+    }
+    payload_hash = _canonical_hash("update_task", stored_payload)
     replayed = _replay("update_task", key, payload_hash, seen_requests)
     if replayed is not None:
         return replayed
@@ -387,7 +406,12 @@ def plan_criteria_publish(scope, payload: Any, task: Mapping[str, Any] | None, *
     """Return the criteria publication plan, or the stored result when the key replays."""
     command = normalize_criteria(scope, payload, task, existing_criteria)
     key = _idempotency_key(idempotency_key)
-    payload_hash = _canonical_hash("publish_criteria", command)
+    # The version is assigned inside the function, so it is not part of the hash.
+    payload_hash = _canonical_hash("publish_criteria", {
+        "task_id": command["task_id"],
+        "expected_updated_at": command["expected_updated_at"],
+        "criteria": command["criteria"],
+    })
     replayed = _replay("publish_criteria", key, payload_hash, seen_requests)
     if replayed is not None:
         return replayed
@@ -483,7 +507,13 @@ def plan_assignment(scope, payload: Any, task: Mapping[str, Any] | None, *,
         admissions=admissions, existing_assignments=existing_assignments,
     )
     key = _idempotency_key(idempotency_key)
-    payload_hash = _canonical_hash("assign_task", command)
+    # The deployment is resolved server-side and is not a request parameter.
+    payload_hash = _canonical_hash("assign_task", {
+        "task_id": command["task_id"],
+        "agent_profile_id": command["agent_profile_id"],
+        "due_at": command["due_at"],
+        "expected_updated_at": command["expected_updated_at"],
+    })
     replayed = _replay("assign_task", key, payload_hash, seen_requests)
     if replayed is not None:
         return replayed

@@ -6,6 +6,7 @@ is called: these tests prove what the service layer accepts, refuses and echoes.
 
 import copy
 from datetime import datetime, timedelta, timezone
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -439,6 +440,67 @@ class AssignmentTests(unittest.TestCase):
             seen_requests=stored,
         )
         self.assertTrue(replayed["replayed"])
+
+
+def postgres_hash(operation, payload):
+    """Independently reproduce oms_private.payload_hash over jsonb text."""
+    rendered = json.dumps(payload, sort_keys=True, separators=(", ", ": "), ensure_ascii=False)
+    return hashlib.sha256((operation + "\x1f" + rendered).encode("utf-8")).hexdigest()
+
+
+class HashCompatibilityTests(unittest.TestCase):
+    """A stored api_request payload hash can only replay if the render matches."""
+
+    def test_every_plan_hashes_the_payload_the_function_hashes(self):
+        create = plan_task_create(scope(), CREATE, PROJECT, [], idempotency_key=KEY)
+        self.assertEqual(postgres_hash("create_task", create["payload"]), create["payload_hash"])
+
+        update = plan_task_update(scope(), UPDATE, TASK, idempotency_key=KEY, criteria_versions=[1])
+        self.assertEqual(postgres_hash("update_task", {
+            "task_id": T1, "expected_updated_at": UPDATE["expected_updated_at"],
+            "code": None, "title": None, "status": None, "priority": "critical",
+            "owner_id": None, "target_at": None,
+        }), update["payload_hash"])
+
+        publish = plan_criteria_publish(scope(), CRITERIA, TASK, idempotency_key=KEY)
+        self.assertEqual(postgres_hash("publish_criteria", {
+            "task_id": T1, "expected_updated_at": CRITERIA["expected_updated_at"],
+            "criteria": publish["payload"]["criteria"],
+        }), publish["payload_hash"])
+        # The version is assigned inside the function, so it must not move the hash.
+        later = plan_criteria_publish(scope(), CRITERIA, TASK, idempotency_key=KEY,
+                                      existing_criteria=[{"criteria_version": 7}])
+        self.assertEqual(publish["payload_hash"], later["payload_hash"])
+
+        assignment = assign()
+        self.assertEqual(D1, assignment["payload"]["agent_deployment_id"])
+        self.assertEqual(postgres_hash("assign_task", {
+            "task_id": T1, "agent_profile_id": A1, "due_at": None,
+            "expected_updated_at": ASSIGN["expected_updated_at"],
+        }), assignment["payload_hash"])
+
+    def test_a_stored_jsonb_payload_hash_replays(self):
+        stored = [{
+            "operation": "update_task", "idempotency_key": KEY,
+            "payload_hash": postgres_hash("update_task", {
+                "task_id": T1, "expected_updated_at": UPDATE["expected_updated_at"],
+                "code": None, "title": None, "status": None, "priority": "critical",
+                "owner_id": None, "target_at": None,
+            }),
+            "result": {"task_id": T1},
+        }]
+        replayed = plan_task_update(scope(), UPDATE, TASK, idempotency_key=KEY,
+                                    criteria_versions=[1], seen_requests=stored)
+        self.assertTrue(replayed["replayed"])
+        self.assertEqual({"task_id": T1}, replayed["result"])
+
+    def test_compact_json_is_not_a_stored_payload_hash(self):
+        plan = plan_task_create(scope(), CREATE, PROJECT, [], idempotency_key=KEY)
+        compact = hashlib.sha256(
+            ("create_task\x1f" + json.dumps(plan["payload"], sort_keys=True, separators=(",", ":")))
+            .encode("utf-8")
+        ).hexdigest()
+        self.assertNotEqual(compact, plan["payload_hash"])
 
 
 class MutationDocumentTests(unittest.TestCase):
