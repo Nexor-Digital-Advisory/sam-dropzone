@@ -1,0 +1,134 @@
+{
+  "kind": "portal_v1_validation_ledger",
+  "ledger_version": "1.0",
+  "story": "PV1-DATA-08",
+  "status": "READY FOR REVIEW",
+  "contract_version": "portal.v1",
+  "baseline": {
+    "repository": "rodolfozamarripatirado/SAM",
+    "branch": "codex/portal-v1-baseline",
+    "commit": "27b364be9e8cfc141e0a184bce61708ea347b7b5",
+    "schema_sha256": "b1d593441bab3e30b5b8197bee5268fb51a0ae042c3a7ffe43d23adcabacddec",
+    "schema_only_reference": true
+  },
+  "sources": [
+    {
+      "path": "apps/sam-oms-portal-adapter/scoped_reads.py",
+      "role": "module",
+      "sha256": "a7ee79fef5da40aeea9d65f397b8224e511e0989d2726bf72232b8875cf451ed"
+    },
+    {
+      "path": "apps/sam-oms-portal-adapter/project_writes.py",
+      "role": "module",
+      "sha256": "1bf4b428533d062d7bbe663f7084ba736de5d0df19d6a462a67bbf668a97a7be"
+    },
+    {
+      "path": "apps/sam-oms-portal-adapter/task_writes.py",
+      "role": "module",
+      "sha256": "f9a05f7c2f541514fe8c8108994233f024c2a48e6dbcbd7297bb8c1cf6e6e0c8"
+    },
+    {
+      "path": "apps/sam-oms-portal-adapter/settings_catalog.py",
+      "role": "module",
+      "sha256": "894846caaaf1f670f3410f32118ad09bcbdb1cb08755683b59f32f4e64b8fd3a"
+    },
+    {
+      "path": "apps/sam-oms-portal-adapter/supervision.py",
+      "role": "module",
+      "sha256": "812f159a549835c76d2de814e822f8d0a69dd67c872a2365962b6c096d4fe0dd"
+    },
+    {
+      "path": "apps/sam-oms-portal-adapter/validate_snapshot.py",
+      "role": "validator",
+      "sha256": "8f2e07037b973681387b72e743e14b524ec8a49738bc053c70d2aa692579483a"
+    },
+    {
+      "path": "apps/sam-oms-portal-adapter/validation_dossier.py",
+      "role": "validation_tool",
+      "sha256": "60bf30e28d4b69bd81885f7469cf9acfa2d14a2b4eea80aee44a954877606327"
+    },
+    {
+      "path": "apps/sam-oms-portal-adapter/snapshot.schema.json",
+      "role": "snapshot_schema",
+      "sha256": "9853853472927fa8c0326b109171f8f0a7839909eccf483365e63f4befb501b7"
+    },
+    {
+      "path": "apps/sam-oms-portal-adapter/snapshot.sql",
+      "role": "read_surface",
+      "sha256": "192eadb5f20e1392b578c1d79ebded95dd98c16b9b813d831e9abc91ae40cc51"
+    },
+    {
+      "path": "apps/sam-oms-portal-adapter/inventory/oms-capabilities.v1.json",
+      "role": "inventory",
+      "sha256": "6c28a69b5f6ac9fc92e569079c83bb5e3ffa31a7098f0d40fea0553e1daa27e3"
+    },
+    {
+      "path": "contracts/portal/v1/portal-contract.v1.json",
+      "role": "contract",
+      "sha256": "bc1801b1517942f4a02eee085726cce8b2bb0c64e24cd993081bfcebd58e8bf3"
+    },
+    {
+      "path": "contracts/portal/v1/contract-manifest.v1.json",
+      "role": "contract_manifest",
+      "sha256": "68b997449827a08ed87695e8de7886d8f74bda7a3f596be90ffb9ab7a47f8abf"
+    },
+    {
+      "path": "contracts/portal/v1/fixtures/expectations.v1.json",
+      "role": "fixtures_index",
+      "sha256": "3fda75d13952701193167a993468ac44b40c7b2c800d3896cfe2c403bba022b2"
+    },
+    {
+      "path": "contracts/portal/v1/validate_contract.py",
+      "role": "contract_validator",
+      "sha256": "2dd2c54087237d1d2ae23fe93965028e5d51cec92be3e9b3bc7904d13eae5b13"
+    },
+    {
+      "path": "infra/vps/migrations/proposals/portal-v1/0001_portal_v1_scoped_reads.sql",
+      "role": "sql_proposal",
+      "sha256": "5645ae7dec1f9d2ca0eae16cadaf6bd6faa2b28a133d7a3e783364b526459ff4"
+    },
+    {
+      "path": "infra/vps/migrations/proposals/portal-v1/0002_portal_v1_project_writes.sql",
+      "role": "sql_proposal",
+      "sha256": "8055e6acf81e0acc4078f2a33572fe5ce85badb5063ccb272e352d040fa59dd2"
+    },
+    {
+      "path": "infra/vps/migrations/proposals/portal-v1/0003_portal_v1_task_writes.sql",
+      "role": "sql_proposal",
+      "sha256": "715d7135d73e83cdb9aa721bf546355c9401727116a16da239fdd6ea7688d495"
+    },
+    {
+      "path": "reference/oms/baseline_schema.sql",
+      "role": "schema_reference",
+      "sha256": "b1d593441bab3e30b5b8197bee5268fb51a0ae042c3a7ffe43d23adcabacddec"
+    }
+  ],
+  "budgets": {
+    "project_page_limit": 200,
+    "task_page_limit": 200,
+    "settings_list_limit": 100,
+    "attention_limit": 50,
+    "usage_observation_limit": 200,
+    "criteria_limit": 50,
+    "active_assignment_limit": 1
+  },
+  "performance_ceiling_ms": 2000,
+  "evidence": {
+    "database_connection_used": false,
+    "sql_executed": false,
+    "privilege_catalog_read": false,
+    "administrator_login_used": false,
+    "query_plans_observed": false,
+    "index_proposed": false
+  },
+  "review": {
+    "implementer": "FreeBuff 3 data workstream",
+    "reviewer": "to be assigned independently; not this implementer",
+    "self_acceptance": false
+  },
+  "notes": [
+    "No index is proposed because no table statistics or query plan were observable offline.",
+    "Measured timings are a regression signal for this module set, not a production SLA.",
+    "A disposable database run with distinct session identities remains required before acceptance."
+  ]
+}

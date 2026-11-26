@@ -14,6 +14,8 @@
 -- Both statements are SELECT-only. They do not create roles, grants or RLS;
 -- effective privileges remain unknown. Execute inside
 -- BEGIN TRANSACTION READ ONLY / ROLLBACK if ever reviewed and approved.
+--
+-- Rollback: none required; both statements are SELECT-only and change no data.
 
 -- Operation: projects
 WITH params AS (
