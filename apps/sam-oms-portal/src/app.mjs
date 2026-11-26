@@ -10,6 +10,7 @@ const VIEWS = {
   approvals: { title: "Approvals & blockers", kicker: "HUMAN ATTENTION", description: "Sample decisions and dependencies that require review outside this portal." },
   communications: { title: "Communications", kicker: "SHARED CONTEXT", description: "Fictional coordination notes. This view does not send messages." },
   changes: { title: "Change log", kicker: "SAMPLE AUDIT TRAIL", description: "Sample timeline. This is not a live audit trail." },
+  settings: { title: "Settings", kicker: "LOCAL PREFERENCES", description: "Presentation, source and scope for this read-only preview." },
 };
 
 const content = document.querySelector("#content");
@@ -24,6 +25,7 @@ const snapshotDescriptions = {
   approvals: "Snapshot requests and blockers. Decisions are made outside this portal.",
   communications: "Exported metadata only. Message bodies are not displayed and no communications are sent.",
   changes: "Events included in the snapshot. One operation may appear in two source tables.",
+  settings: "Local presentation and declared source. No server configuration is displayed or changed.",
 };
 let snapshot;
 let returnFocus;
@@ -415,6 +417,59 @@ function changesView() {
   return fragment;
 }
 
+function settingsView() {
+  const fragment = document.createDocumentFragment();
+  fragment.append(note("Presentation and local source only. This page shows no credentials, connection strings or server configuration, and it changes nothing outside this browser."));
+  const grid = el("div", "settings-grid");
+
+  const appearance = panel("Appearance", "Non-sensitive preference, stored in this browser");
+  const appearanceBody = el("div", "settings-body");
+  const options = el("div", "theme-options");
+  const currentTheme = () => window.SAMTheme?.current?.() ?? (document.documentElement.dataset.theme === "dark" ? "dark" : "light");
+  const syncTheme = () => options.querySelectorAll("[data-theme-option]").forEach((item) => item.setAttribute("aria-pressed", String(item.dataset.themeOption === currentTheme())));
+  for (const [value, text] of [["light", "Light"], ["dark", "Dark"]]) {
+    const option = button(text, () => { window.SAMTheme?.set?.(value); syncTheme(); }, "button button-secondary theme-option");
+    option.dataset.themeOption = value;
+    options.append(option);
+  }
+  syncTheme();
+  appearanceBody.append(options, el("p", "small muted settings-hint", "Same switch as the top bar. Presentation behaviour only; no account, credential or personal data is stored."));
+  appearance.append(appearanceBody);
+
+  const source = panel("Data source", "Declared source behind every view");
+  const sourceBody = el("div", "settings-body");
+  const sourceList = el("dl", "metadata");
+  addDefinition(sourceList, "Mode", copy("Sample fixture", "Local snapshot selected by the operator"));
+  addDefinition(sourceList, "Records in scope", `${snapshot.projects.length} projects · ${snapshot.tasks.length} tasks · ${snapshot.approvals.length} decisions`);
+  addDefinition(sourceList, "Writes", "Disabled. This preview never changes the OMS.");
+  sourceBody.append(sourceList, link("Change the local source in the workspace →", "#overview"));
+  source.append(sourceBody);
+
+  const knowledge = panel("Knowledge", "External documentation stays in Notion");
+  const knowledgeBody = el("div", "settings-body");
+  const notion = link("Open the SAM Knowledge Library in Notion ↗", "https://app.notion.com/p/41ed2390f50881a7bc52f55967d80d29");
+  notion.target = "_blank";
+  notion.rel = "noopener noreferrer";
+  notion.append(el("span", "sr-only", " (opens in a new tab)"));
+  knowledgeBody.append(notion, el("p", "small muted settings-hint", "No new document store or search service. This portal does not copy, index or search Notion content."));
+  knowledge.append(knowledgeBody);
+
+  const pending = panel("Pending in V1", "No route, data or control in this preview");
+  const pendingBody = el("div", "settings-body");
+  const pendingList = el("ul", "pending-list");
+  for (const name of ["Calendar", "Skills library", "Governance", "Configuration"]) {
+    const row = el("li");
+    row.append(el("span", "", name), el("span", "badge badge-neutral", "Pending"));
+    pendingList.append(row);
+  }
+  pendingBody.append(pendingList, el("p", "small muted settings-hint", "These modules are listed for scope clarity only. None of them is wired to data or actions."));
+  pending.append(pendingBody);
+
+  grid.append(appearance, source, knowledge, pending);
+  fragment.append(grid);
+  return fragment;
+}
+
 function addDefinition(list, term, value) {
   const wrapper = el("div");
   const description = el("dd");
@@ -509,7 +564,7 @@ function render({ focus = false } = {}) {
     if (item.dataset.view === view) item.setAttribute("aria-current", "page");
     else item.removeAttribute("aria-current");
   });
-  const views = { overview, projects: projectsView, tasks: tasksView, agents: agentsView, approvals: approvalsView, communications: communicationsView, changes: changesView };
+  const views = { overview, projects: projectsView, tasks: tasksView, agents: agentsView, approvals: approvalsView, communications: communicationsView, changes: changesView, settings: settingsView };
   content.replaceChildren(views[view]());
   content.setAttribute("aria-busy", "false");
   announcement.textContent = `${view === "overview" ? "Overview" : definition.title}. ${copy("Sample data", "Local snapshot, not live")}, read only.`;
@@ -583,4 +638,9 @@ document.querySelector("#close-dialog").addEventListener("click", () => dialog.c
 document.querySelector("#close-dialog-bottom").addEventListener("click", () => dialog.close());
 dialog.addEventListener("close", () => { if (returnFocus?.isConnected) returnFocus.focus(); });
 window.addEventListener("hashchange", () => { if (dialog.open) dialog.close(); render({ focus: true }); });
+document.addEventListener("sam:themechange", (event) => {
+  document.querySelectorAll("[data-theme-option]").forEach((item) => {
+    item.setAttribute("aria-pressed", String(item.dataset.themeOption === event.detail?.theme));
+  });
+});
 load();
