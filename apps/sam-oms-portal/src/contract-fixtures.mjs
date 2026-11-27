@@ -1,7 +1,8 @@
-/* Provisional portal.v1 contract fixtures (PV1-UI-04).
+/* Provisional portal.v1 contract fixtures (PV1-UI-04, PV1-DATA-FIX-01).
    The DATA candidate pinned in data/contract-v1/pin.json is not accepted yet and SVC-03 is
    pending, so this module reads only the synthetic fixtures committed beside the portal. It
-   never calls a network API, never accepts a write, and keeps every record labelled as sample. */
+   never calls a network API, never accepts a write, and renders provenance from the fixture
+   document rather than stamping a hard-coded sample label. */
 
 const RESOURCES = Object.freeze([
   "snapshot", "meta", "projects", "tasks", "agents", "approvals", "communications", "changes",
@@ -15,6 +16,47 @@ function fail(message) {
   throw new TypeError(message);
 }
 
+function requireProvenance(provenance, resource) {
+  if (!provenance || typeof provenance !== "object") fail(`The ${resource} fixture has no provenance.`);
+  if (provenance.contract_version !== "portal.v1") fail(`The ${resource} fixture provenance has another contract version.`);
+  if (provenance.read_only !== true) fail("The fixture provenance is not a read-only portal.v1 projection.");
+  if (!provenance.scope || typeof provenance.scope.label !== "string" || !provenance.scope.label.trim()) {
+    fail(`The ${resource} fixture provenance has no scope label.`);
+  }
+  const workspaceId = provenance.scope.workspace_id ?? null;
+  if (workspaceId !== null && !UUID.test(workspaceId)) fail("The fixture workspace identifier is invalid.");
+
+  if (provenance.source === "synthetic:fixture") {
+    if (provenance.mode !== "synthetic") fail("A synthetic fixture must declare mode=synthetic.");
+    if (provenance.authorization !== "none") fail("A synthetic fixture must declare authorization=none.");
+    if (provenance.observed_at !== null) fail("A synthetic fixture must not claim an observation time.");
+  } else if (provenance.source === "postgresql:oms") {
+    if (!["snapshot", "live"].includes(provenance.mode)) fail("A real fixture must declare mode=snapshot or live.");
+    if (!["server_authorized_scope", "trusted_operator_projection"].includes(provenance.authorization)) {
+      fail("A real fixture must declare a real authorization.");
+    }
+    if (typeof provenance.observed_at !== "string" || !Number.isFinite(Date.parse(provenance.observed_at))) {
+      fail("A real fixture must declare a valid observed_at.");
+    }
+  } else {
+    fail("The fixture provenance source is not part of portal.v1.");
+  }
+
+  return Object.freeze({
+    source: provenance.source,
+    mode: provenance.mode,
+    authorization: provenance.authorization,
+    observedAt: provenance.observed_at ?? null,
+    scopeLabel: provenance.scope.label,
+    workspaceId,
+    readOnly: true,
+  });
+}
+
+function provenanceKey(provenance) {
+  return [provenance.source, provenance.mode, provenance.authorization, provenance.observedAt, provenance.workspaceId].join("\u0000");
+}
+
 function requireDocument(document, resource) {
   if (!document || typeof document !== "object") fail(`Missing portal.v1 ${resource} fixture document.`);
   for (const field of DOCUMENT_FIELDS) {
@@ -22,15 +64,7 @@ function requireDocument(document, resource) {
   }
   if (document.contract_version !== "portal.v1") fail(`Unsupported contract version in the ${resource} fixture.`);
   if (document.resource !== resource) fail(`The ${resource} fixture declares another resource.`);
-  const provenance = document.provenance;
-  if (!provenance || provenance.contract_version !== document.contract_version || provenance.read_only !== true) {
-    fail("The fixture provenance is not a read-only portal.v1 projection.");
-  }
-  if (typeof provenance.observed_at !== "string" || !Number.isFinite(Date.parse(provenance.observed_at))) {
-    fail("The fixture provenance has no valid observed_at.");
-  }
-  const workspaceId = provenance.scope?.workspace_id ?? null;
-  if (workspaceId !== null && !UUID.test(workspaceId)) fail("The fixture workspace identifier is invalid.");
+  const provenance = requireProvenance(document.provenance, resource);
   const items = document.items;
   if (!Array.isArray(items)) fail(`The ${resource} fixture has no items array.`);
   const pagination = document.pagination;
@@ -41,9 +75,9 @@ function requireDocument(document, resource) {
   }
   for (const item of items) {
     if (!item || typeof item.id !== "string" || !UUID.test(item.id)) fail(`The ${resource} fixture has an invalid record identifier.`);
-    if (workspaceId && item.workspace_id !== workspaceId) fail(`A ${resource} record is outside the fixture workspace.`);
+    if (provenance.workspaceId && item.workspace_id !== provenance.workspaceId) fail(`A ${resource} record is outside the fixture workspace.`);
   }
-  return document;
+  return { document, provenance };
 }
 
 function requireFixtureFile(file, resource) {
@@ -51,6 +85,23 @@ function requireFixtureFile(file, resource) {
     fail(`The ${resource} file is not a portal.v1 response fixture.`);
   }
   return requireDocument(file.document, resource);
+}
+
+/** Read the declared provenance, never a label guessed by the UI. */
+export function provenanceSummary(provenance) {
+  if (!provenance) return null;
+  const synthetic = provenance.source === "synthetic:fixture";
+  const modeWord = provenance.mode === "synthetic" ? "Synthetic" : provenance.mode === "live" ? "Live" : "Snapshot";
+  return {
+    synthetic,
+    badge: synthetic ? "Synthetic fixture" : `${modeWord} · declared`,
+    dataMode: `${modeWord} · read only`,
+    detail: synthetic ? "SYNTHETIC FIXTURE · NO OMS RECORD" : `${modeWord.toUpperCase()} · DECLARED · NOT LIVE`,
+    values: `${provenance.source} · mode ${provenance.mode} · authorization ${provenance.authorization} · observed_at ${provenance.observedAt ?? "none"}`,
+    observation: synthetic
+      ? "No observation time. This fixture records no OMS read, workspace session or authorization."
+      : `Observed at ${provenance.observedAt}. Provenance is declared by the file, not certified by this preview.`,
+  };
 }
 
 /** Map the pinned portal.v1 response documents onto the portal model.
@@ -61,8 +112,14 @@ export function normalizeContractFixtures({ pin, projects, tasks }) {
     || typeof pin.branch !== "string" || typeof pin.schema !== "string") {
     fail("The contract pin is incomplete; the sample needs a pinned portal.v1 commit.");
   }
-  const projectDocument = requireFixtureFile(projects, "projects");
-  const taskDocument = requireFixtureFile(tasks, "tasks");
+  const projectFixture = requireFixtureFile(projects, "projects");
+  const taskFixture = requireFixtureFile(tasks, "tasks");
+  if (provenanceKey(projectFixture.provenance) !== provenanceKey(taskFixture.provenance)) {
+    fail("The project and task fixtures declare different provenance.");
+  }
+  const projectDocument = projectFixture.document;
+  const taskDocument = taskFixture.document;
+  const provenance = projectFixture.provenance;
   const shortCommit = pin.commit.slice(0, 7);
   return {
     meta: {
@@ -73,7 +130,8 @@ export function normalizeContractFixtures({ pin, projects, tasks }) {
       timezone: "Europe/London",
       acceptedProduction: false,
       readOnly: true,
-      label: `Synthetic portal.v1 fixture · pinned ${shortCommit} · not live`,
+      provenance,
+      label: `${provenance.source === "synthetic:fixture" ? "Synthetic" : "Declared"} portal.v1 fixture · ${provenance.source} · pinned ${shortCommit} · not live`,
       contract: { version: pin.contract, commit: pin.commit, branch: pin.branch, schema: pin.schema, status: pin.status, note: pin.note },
       counts: { projects: projectDocument.counts.total, tasks: taskDocument.counts.total },
     },

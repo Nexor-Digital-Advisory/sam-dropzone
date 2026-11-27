@@ -2,22 +2,22 @@
   "fixture": {
     "resource": "tasks",
     "kind": "response",
-    "note": "Synthetic fixture. The standalone task demonstrates the OMS rule that a task needs a project, a code, or a non-task type."
+    "note": "Synthetic portal.v1 tasks response for SVC mocks. No PostgreSQL observation, workspace assignment or authenticated session; every identifier is reserved for tests."
   },
   "document": {
     "contract_version": "portal.v1",
     "resource": "tasks",
     "generated_at": "2026-11-26T09:00:00Z",
     "provenance": {
-      "source": "postgresql:oms",
+      "source": "synthetic:fixture",
       "contract_version": "portal.v1",
-      "mode": "snapshot",
-      "authorization": "trusted_operator_projection",
+      "mode": "synthetic",
+      "authorization": "none",
       "scope": {
-        "label": "Synthetic fixture scope; no real workspace",
+        "label": "Synthetic fixture scope; no real workspace or session",
         "workspace_id": "90000000-0000-4000-8000-000000000010"
       },
-      "observed_at": "2026-11-26T08:59:00Z",
+      "observed_at": null,
       "read_only": true
     },
     "pagination": {

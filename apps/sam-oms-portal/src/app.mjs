@@ -1,5 +1,5 @@
 import { createMockReadAdapter } from "./data.mjs";
-import { createContractFixtureAdapter } from "./contract-fixtures.mjs";
+import { createContractFixtureAdapter, provenanceSummary } from "./contract-fixtures.mjs";
 import { STATUS, PRIORITY, filterTasks, projectSummary, portalSummary, taskDetail, safeHttpUrl, formatDate, isDecisionPending, taskPlacement, workTypeLabel } from "./model.mjs";
 import { readSnapshotFile } from "./snapshot.mjs";
 import { filterProjects } from "./projects.mjs";
@@ -43,9 +43,11 @@ let importSequence = 0;
 
 function isSnapshot() { return snapshot?.meta.mode === "snapshot"; }
 function isContractSample() { return snapshot?.meta.mode === "contract-fixture"; }
+function provenanceInfo() { return snapshot?.meta?.provenance ? provenanceSummary(snapshot.meta.provenance) : null; }
 function copy(mock, captured) { return isSnapshot() ? captured : mock; }
 function detailSourceLabel() {
-  if (isContractSample()) return "DETAIL · CONTRACT SAMPLE · PROVISIONAL";
+  const info = provenanceInfo();
+  if (info) return `DETAIL · ${info.detail}`;
   return copy("DETAIL · SAMPLE DATA", "DETAIL · LOCAL SNAPSHOT · NOT LIVE");
 }
 function known(value, fallback = "Not included in the snapshot") { return value ?? fallback; }
@@ -212,7 +214,7 @@ function projectsView() {
     return fragment;
   }
 
-  fragment.append(note(`Synthetic portal.v1 projects fixture. The contract is provisional (pinned ${snapshot.meta.contract.commit.slice(0, 7)}): DATA is not accepted and no read reaches the OMS until SVC-03. Counts use basis scoped_rows because this fixture holds one complete page.`, "amber"));
+  fragment.append(note(`portal.v1 projects fixture · ${provenanceInfo().values}. The contract is provisional (pinned ${snapshot.meta.contract.commit.slice(0, 7)}): DATA is not accepted and no read reaches the OMS until SVC-03. Counts use basis scoped_rows because this fixture holds one complete page.`, "amber"));
 
   const toolbar = el("div", "filter-panel contract-toolbar");
   const searchField = el("div", "filter-field search-field");
@@ -428,7 +430,7 @@ function taskRow(task) {
 
 function contractWorkItemsView() {
   const fragment = document.createDocumentFragment();
-  fragment.append(note(`Synthetic portal.v1 work items fixture. The contract is provisional (pinned ${snapshot.meta.contract.commit.slice(0, 7)}): DATA is not accepted and real reads stay blocked until SVC-03. No My tasks or My team scope is available from a fixture; those views require server-authorized scope.`, "amber"));
+  fragment.append(note(`portal.v1 work items fixture · ${provenanceInfo().values}. The contract is provisional (pinned ${snapshot.meta.contract.commit.slice(0, 7)}): DATA is not accepted and real reads stay blocked until SVC-03. No My tasks or My team scope is available from a fixture; those views require server-authorized scope.`, "amber"));
 
   const statusOrder = ["all", ...[...new Set(snapshot.tasks.map((task) => task.status))]];
   const tabs = el("div", "status-tabs");
@@ -693,9 +695,11 @@ function settingsView() {
   const source = panel("Data source", "Declared source behind every view");
   const sourceBody = el("div", "settings-body");
   const sourceList = el("dl", "metadata");
-  addDefinition(sourceList, "Mode", isContractSample()
-    ? `Contract sample · portal.v1 pinned ${snapshot.meta.contract.commit.slice(0, 7)} · provisional`
+  const info = provenanceInfo();
+  addDefinition(sourceList, "Mode", info
+    ? `portal.v1 pinned ${snapshot.meta.contract.commit.slice(0, 7)} · ${info.badge} · provisional`
     : copy("Sample fixture", "Local snapshot selected by the operator"));
+  if (info) addDefinition(sourceList, "Provenance", info.values);
   addDefinition(sourceList, "Records in scope", `${snapshot.projects.length} projects · ${snapshot.tasks.length} tasks · ${snapshot.approvals.length} decisions`);
   addDefinition(sourceList, "Writes", "Disabled. This preview never changes the OMS.");
   sourceBody.append(sourceList, link("Change the local source in the workspace →", "#overview"));
@@ -832,7 +836,7 @@ function render({ focus = false } = {}) {
   document.querySelector("#view-title").textContent = definition.title;
   document.querySelector("#view-kicker").textContent = definition.kicker;
   document.querySelector("#view-description").textContent = isSnapshot() ? snapshotDescriptions[view] : definition.description;
-  document.title = `${view === "overview" ? "Overview" : definition.title} · SAM OMS · ${isContractSample() ? "Contract sample" : copy("Sample data", "Local snapshot")}`;
+  document.title = `${view === "overview" ? "Overview" : definition.title} · SAM OMS · ${isContractSample() ? provenanceInfo().badge : copy("Sample data", "Local snapshot")}`;
   document.querySelectorAll("#navigation a").forEach((item) => {
     if (item.dataset.view === view) item.setAttribute("aria-current", "page");
     else item.removeAttribute("aria-current");
@@ -840,33 +844,41 @@ function render({ focus = false } = {}) {
   const views = { overview, projects: projectsView, tasks: tasksView, agents: agentsView, approvals: approvalsView, communications: communicationsView, changes: changesView, settings: settingsView };
   content.replaceChildren(views[view]());
   content.setAttribute("aria-busy", "false");
-  announcement.textContent = `${view === "overview" ? "Overview" : definition.title}. ${copy("Sample data", "Local snapshot, not live")}, read only.`;
+  announcement.textContent = `${view === "overview" ? "Overview" : definition.title}. ${isContractSample() ? provenanceInfo().values : copy("Sample data", "Local snapshot, not live")}, read only.`;
   if (focus) document.querySelector("#main").focus({ preventScroll: false });
 }
 
 function updateSource() {
   const captured = isSnapshot();
   const contract = isContractSample();
+  const info = provenanceInfo();
+  const declared = snapshot?.meta?.provenance;
   const shortCommit = contract ? snapshot.meta.contract.commit.slice(0, 7) : null;
-  document.querySelector("#preview-badge").textContent = contract ? "◈ Preview · contract sample" : captured ? "◈ Preview · local snapshot" : "◈ Preview · sample data";
+  document.querySelector("#preview-badge").textContent = contract
+    ? `◈ Preview · ${info.synthetic ? "synthetic fixture" : `declared ${declared.mode}`}`
+    : captured ? "◈ Preview · local snapshot" : "◈ Preview · sample data";
   document.querySelector("#preview-source-note").textContent = contract
-    ? `Synthetic portal.v1 fixtures pinned at ${shortCommit}. The DATA contract is provisional and not accepted; this is not live information.`
+    ? `${info.synthetic ? "Synthetic" : "Declared"} portal.v1 fixture: ${info.values}. Pinned at ${shortCommit}; the DATA contract is provisional and this is not live information.`
     : captured ? "Local snapshot selected by the operator. This is not live information." : "Local fixture. This does not represent the current OMS state.";
   document.querySelector("#source-label").textContent = contract
-    ? `Source: portal.v1 fixtures · ${shortCommit}`
+    ? `Source: ${declared.source} · ${shortCommit}`
     : captured ? "Declared source: PostgreSQL OMS · local file" : "Source: local fixture";
-  document.querySelector("#data-mode-badge").textContent = contract ? "Contract sample" : captured ? "Snapshot · read only" : "Sample data";
+  document.querySelector("#data-mode-badge").textContent = contract ? info.dataMode : captured ? "Snapshot · read only" : "Sample data";
   document.querySelector("#scenario-time").textContent = `${captured ? "Captured" : "Scenario date"}: ${formatDate(snapshot.meta.generatedAt)} · London`;
   document.querySelector("#footer-source").textContent = contract
-    ? "Contract sample · no OMS connection"
+    ? `${declared.source} · no OMS connection`
     : captured ? "Local snapshot · no live OMS connection" : "Sample view · no OMS connection";
   document.querySelector("#detail-source-label").textContent = detailSourceLabel();
+  document.querySelector("#project-detail-source-label").textContent = contract ? `PROJECT · ${info.detail}` : "PROJECT · PORTAL.V1 FIXTURE";
   document.querySelector("#use-mock").hidden = !(captured || contract);
   const provenance = document.querySelector("#snapshot-provenance");
   provenance.replaceChildren();
   provenance.hidden = !(captured || contract);
   if (contract) {
-    provenance.append(el("strong", "", "Provisional portal.v1 contract fixtures · sample only"));
+    provenance.append(el("strong", "", `${info.badge} · ${declared.source}`));
+    provenance.append(el("p", "", `Declared by the fixture contract: ${info.values} · read_only ${declared.readOnly}.`));
+    provenance.append(el("p", "", info.observation));
+    provenance.append(el("p", "", `Scope: ${declared.scopeLabel}.`));
     provenance.append(el("p", "", `Pinned commit ${snapshot.meta.contract.commit}, declared from ${snapshot.meta.contract.branch}. The schema contract is ${snapshot.meta.contract.schema}; the branch is not followed and no newer revision is read.`));
     provenance.append(el("p", "", `${snapshot.meta.counts.projects} projects and ${snapshot.meta.counts.tasks} work items in the fixture. Every identifier is synthetic; no record was read from the OMS.`));
     provenance.append(el("p", "", "DATA is not accepted and SVC-03 is pending, so real reads stay disabled. Fields the fixture omits are shown as not included rather than assumed."));

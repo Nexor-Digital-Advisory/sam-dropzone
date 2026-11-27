@@ -1,12 +1,23 @@
 {
   "contract": "portal.v1",
-  "commit": "f1bc37e7b259f5f5e7337d0ac8e921018bf0e547",
-  "branch": "sam/freebuff/data/pv1-data-08",
+  "commit": "090f2a2aecf8c3a3de13149ab551accd74a65202",
+  "branch": "sam/freebuff/data/pv1-data-fix-01",
   "schema": "contracts/portal/v1/portal-contract.v1.json",
-  "status": "provisional — DATA is not accepted; this commit is pinned and the branch is not followed",
+  "status": "provisional — DATA is not accepted; this synthetic pair is pinned and the branch is not followed",
   "fixtures": {
-    "projects.response.json": "748eb94636c93fa878f12081843d65797918468e502ba3a84d59c2cdf9561b12",
-    "tasks.response.json": "f5948712bd31460e511e7a6395aced796c97068342bceca7594ee8cbcf1d99a8"
+    "projects.response.json": "90641a311b3ebef37641c1250216f9cb3e68a2aacae21541593db1c089977425",
+    "tasks.response.json": "38fa9abedd39666de74485d4d5ce211f3bbb7d005e1d4c70bec553e50e93d3a4"
   },
-  "note": "Synthetic portal.v1 fixtures. Every identifier is reserved for tests and no record was read from the OMS. Real reads remain pending accepted DATA and SVC-03."
+  "history": [
+    {
+      "commit": "f1bc37e7b259f5f5e7337d0ac8e921018bf0e547",
+      "branch": "sam/freebuff/data/pv1-data-08",
+      "fixtures": {
+        "projects.response.json": "748eb94636c93fa878f12081843d65797918468e502ba3a84d59c2cdf9561b12",
+        "tasks.response.json": "f5948712bd31460e511e7a6395aced796c97068342bceca7594ee8cbcf1d99a8"
+      },
+      "note": "Historical pinned bytes retained for pre-DATA-FIX-01 consumers. This preview no longer reads them."
+    }
+  ],
+  "note": "Synthetic portal.v1 fixtures with provenance source=synthetic:fixture. Every identifier is reserved for tests and no record was read from the OMS. Real reads remain pending accepted DATA and SVC-03."
 }

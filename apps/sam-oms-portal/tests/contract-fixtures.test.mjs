@@ -6,7 +6,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
-import { createContractFixtureAdapter, normalizeContractFixtures } from "../src/contract-fixtures.mjs";
+import { createContractFixtureAdapter, normalizeContractFixtures, provenanceSummary } from "../src/contract-fixtures.mjs";
 
 const base = new URL("../data/contract-v1/", import.meta.url);
 const readFileBuffer = (name) => readFile(new URL(name, base));
@@ -18,13 +18,17 @@ const tasks = await readJson("tasks.response.json");
 test("PV1-UI-04: the DATA candidate is pinned by commit, not by a moving branch", async () => {
   assert.match(pin.commit, /^[0-9a-f]{40}$/);
   assert.equal(pin.contract, "portal.v1");
-  assert.equal(pin.branch, "sam/freebuff/data/pv1-data-08");
+  assert.equal(pin.branch, "sam/freebuff/data/pv1-data-fix-01");
   assert.match(pin.status, /provisional/);
 
   for (const [name, sha256] of Object.entries(pin.fixtures)) {
     const actual = createHash("sha256").update(await readFileBuffer(name)).digest("hex");
     assert.equal(actual, sha256, `${name} no longer matches the pinned fixture bytes`);
   }
+
+  const historical = pin.history.find((entry) => entry.commit === "f1bc37e7b259f5f5e7337d0ac8e921018bf0e547");
+  assert.ok(historical, "the earlier pinned fixture hashes stay recorded");
+  assert.equal(historical.fixtures["projects.response.json"], "748eb94636c93fa878f12081843d65797918468e502ba3a84d59c2cdf9561b12");
 });
 
 test("PV1-UI-04: fixtures are complete, read-only portal.v1 sample responses", () => {
@@ -35,10 +39,23 @@ test("PV1-UI-04: fixtures are complete, read-only portal.v1 sample responses", (
   assert.equal(model.meta.contract.commit, pin.commit);
   assert.deepEqual(model.meta.counts, { projects: 2, tasks: 2 });
 
+  assert.deepEqual(model.meta.provenance, {
+    source: "synthetic:fixture",
+    mode: "synthetic",
+    authorization: "none",
+    observedAt: null,
+    scopeLabel: "Synthetic fixture scope; no real workspace or session",
+    workspaceId: "90000000-0000-4000-8000-000000000010",
+    readOnly: true,
+  });
+
   for (const document of [projects.document, tasks.document]) {
     assert.equal(document.contract_version, "portal.v1");
     assert.equal(document.provenance.read_only, true);
-    assert.equal(document.provenance.mode, "snapshot");
+    assert.equal(document.provenance.source, "synthetic:fixture");
+    assert.equal(document.provenance.mode, "synthetic");
+    assert.equal(document.provenance.authorization, "none");
+    assert.equal(document.provenance.observed_at, null);
     assert.equal(document.counts.total, document.items.length);
     assert.equal(document.pagination.has_more, false);
   }
@@ -51,7 +68,57 @@ test("PV1-UI-04: fixtures are complete, read-only portal.v1 sample responses", (
     ...file,
     document: { ...file.document, pagination: { ...file.document.pagination, has_more: true } },
   }));
+  rejects((file) => ({ ...file, document: { ...file.document, provenance: { ...file.document.provenance, mode: "snapshot" } } }));
+  rejects((file) => ({ ...file, document: { ...file.document, provenance: { ...file.document.provenance, authorization: "trusted_operator_projection" } } }));
+  rejects((file) => ({ ...file, document: { ...file.document, provenance: { ...file.document.provenance, observed_at: "2026-11-26T08:59:00Z" } } }));
   assert.throws(() => normalizeContractFixtures({ pin: { ...pin, commit: "main" }, projects, tasks }));
+  assert.throws(() => normalizeContractFixtures({
+    pin,
+    projects,
+    tasks: {
+      ...tasks,
+      document: {
+        ...tasks.document,
+        provenance: {
+          ...tasks.document.provenance,
+          source: "postgresql:oms",
+          mode: "snapshot",
+          authorization: "trusted_operator_projection",
+          observed_at: "2026-11-26T08:59:00Z",
+        },
+      },
+    },
+  }), /different provenance/);
+});
+
+test("PV1-DATA-FIX-01: preview labels come from the fixture provenance", async () => {
+  const app = await readFile(new URL("../src/app.mjs", import.meta.url), "utf8");
+  assert.match(app, /provenanceSummary\(snapshot\.meta\.provenance\)/);
+  assert.match(app, /info\.values/);
+  assert.doesNotMatch(app, /"◈ Preview · contract sample"/);
+  assert.doesNotMatch(app, /"DETAIL · CONTRACT SAMPLE/);
+  assert.doesNotMatch(app, /"Contract sample · no OMS connection"/);
+
+  const info = provenanceSummary(normalizeContractFixtures({ pin, projects, tasks }).meta.provenance);
+  assert.equal(info.synthetic, true);
+  assert.equal(info.badge, "Synthetic fixture");
+  assert.equal(info.dataMode, "Synthetic · read only");
+  assert.match(info.values, /synthetic:fixture/);
+  assert.match(info.values, /mode synthetic/);
+  assert.match(info.values, /authorization none/);
+  assert.match(info.values, /observed_at none/);
+  assert.doesNotMatch(info.values, /postgresql:oms/);
+  assert.match(info.observation, /No observation time/);
+
+  const declared = provenanceSummary({
+    source: "postgresql:oms",
+    mode: "snapshot",
+    authorization: "trusted_operator_projection",
+    observedAt: "2026-11-26T08:59:00Z",
+  });
+  assert.equal(declared.synthetic, false);
+  assert.equal(declared.dataMode, "Snapshot · read only");
+  assert.match(declared.values, /postgresql:oms/);
 });
 
 test("PV1-UI-04: contract gaps stay unknown and the adapter only reads", async () => {
