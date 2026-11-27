@@ -309,10 +309,10 @@ def verify_sources(root: Path, ledger: Mapping[str, Any], *,
 
 
 def manifest_findings(root: Path) -> list[str]:
-    """The manifest must describe the contract and expectations exactly."""
+    """The manifest must describe the contract, expectations and mock bundle exactly."""
     violations: list[str] = []
     manifest = _json(root, MANIFEST_PATH)
-    for key in ("contract", "expectations"):
+    for key in ("contract", "expectations", "mock_responses"):
         entry = manifest[key]
         file = root / entry["path"]
         if not file.is_file():

@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 CONTRACT_DIR = ROOT / "contracts" / "portal" / "v1"
 CONTRACT = CONTRACT_DIR / "portal-contract.v1.json"
 MANIFEST = CONTRACT_DIR / "contract-manifest.v1.json"
+MOCK_RESPONSES = CONTRACT_DIR / "mock-responses.v1.json"
 
 
 def sha256(path: Path) -> str:
@@ -40,6 +41,7 @@ def main() -> int:
         "consumers": [item["path"] for item in contract["x-sam"]["consumers"]],
         "contract": entry(CONTRACT),
         "expectations": entry(expectations),
+        "mock_responses": entry(MOCK_RESPONSES),
         "fixtures": [entry(path) for path in fixtures],
     }
     MANIFEST.write_text(json.dumps(manifest, indent=2, sort_keys=False) + "\n", encoding="utf-8")

@@ -45,7 +45,7 @@
     {
       "path": "apps/sam-oms-portal-adapter/validation_dossier.py",
       "role": "validation_tool",
-      "sha256": "60bf30e28d4b69bd81885f7469cf9acfa2d14a2b4eea80aee44a954877606327"
+      "sha256": "a839e843d3aafd766a59441dd3db96a5bc29b99e67f03901d5af59a191c1ffe3"
     },
     {
       "path": "apps/sam-oms-portal-adapter/snapshot.schema.json",
@@ -65,17 +65,22 @@
     {
       "path": "contracts/portal/v1/portal-contract.v1.json",
       "role": "contract",
-      "sha256": "42cf7798660ee2548b892bf79965f655dc780ec2658d261e84e7a3226cf328cb"
+      "sha256": "ea6c55df76870dda286529b701e9971a3640e2bd6a37a7ddf14a42030ec0a27f"
     },
     {
       "path": "contracts/portal/v1/contract-manifest.v1.json",
       "role": "contract_manifest",
-      "sha256": "3b0d1ddd8f112843a034b717e48dfb5cf10a58528830399db38fc52a3257c7a6"
+      "sha256": "93370dca54f2cb6de43bdfb8406edbc1f2eff16103344a4eb456f3aad3565fe3"
     },
     {
       "path": "contracts/portal/v1/fixtures/expectations.v1.json",
       "role": "fixtures_index",
-      "sha256": "b9d86986da0ece110f8c1bdc4ab9c4c8ee1e3ee6d780a535b0e2f339f0fba85f"
+      "sha256": "ea6797a841406dcee1ee8427ff47c0ed2eb76e875fa3c5859315a1e045738980"
+    },
+    {
+      "path": "contracts/portal/v1/mock-responses.v1.json",
+      "role": "mock_responses",
+      "sha256": "b01012ea7728ac07e39b2825cf73eff5ef36b6899b0c2f9292f0af4b683f7312"
     },
     {
       "path": "contracts/portal/v1/validate_contract.py",
@@ -130,6 +135,7 @@
     "No index is proposed because no table statistics or query plan were observable offline.",
     "Measured timings are a regression signal for this module set, not a production SLA.",
     "A disposable database run with distinct session identities remains required before acceptance.",
-    "The contract, manifest, expectations index and validator hashes were refreshed for the DATA-FIX-01 synthetic-provenance delta. No SQL, grant, role or live observation changed, and the f1bc37e fixture bytes stay pinned and untouched."
+    "The contract, manifest, expectations index, shared mock-response bundle and validator hashes were refreshed for the DATA-FIX-01 synthetic-provenance delta. The bundle covers positive and negative fixtures for projects, tasks, settings, supervision and usage. No SQL, grant, role or live observation changed, and the f1bc37e fixture bytes stay pinned and untouched.",
+    "DATA-FIX-01 D4: $defs.counts now enforces the unavailable-total pair in both directions (basis=unavailable requires total=null; total=null requires basis=unavailable). fixtures/synthetic/projects-unavailable-total.response.json is the canonical no-session representation and is published as the projects-unavailable-total variant of the mock bundle; fixtures/invalid/projects-unavailable-total-with-count.response.json proves a fixture-wide count cannot carry that basis. No SQL, grant, role, database connection or live observation changed."
   ]
 }

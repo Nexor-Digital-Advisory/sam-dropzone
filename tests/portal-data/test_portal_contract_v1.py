@@ -354,7 +354,7 @@ class FixtureTests(unittest.TestCase):
         self.assertIn("READY FOR REVIEW", manifest["status"])
         contract_entry = manifest["contract"]
         self.assertEqual("contracts/portal/v1/portal-contract.v1.json", contract_entry["path"])
-        for entry in [contract_entry, manifest["expectations"], *manifest["fixtures"]]:
+        for entry in [contract_entry, manifest["expectations"], manifest["mock_responses"], *manifest["fixtures"]]:
             path = ROOT / entry["path"]
             with self.subTest(path=entry["path"]):
                 self.assertTrue(path.exists())

@@ -4,7 +4,11 @@
     { "path": "fixtures/valid/projects.response.json", "expect": "valid" },
     { "path": "fixtures/valid/tasks.response.json", "expect": "valid" },
     { "path": "fixtures/synthetic/projects.response.json", "expect": "valid" },
+    { "path": "fixtures/synthetic/projects-unavailable-total.response.json", "expect": "valid" },
     { "path": "fixtures/synthetic/tasks.response.json", "expect": "valid" },
+    { "path": "fixtures/synthetic/settings.response.json", "expect": "valid" },
+    { "path": "fixtures/synthetic/supervision.response.json", "expect": "valid" },
+    { "path": "fixtures/synthetic/usage.response.json", "expect": "valid" },
     { "path": "fixtures/valid/settings.response.json", "expect": "valid" },
     { "path": "fixtures/valid/supervision.response.json", "expect": "valid" },
     { "path": "fixtures/valid/usage.response.json", "expect": "valid" },
@@ -106,6 +110,26 @@
       "path": "fixtures/invalid/tasks-synthetic-as-snapshot.response.json",
       "expect": "invalid",
       "contains": ["document.provenance.mode: unexpected constant"]
+    },
+    {
+      "path": "fixtures/invalid/settings-synthetic-with-observed-at.response.json",
+      "expect": "invalid",
+      "contains": ["document.provenance.observed_at: unexpected constant"]
+    },
+    {
+      "path": "fixtures/invalid/supervision-synthetic-as-snapshot.response.json",
+      "expect": "invalid",
+      "contains": ["document.provenance.mode: unexpected constant"]
+    },
+    {
+      "path": "fixtures/invalid/usage-synthetic-with-operator-authorization.response.json",
+      "expect": "invalid",
+      "contains": ["document.provenance.authorization: unexpected constant"]
+    },
+    {
+      "path": "fixtures/invalid/projects-unavailable-total-with-count.response.json",
+      "expect": "invalid",
+      "contains": ["document.counts.total: unexpected constant"]
     }
   ]
 }

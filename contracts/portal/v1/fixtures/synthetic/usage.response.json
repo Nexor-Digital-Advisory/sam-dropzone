@@ -1,0 +1,75 @@
+{
+  "fixture": {
+    "resource": "usage",
+    "kind": "response",
+    "note": "Synthetic portal.v1 usage response for SVC mocks. No PostgreSQL observation, workspace membership or authenticated session; every identifier is reserved for tests."
+  },
+  "document": {
+    "contract_version": "portal.v1",
+    "resource": "usage",
+    "generated_at": "2026-11-26T12:00:00Z",
+    "provenance": {
+      "source": "synthetic:fixture",
+      "contract_version": "portal.v1",
+      "mode": "synthetic",
+      "authorization": "none",
+      "scope": {
+        "label": "Synthetic fixture scope; no real workspace or session",
+        "workspace_id": "90000000-0000-4000-8000-000000000010"
+      },
+      "observed_at": null,
+      "read_only": true
+    },
+    "window": {
+      "start": "2026-11-19T00:00:00Z",
+      "end": "2026-11-26T00:00:00Z",
+      "label": "Week of 2026-11-19"
+    },
+    "stale_after_seconds": 86400,
+    "observations": [
+      {
+        "id": "90000000-0000-4000-8000-000000000601",
+        "provider_id": null,
+        "model_id": null,
+        "unit": "input_tokens",
+        "quantity": 1000,
+        "state": "observed",
+        "observed_at": "2026-11-25T10:00:00Z",
+        "cost": {
+          "amount": "0.01000000",
+          "currency": "USD",
+          "basis": "estimated"
+        }
+      },
+      {
+        "id": "90000000-0000-4000-8000-000000000602",
+        "provider_id": null,
+        "model_id": null,
+        "unit": "input_tokens",
+        "quantity": 500,
+        "state": "observed",
+        "observed_at": "2026-11-25T11:00:00Z",
+        "cost": {
+          "amount": null,
+          "currency": null,
+          "basis": null
+        }
+      }
+    ],
+    "aggregate": {
+      "count": 2,
+      "basis": "same_unit_window",
+      "unit": "input_tokens",
+      "window_name": "Week of 2026-11-19",
+      "quantity": 1500,
+      "cost_aggregation": "not_aggregated"
+    },
+    "quota": {
+      "status": "unknown",
+      "basis": "no entitlement or quota source in OMS"
+    },
+    "excluded_count": 0,
+    "unknown_rows": 0,
+    "truncated": false
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "kind": "portal_v1_mock_responses",
+  "bundle_version": "1.0",
+  "contract_version": "portal.v1",
+  "status": "READY FOR REVIEW",
+  "provenance": {
+    "source": "synthetic:fixture",
+    "contract_version": "portal.v1",
+    "mode": "synthetic",
+    "authorization": "none",
+    "scope": {
+      "label": "Synthetic fixture scope; no real workspace or session",
+      "workspace_id": "90000000-0000-4000-8000-000000000010"
+    },
+    "observed_at": null,
+    "read_only": true
+  },
+  "envelope": "Each fixture wraps its payload in `document`; serve that object unchanged.",
+  "rule": "These are generated mock responses, not an OMS observation. Do not copy fixtures/valid provenance, normalize the payload or stamp a live source.",
+  "resources": {
+    "projects": {
+      "def": "projectsResponse",
+      "path": "fixtures/synthetic/projects.response.json",
+      "bytes": 2125,
+      "sha256": "90641a311b3ebef37641c1250216f9cb3e68a2aacae21541593db1c089977425"
+    },
+    "tasks": {
+      "def": "tasksResponse",
+      "path": "fixtures/synthetic/tasks.response.json",
+      "bytes": 2060,
+      "sha256": "38fa9abedd39666de74485d4d5ce211f3bbb7d005e1d4c70bec553e50e93d3a4"
+    },
+    "settings": {
+      "def": "settingsResponse",
+      "path": "fixtures/synthetic/settings.response.json",
+      "bytes": 2389,
+      "sha256": "67443aff746cb9b9e6d9a959386bdaf06c51c8ba4341ee14ecfcb3f8ca4b6233"
+    },
+    "supervision": {
+      "def": "supervisionResponse",
+      "path": "fixtures/synthetic/supervision.response.json",
+      "bytes": 1827,
+      "sha256": "46ed0d363b9b560d2a9bc583b5604e2aa2a4754b97ad9adc99000421924db0e4"
+    },
+    "usage": {
+      "def": "usageResponse",
+      "path": "fixtures/synthetic/usage.response.json",
+      "bytes": 2090,
+      "sha256": "3313d7db3774004734e7ae4ab51fc30c396a1da5959018fbb54ceab594e7270e"
+    }
+  },
+  "variants": {
+    "projects-unavailable-total": {
+      "resource": "projects",
+      "def": "projectsResponse",
+      "path": "fixtures/synthetic/projects-unavailable-total.response.json",
+      "bytes": 2218,
+      "sha256": "d37aa6d542d6aa0de08761937261069149d3cbebc0046b7d99fc7ba81ec52c3f"
+    }
+  }
+}

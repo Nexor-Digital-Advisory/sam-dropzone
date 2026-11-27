@@ -19,8 +19,9 @@ from validate_contract import load_contract, load_json, validate, validate_fixtu
 
 CONTRACT = load_contract()
 SYNTHETIC_DIR = CONTRACT_DIR / "fixtures" / "synthetic"
+INVALID_DIR = CONTRACT_DIR / "fixtures" / "invalid"
 VALID_DIR = CONTRACT_DIR / "fixtures" / "valid"
-RESOURCES = ("projects", "tasks")
+RESOURCES = ("projects", "tasks", "settings", "supervision", "usage")
 
 
 def synthetic(resource):
@@ -54,10 +55,12 @@ class SyntheticProvenanceTests(unittest.TestCase):
             with self.subTest(resource=resource):
                 pinned = load_json(VALID_DIR / f"{resource}.response.json")["document"]
                 generated = synthetic(resource)["document"]
-                self.assertEqual(pinned["items"], generated["items"])
-                self.assertEqual(pinned["counts"], generated["counts"])
-                self.assertEqual(pinned["pagination"], generated["pagination"])
-                self.assertNotEqual(pinned["provenance"], generated["provenance"])
+                pinned_provenance = pinned.pop("provenance")
+                generated_provenance = generated.pop("provenance")
+                self.assertEqual(pinned, generated)
+                self.assertNotEqual(pinned_provenance, generated_provenance)
+                self.assertEqual("postgresql:oms", pinned_provenance["source"])
+                self.assertEqual("synthetic:fixture", generated_provenance["source"])
 
     def test_contract_documents_the_synthetic_representation(self):
         declared = CONTRACT["x-sam"]["mock_provenance"]
@@ -85,6 +88,48 @@ class SyntheticProvenanceTests(unittest.TestCase):
         value = document("tasks")
         value["provenance"]["authorization"] = "trusted_operator_projection"
         self.assert_rejected(value, "document.provenance.authorization: unexpected constant")
+
+    def test_each_synthetic_response_has_a_rejected_contradiction_fixture(self):
+        cases = {
+            "settings": (
+                "settings-synthetic-with-observed-at.response.json",
+                "document.provenance.observed_at: unexpected constant",
+            ),
+            "supervision": (
+                "supervision-synthetic-as-snapshot.response.json",
+                "document.provenance.mode: unexpected constant",
+            ),
+            "usage": (
+                "usage-synthetic-with-operator-authorization.response.json",
+                "document.provenance.authorization: unexpected constant",
+            ),
+        }
+        for resource, (name, expected) in cases.items():
+            with self.subTest(resource=resource):
+                _, errors = validate_fixture(INVALID_DIR / name, CONTRACT)
+                self.assertTrue(errors, "expected a rejection")
+                self.assertTrue(any(expected in error for error in errors), errors)
+
+    def test_unavailable_total_is_representable_and_cannot_carry_a_count(self):
+        declared = CONTRACT["x-sam"]["mock_provenance"]
+        self.assertIn("counts.total=null", declared["counts_rule"])
+        for relative in declared["counts_fixtures"]:
+            self.assertTrue((ROOT / relative).exists(), relative)
+
+        path = SYNTHETIC_DIR / "projects-unavailable-total.response.json"
+        _, errors = validate_fixture(path, CONTRACT)
+        self.assertEqual([], errors)
+        generated = load_json(path)["document"]
+        self.assertEqual({"total": None, "basis": "unavailable"}, generated["counts"])
+
+        _, errors = validate_fixture(
+            INVALID_DIR / "projects-unavailable-total-with-count.response.json", CONTRACT,
+        )
+        self.assertTrue(any("document.counts.total: unexpected constant" in error for error in errors), errors)
+
+        value = document("projects")
+        value["counts"] = {"total": None, "basis": "scoped_rows"}
+        self.assert_rejected(value, "document.counts.basis: unexpected constant", "projectsResponse")
 
     def test_real_source_cannot_be_declared_synthetic_or_undated(self):
         value = document("tasks")

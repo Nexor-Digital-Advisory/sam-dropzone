@@ -32,11 +32,20 @@
       "authorization_values": ["server_authorized_scope", "trusted_operator_projection", "none"],
       "synthetic_rule": "A generated response declares source=synthetic:fixture, mode=synthetic, authorization=none and observed_at=null. It names no PostgreSQL observation, workspace membership or authenticated session.",
       "real_rule": "source=postgresql:oms keeps mode snapshot or live, a real authorization and a non-null observed_at.",
+      "counts_rule": "A response without an authorized total declares counts.total=null with counts.basis=unavailable; a numeric total requires counts.basis=scoped_rows. Both directions are enforced so an unavailable basis can never carry a fixture-wide count.",
+      "counts_fixtures": [
+        "contracts/portal/v1/fixtures/synthetic/projects-unavailable-total.response.json",
+        "contracts/portal/v1/fixtures/invalid/projects-unavailable-total-with-count.response.json"
+      ],
       "fixtures": [
         "contracts/portal/v1/fixtures/synthetic/projects.response.json",
-        "contracts/portal/v1/fixtures/synthetic/tasks.response.json"
+        "contracts/portal/v1/fixtures/synthetic/projects-unavailable-total.response.json",
+        "contracts/portal/v1/fixtures/synthetic/tasks.response.json",
+        "contracts/portal/v1/fixtures/synthetic/settings.response.json",
+        "contracts/portal/v1/fixtures/synthetic/supervision.response.json",
+        "contracts/portal/v1/fixtures/synthetic/usage.response.json"
       ],
-      "compatibility": "Additive to the unpublished portal.v1 initial release. The fixtures pinned at f1bc37e keep their bytes; a consumer building mocks reads the synthetic pair and must not infer a live observation or a session from it."
+      "compatibility": "Additive to the unpublished portal.v1 initial release. The fixtures pinned at f1bc37e keep their bytes; a consumer building mocks reads the synthetic set and must not infer a live observation or a session from it."
     },
     "source_reference": {
       "path": "reference/oms/baseline_schema.sql",
@@ -651,7 +660,17 @@
       "properties": {
         "total": { "type": ["integer", "null"], "minimum": 0 },
         "basis": { "enum": ["scoped_rows", "unavailable"] }
-      }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "basis": { "const": "unavailable" } }, "required": ["basis"] },
+          "then": { "properties": { "total": { "const": null } } }
+        },
+        {
+          "if": { "properties": { "total": { "const": null } }, "required": ["total"] },
+          "then": { "properties": { "basis": { "const": "unavailable" } } }
+        }
+      ]
     },
     "project": {
       "type": "object",
