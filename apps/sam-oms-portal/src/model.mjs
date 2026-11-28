@@ -74,6 +74,13 @@ export function filterTasks(snapshot, { query = "", status = "all", projectId = 
   }).sort((a, b) => PRIORITY[a.priority].rank - PRIORITY[b.priority].rank || b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id));
 }
 
+/** R-UI-03: a source that declares its collections keeps an absent collection distinct from an empty one.
+ * Absent means unavailable, never a measured zero. */
+export function collectionUnavailable(snapshot, name) {
+  const collections = snapshot?.meta?.collections;
+  return Boolean(collections) && collections[name] !== "included";
+}
+
 export function projectSummary(snapshot, projectId) {
   const tasks = snapshot.tasks.filter((task) => task.projectId === projectId);
   const done = tasks.filter((task) => task.status === "done").length;
@@ -83,7 +90,9 @@ export function projectSummary(snapshot, projectId) {
     blocked: tasks.filter((task) => task.status === "blocked").length,
     completion: snapshot.meta.mode === "snapshot" && snapshot.meta.overview.truncated.tasks ? null : tasks.length ? Math.round(done / tasks.length * 100) : 0,
     partial: snapshot.meta.mode === "snapshot" && snapshot.meta.overview.truncated.tasks,
-    pendingDecisions: snapshot.approvals.filter((item) => item.projectId === projectId && isDecisionPending(item)).length,
+    pendingDecisions: collectionUnavailable(snapshot, "approvals")
+      ? null
+      : snapshot.approvals.filter((item) => item.projectId === projectId && isDecisionPending(item)).length,
   };
 }
 
@@ -93,7 +102,9 @@ export function portalSummary(snapshot) {
   return {
     projects: overview?.project_count ?? snapshot.projects.length,
     openTasks: partial ? null : snapshot.tasks.filter((task) => !["done", "cancelled", "archived"].includes(task.status)).length,
-    pendingDecisions: overview ? overview.pending_approval_count + overview.open_blocker_count : snapshot.approvals.filter(isDecisionPending).length,
+    pendingDecisions: overview
+      ? overview.pending_approval_count + overview.open_blocker_count
+      : collectionUnavailable(snapshot, "approvals") ? null : snapshot.approvals.filter(isDecisionPending).length,
     blocked: partial ? null : snapshot.tasks.filter((task) => task.status === "blocked").length,
     done: partial ? null : snapshot.tasks.filter((task) => task.status === "done").length,
     total: overview?.task_count ?? snapshot.tasks.length,

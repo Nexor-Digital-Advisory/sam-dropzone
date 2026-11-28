@@ -1,6 +1,6 @@
 import { createMockReadAdapter } from "./data.mjs";
 import { createContractFixtureAdapter, provenanceSummary } from "./contract-fixtures.mjs";
-import { STATUS, PRIORITY, filterTasks, projectSummary, portalSummary, taskDetail, safeHttpUrl, formatDate, isDecisionPending, taskPlacement, workTypeLabel } from "./model.mjs";
+import { STATUS, PRIORITY, filterTasks, projectSummary, portalSummary, taskDetail, safeHttpUrl, formatDate, isDecisionPending, taskPlacement, workTypeLabel, collectionUnavailable } from "./model.mjs";
 import { readSnapshotFile } from "./snapshot.mjs";
 import { filterProjects } from "./projects.mjs";
 import { pageWorkItems, isOverdue, ownerText } from "./work-items.mjs";
@@ -51,6 +51,26 @@ function detailSourceLabel() {
   return copy("DETAIL · SAMPLE DATA", "DETAIL · LOCAL SNAPSHOT · NOT LIVE");
 }
 function known(value, fallback = "Not included in the snapshot") { return value ?? fallback; }
+
+/** R-UI-04: clearing filters keeps the project scope the view was opened with. */
+function clearTaskFilters(filters) {
+  return { ...filters, query: "", status: "all", priority: "all", workType: "all" };
+}
+
+/** R-UI-04: the URL and the displayed scope move together; All projects clears both. */
+function syncProjectScope(projectId) {
+  const hash = projectId === "all" ? "#tasks" : `#tasks?project=${encodeURIComponent(projectId)}`;
+  if (location.hash !== hash) history.replaceState(null, "", hash);
+}
+
+/** Restore the filter controls: secondary filters to All, the project to the preserved scope. */
+function resetFilterControls(toolbar, search, projectId) {
+  search.value = "";
+  for (const select of toolbar.querySelectorAll("select")) {
+    const keepsProject = select.id.endsWith("-project") && [...select.options].some((option) => option.value === projectId);
+    select.value = keepsProject ? projectId : "all";
+  }
+}
 
 function el(tag, className, text) {
   const element = document.createElement(tag);
@@ -140,7 +160,9 @@ function overview() {
   for (const [label, value, description, tone] of [
     ["Projects", counts.projects, copy("in the sample workspace", "total in the exported scope"), "blue"],
     ["Open tasks", counts.openTasks, counts.done === null ? `Partial list · ${counts.total} total tasks` : `${counts.done} of ${counts.total} completed tasks`, "neutral"],
-    ["Needs your attention", counts.pendingDecisions, copy("pending sample decisions", "pending requests and open blockers"), "amber"],
+    ["Needs your attention", counts.pendingDecisions, counts.pendingDecisions === null
+      ? "Unavailable · decisions not included"
+      : copy("pending sample decisions", "pending requests and open blockers"), "amber"],
     ["Blocked tasks", counts.blocked, copy("awaiting a decision", counts.blocked === null ? "Unknown · partial list" : "based on snapshot status"), "red"],
   ]) {
     const card = el("section", `metric metric-${tone}`);
@@ -178,7 +200,11 @@ function overview() {
     attentionList.append(row);
   });
   attention.append(attentionList);
-  if (!attentionList.children.length) attention.append(emptyState("No pending items included", "There are no pending decisions in the available rows."));
+  if (!attentionList.children.length) {
+    attention.append(collectionUnavailable(snapshot, "approvals")
+      ? emptyState("Attention data not included", "The pinned fixtures carry projects and tasks only, so pending decisions are unavailable rather than zero. This does not prove none exist.")
+      : emptyState("No pending items included", "There are no pending decisions in the available rows."));
+  }
   topGrid.append(projects, attention);
   fragment.append(topGrid);
 
@@ -381,7 +407,7 @@ function tasksView() {
   search.addEventListener("input", () => { taskFilters.query = search.value; update(); });
   searchField.append(label, search);
   toolbar.append(searchField,
-    selectField("Project", "task-project", projectOptions(), taskFilters.projectId, (value) => { taskFilters.projectId = value; update(); }),
+    selectField("Project", "task-project", projectOptions(), taskFilters.projectId, (value) => { taskFilters.projectId = value; syncProjectScope(value); update(); }),
     selectField("Status", "task-status", [["all", "All statuses"], ...[...new Set(snapshot.tasks.map((task) => task.status))].map((key) => [key, STATUS[key].label])], taskFilters.status, (value) => { taskFilters.status = value; update(); }),
     selectField("Priority", "task-priority", [["all", "All priorities"], ...Object.entries(PRIORITY).map(([key, value]) => [key, value.label])], taskFilters.priority, (value) => { taskFilters.priority = value; update(); }),
     ...(workTypes.length ? [selectField("Work type", "task-type", [["all", "All work types"], ...workTypes.map((key) => [key, workTypeLabel(key)])], taskFilters.workType, (value) => { taskFilters.workType = value; update(); })] : []),
@@ -394,12 +420,12 @@ function tasksView() {
   const empty = emptyState("No tasks match these filters", "Try another search or reset the local-source filters.", button("Clear filters", reset));
   results.append(resultHeader, list, empty);
   function reset() {
-    taskFilters = { query: "", status: "all", projectId: "all", priority: "all", workType: "all" };
-    search.value = "";
-    toolbar.querySelectorAll("select").forEach((select) => { select.value = "all"; });
+    taskFilters = clearTaskFilters(taskFilters);
+    resetFilterControls(toolbar, search, taskFilters.projectId);
     update();
     search.focus();
   }
+
   function update() {
     const tasks = filterTasks(snapshot, taskFilters);
     count.textContent = `${tasks.length} of ${snapshot.tasks.length} ${copy("sample tasks", "tasks included in the snapshot")}`;
@@ -462,7 +488,7 @@ function contractWorkItemsView() {
   searchField.append(label, search);
   toolbar.append(
     searchField,
-    selectField("Project", "work-item-project", projectOptions(), taskFilters.projectId, (value) => { taskFilters.projectId = value; workItemsVisible = 5; update(); }),
+    selectField("Project", "work-item-project", projectOptions(), taskFilters.projectId, (value) => { taskFilters.projectId = value; syncProjectScope(value); workItemsVisible = 5; update(); }),
     selectField("Priority", "work-item-priority", [["all", "All priorities"], ...Object.entries(PRIORITY).map(([key, value]) => [key, value.label])], taskFilters.priority, (value) => { taskFilters.priority = value; workItemsVisible = 5; update(); }),
     ...(workTypes.length ? [selectField("Work type", "work-item-type", [["all", "All work types"], ...workTypes.map((key) => [key, workTypeLabel(key)])], taskFilters.workType, (value) => { taskFilters.workType = value; workItemsVisible = 5; update(); })] : []),
     button("Clear filters", reset, "button button-quiet filter-reset"),
@@ -499,10 +525,9 @@ function contractWorkItemsView() {
   return fragment;
 
   function reset() {
-    taskFilters = { query: "", status: "all", projectId: "all", priority: "all", workType: "all" };
+    taskFilters = clearTaskFilters(taskFilters);
     workItemsVisible = 5;
-    search.value = "";
-    toolbar.querySelectorAll("select").forEach((select) => { select.value = "all"; });
+    resetFilterControls(toolbar, search, taskFilters.projectId);
     update();
     search.focus();
   }
@@ -576,6 +601,9 @@ function agentsView() {
 }
 
 function approvalsView() {
+  if (collectionUnavailable(snapshot, "approvals")) {
+    return emptyState("Approvals not included", "The pinned portal.v1 fixture carries projects and tasks only, so requests and blockers are unavailable rather than zero. This is not evidence that none exist.");
+  }
   const fragment = document.createDocumentFragment();
   fragment.append(note(copy("Read only. Approvals and blockers are examples. This portal has no admission, approval or rejection controls.", "Read-only exported records. The requester is not treated as the approver. This portal has no admission, approval or rejection controls."), "amber"));
   const grid = el("div", "decision-list");
@@ -700,7 +728,7 @@ function settingsView() {
     ? `portal.v1 pinned ${snapshot.meta.contract.commit.slice(0, 7)} · ${info.badge} · provisional`
     : copy("Sample fixture", "Local snapshot selected by the operator"));
   if (info) addDefinition(sourceList, "Provenance", info.values);
-  addDefinition(sourceList, "Records in scope", `${snapshot.projects.length} projects · ${snapshot.tasks.length} tasks · ${snapshot.approvals.length} decisions`);
+  addDefinition(sourceList, "Records in scope", `${snapshot.projects.length} projects · ${snapshot.tasks.length} tasks · ${collectionUnavailable(snapshot, "approvals") ? "decisions not included" : `${snapshot.approvals.length} decisions`}`);
   addDefinition(sourceList, "Writes", "Disabled. This preview never changes the OMS.");
   sourceBody.append(sourceList, link("Change the local source in the workspace →", "#overview"));
   source.append(sourceBody);

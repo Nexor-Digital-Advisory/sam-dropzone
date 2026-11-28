@@ -134,6 +134,13 @@ export function normalizeContractFixtures({ pin, projects, tasks }) {
       label: `${provenance.source === "synthetic:fixture" ? "Synthetic" : "Declared"} portal.v1 fixture · ${provenance.source} · pinned ${shortCommit} · not live`,
       contract: { version: pin.contract, commit: pin.commit, branch: pin.branch, schema: pin.schema, status: pin.status, note: pin.note },
       counts: { projects: projectDocument.counts.total, tasks: taskDocument.counts.total },
+      // R-UI-03: declare which collections these documents actually carry. The pinned fixtures
+      // include projects and tasks only, so the other collections stay unknown rather than zero.
+      collections: Object.freeze({
+        projects: "included", tasks: "included",
+        agents: "not_included", approvals: "not_included",
+        communications: "not_included", changes: "not_included",
+      }),
     },
     projects: projectDocument.items.map((row) => ({
       id: row.id,

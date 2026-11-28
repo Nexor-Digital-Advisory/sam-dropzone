@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { createContractFixtureAdapter, normalizeContractFixtures, provenanceSummary } from "../src/contract-fixtures.mjs";
+import { portalSummary, projectSummary } from "../src/model.mjs";
 
 const base = new URL("../data/contract-v1/", import.meta.url);
 const readFileBuffer = (name) => readFile(new URL(name, base));
@@ -119,6 +120,34 @@ test("PV1-DATA-FIX-01: preview labels come from the fixture provenance", async (
   assert.equal(declared.synthetic, false);
   assert.equal(declared.dataMode, "Snapshot · read only");
   assert.match(declared.values, /postgresql:oms/);
+});
+
+test("R-UI-03: an absent collection is unavailable and only an included collection can be zero", () => {
+  const model = normalizeContractFixtures({ pin, projects, tasks });
+  assert.deepEqual(model.meta.collections, {
+    projects: "included", tasks: "included", agents: "not_included",
+    approvals: "not_included", communications: "not_included", changes: "not_included",
+  });
+  assert.equal(portalSummary(model).pendingDecisions, null, "the pinned fixture proves no decision count");
+  assert.equal(projectSummary(model, model.projects[0].id).pendingDecisions, null);
+
+  const declared = { ...model, meta: { ...model.meta, collections: { ...model.meta.collections, approvals: "included" } } };
+  assert.equal(portalSummary(declared).pendingDecisions, 0, "an included but empty collection is a measured zero");
+  assert.equal(projectSummary(declared, model.projects[0].id).pendingDecisions, 0);
+
+  const decision = { id: "00000000-0000-4000-8000-0000000000aa", type: "approval", status: "pending", projectId: model.projects[0].id };
+  const withDecision = { ...declared, approvals: [decision] };
+  assert.equal(portalSummary(withDecision).pendingDecisions, 1);
+  assert.equal(projectSummary(withDecision, model.projects[0].id).pendingDecisions, 1);
+});
+
+test("R-UI-03: the preview labels missing attention data as unavailable, not zero", async () => {
+  const app = await readFile(new URL("../src/app.mjs", import.meta.url), "utf8");
+  assert.match(app, /Unavailable · decisions not included/);
+  assert.match(app, /Attention data not included/);
+  assert.match(app, /Approvals not included/);
+  assert.match(app, /decisions not included/);
+  assert.match(app, /collectionUnavailable\(snapshot, "approvals"\)/);
 });
 
 test("PV1-UI-04: contract gaps stay unknown and the adapter only reads", async () => {

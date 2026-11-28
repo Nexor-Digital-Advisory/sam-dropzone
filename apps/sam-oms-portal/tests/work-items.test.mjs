@@ -105,6 +105,16 @@ test("PV1-UI-05: placement never invents a project link", () => {
   assert.match(app, /taskPlacement\(snapshot, task, \{ contractSample: true \}\)/);
 });
 
+test("R-UI-04: Clear filters keeps the project scope and All projects clears URL and scope", () => {
+  assert.match(app, /function clearTaskFilters\(filters\) \{\n  return \{ \.\.\.filters, query: "", status: "all", priority: "all", workType: "all" \};/);
+  assert.equal((app.match(/taskFilters = clearTaskFilters\(taskFilters\)/g) ?? []).length, 2, "both task views keep the project when clearing filters");
+  assert.match(app, /function syncProjectScope\(projectId\)/);
+  assert.match(app, /projectId === "all" \? "#tasks" : `#tasks\?project=\$\{encodeURIComponent\(projectId\)\}`/);
+  assert.match(app, /history\.replaceState\(null, "", hash\)/);
+  assert.match(app, /select\.value = keepsProject \? projectId : "all"/);
+  assert.match(app, /selectField\("Project", "work-item-project", projectOptions\(\), taskFilters\.projectId, \(value\) => \{ taskFilters\.projectId = value; syncProjectScope\(value\); workItemsVisible = 5; update\(\); \}\)/);
+});
+
 test("PV1-UI-05: work types are shown as readable labels", () => {
   assert.equal(workTypeLabel("in_progress"), "In progress");
   assert.equal(workTypeLabel("research"), "Research");
