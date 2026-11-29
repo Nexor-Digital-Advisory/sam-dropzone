@@ -1,0 +1,16 @@
+# EXAMPLE - not installed. Proposed /etc/sudoers.d/sam-slack-smoke
+# (root:root 0440). Validate before installing:
+#     visudo -cf /etc/sudoers.d/sam-slack-smoke
+#
+# Lets sam-ops run exactly four fixed subcommands of the root-owned helper
+# /usr/local/sbin/sam-slack-smoke (root:root 0755). sudo matches these
+# argument lists exactly: no other arguments, no wildcards, no shell, no
+# environment passthrough. Remove this file after the smoke is reviewed.
+
+Cmnd_Alias SAM_SLACK_SMOKE = /usr/local/sbin/sam-slack-smoke precheck, \
+                             /usr/local/sbin/sam-slack-smoke enable, \
+                             /usr/local/sbin/sam-slack-smoke status, \
+                             /usr/local/sbin/sam-slack-smoke restore
+
+Defaults!SAM_SLACK_SMOKE env_reset, !setenv
+sam-ops ALL=(root) NOPASSWD: SAM_SLACK_SMOKE

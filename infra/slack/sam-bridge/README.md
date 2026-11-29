@@ -32,6 +32,8 @@ Slack --Socket Mode--> sam-slack-bridge.service        (user sam-slack-bridge)
 | `config/peer-policy.template.json` | `/etc/sam/slack-bridge/peer-policy.json` | root:root 0600 |
 | `config/controller-policy.template.json` | `/etc/sam/slack-bridge/controller-policy.json` | root:root 0600 |
 | `requirements.txt` | bridge venv only | - |
+| `sbin/sam-slack-smoke` | `/usr/local/sbin/sam-slack-smoke` (smoke only, then removed) | root:root 0755 |
+| `sudoers/sam-slack-smoke.example` | `/etc/sudoers.d/sam-slack-smoke` (smoke only, then removed) | root:root 0440 |
 
 Other paths:
 
@@ -204,6 +206,46 @@ Pass criteria (all required):
 Any failure: stop both services, keep the journals, go to Rollback. After
 the smoke, put the allowlist and `allowed_senders` back to empty unless
 wider use has been approved separately.
+
+## Smoke helper (`sbin/sam-slack-smoke`, NOT installed)
+
+A root-owned helper so the smoke above can be run by sam-ops under a
+narrow sudo rule instead of ad-hoc root commands. Python stdlib only; the
+team/channel/human IDs, the authorized F4 scope, paths, units and the
+600 s limit are constants in the script. If the F4 scope is ever
+legitimately changed, the helper must be changed and re-reviewed; it will
+refuse to open a window until then. It never posts to Slack, never writes to OMS, and only opens
+the outbox read-only.
+
+| subcommand | does |
+|------------|------|
+| `precheck` | both units active and `static`; allowlist root:sam-slack-bridge 0640 and `[]`; controller policy root:root 0600 with `allowed_senders: []`; the controller policy scope AND `/etc/sam/adr006/controller-scope.json` each exactly equal the authorized F4 scope fixed in the helper (`AUTHORIZED_SCOPE`: F4 workspace, project, executor and `F4-INF-06D:technical-test-pipeline:...` authority) - the two agreeing on some other project is refused; socket dir/socket modes; reports whether a window was already used |
+| `enable` | precheck; private backups in `/root/sam-slack-smoke` (0700, files 0600); records the window; schedules a transient root timer `sam-slack-smoke-restore` that runs `restore` after 600 s; then allows the one fixed sender in the controller policy, restarts the controller, allows the one fixed channel in the bridge allowlist, restarts the bridge. Any error restores deny-all immediately. One-shot: refused if a window record already exists |
+| `status` | window state and remaining time, unit state, allowlist/sender counts, outbox rows since the window opened (ids and states only), journal pattern counts and a count of lines containing leak markers. Never prints journal lines, message text or secrets. Restores first if the deadline passed or a previous restore failed |
+| `restore` | idempotent: cancel the deadline timer if one was scheduled - reported as cancelled only when `systemctl stop` exits 0, otherwise the window stays `restore_failed` and the error is printed; allowlist `[]` and restart the bridge (stops intake first); replace the controller policy atomically (root:root 0600) with the exact pre-window backup, after validating that backup is deny-all and the authorized F4 scope, and restart the controller - if the backup is unusable, force `allowed_senders: []` on the current policy, restart, and still report failure; verify deny-all and that the policy equals the backup; mark the window `restored` or `restore_failed`. Tries every step even if one fails; a later `status` retries a failed restore |
+
+All writes are atomic (temp file in the same directory, `fchown`/`fchmod`
+before `rename`, fsync) with the same owner and mode as before.
+
+Install (root, after review, only for the smoke):
+
+```
+install -o root -g root -m 0755 infra/slack/sam-bridge/sbin/sam-slack-smoke /usr/local/sbin/sam-slack-smoke
+install -o root -g root -m 0440 infra/slack/sam-bridge/sudoers/sam-slack-smoke.example /etc/sudoers.d/sam-slack-smoke
+visudo -cf /etc/sudoers.d/sam-slack-smoke
+```
+
+Use (sam-ops): `sudo /usr/local/sbin/sam-slack-smoke precheck`, then
+`enable` only when the human is at the channel, `status` to follow, and
+`restore` as soon as the reply is confirmed (the timer restores anyway
+after 600 s). Then `status` once more to confirm `window=restored`.
+
+After the smoke is reviewed: `rm /etc/sudoers.d/sam-slack-smoke`
+and `rm /usr/local/sbin/sam-slack-smoke`. Keep or archive
+`/root/sam-slack-smoke` (root-only backups and the window record). A
+second window needs a fresh human decision: root removes
+`/root/sam-slack-smoke/window.json` (and, if systemd still lists it,
+`systemctl reset-failed sam-slack-smoke-restore.service`).
 
 ## Rollback
 

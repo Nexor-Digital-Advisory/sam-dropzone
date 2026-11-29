@@ -38,11 +38,17 @@ def test_no_tokens_passwords_or_real_slack_ids_in_artifacts():
     token = re.compile(r"xox[abposr]-[0-9A-Za-z-]{6,}|xapp-[0-9A-Za-z-]{6,}")
     # Real Slack ids contain digits; this keeps words like CONTROLLER out.
     slack_id = re.compile(r"\b[TCUGW](?=[A-Z0-9]*[0-9])[A-Z0-9]{8,}\b")
+    smoke_helper = INFRA / "sbin" / "sam-slack-smoke"
+    smoke_ids = {"T0CC59YMXH9", "C0CC5A7KDUK", "U0CCF7SAG3W"}  # fixed smoke team/channel/human
     for path in all_files():
         text = path.read_text()
         assert not token.search(text), path
-        assert not slack_id.search(text), path
         assert "PGPASSWORD=" not in text, path
+        found = set(slack_id.findall(text))
+        if path == smoke_helper:
+            assert found == smoke_ids, found
+        else:
+            assert not found, path
 
 
 # ---------------------------------------------------------------- secret policies
