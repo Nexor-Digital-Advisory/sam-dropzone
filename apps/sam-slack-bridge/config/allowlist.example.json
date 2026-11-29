@@ -1,0 +1,7 @@
+[
+  {
+    "_comment": "EXAMPLE ENTRY ONLY - these are fake placeholder IDs, not real Slack IDs. JSON has no comment syntax, so this key is ignored by Allowlist.from_file at load time; replace this whole file's contents with real team_id/channel_id pairs before use.",
+    "team_id": "T00000EXAMPLE",
+    "channel_id": "C00000EXAMPLE"
+  }
+]
