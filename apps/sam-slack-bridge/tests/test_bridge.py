@@ -1,116 +1,129 @@
 import logging
 
+import pytest
+
 from sam_slack_bridge.allowlist import Allowlist
-from sam_slack_bridge.bridge import process_app_mention
-from sam_slack_bridge.dedup import EventDedupStore
+from sam_slack_bridge.bridge import (
+    DUPLICATE,
+    ENQUEUED,
+    REJECTED_INVALID,
+    SKIPPED_NOT_ALLOWLISTED,
+    IntakePersistenceError,
+    process_app_mention,
+)
+from sam_slack_bridge.intake import derive_request_id
+from sam_slack_bridge.outbox import IntakeOutbox
+
+SECRET_TEXT = "ship it, marker-q9z4"
 
 
-class FakeIntake:
-    """Records calls instead of touching the real WorkItemIntake stub, so
-    these tests assert on "was the validated/deduplicated event handed
-    off" without depending on intake's own logging behavior (covered
-    separately in test_intake.py)."""
-
-    def __init__(self):
-        self.calls = []
-
-    def handle(self, event):
-        self.calls.append(event)
+def make_event(user="U123", channel="C111", text=SECRET_TEXT):
+    return {
+        "type": "app_mention",
+        "user": user,
+        "channel": channel,
+        "ts": "1700000000.000100",
+        "event_ts": "1700000000.000100",
+        "text": text,
+    }
 
 
-def make_ack_counter():
-    calls = {"count": 0}
+class Harness:
+    def __init__(self, tmp_path, outbox=None):
+        self.allowlist = Allowlist.from_pairs([("T111", "C111")])
+        self.outbox = outbox or IntakeOutbox(tmp_path / "outbox.sqlite3")
+        self.acks = 0
+        self.wakeups = 0
+        self.rows_at_ack = []
 
-    def ack():
-        calls["count"] += 1
+    def ack(self):
+        self.acks += 1
+        self.rows_at_ack.append(self.outbox.count())
 
-    return ack, calls
+    def wake(self):
+        self.wakeups += 1
 
-
-def make_event(user="U123", channel="C111"):
-    return {"type": "app_mention", "user": user, "channel": channel, "text": "<@BOT> hi"}
-
-
-def test_allowed_event_is_acked_and_handled_once(tmp_path):
-    allowlist = Allowlist.from_pairs([("T111", "C111")])
-    dedup = EventDedupStore(tmp_path / "dedup.sqlite3")
-    intake = FakeIntake()
-    ack, ack_calls = make_ack_counter()
-
-    process_app_mention(
-        event=make_event(),
-        event_id="Ev001",
-        team_id="T111",
-        ack=ack,
-        allowlist=allowlist,
-        dedup=dedup,
-        intake=intake,
-    )
-
-    assert ack_calls["count"] == 1
-    assert len(intake.calls) == 1
-    assert intake.calls[0]["user"] == "U123"
-
-
-def test_redelivered_event_id_is_handled_only_once(tmp_path):
-    allowlist = Allowlist.from_pairs([("T111", "C111")])
-    dedup = EventDedupStore(tmp_path / "dedup.sqlite3")
-    intake = FakeIntake()
-    ack, ack_calls = make_ack_counter()
-
-    for _ in range(2):
-        process_app_mention(
-            event=make_event(),
-            event_id="Ev002",
-            team_id="T111",
-            ack=ack,
-            allowlist=allowlist,
-            dedup=dedup,
-            intake=intake,
+    def run(self, event=None, event_id="Ev001", team_id="T111"):
+        return process_app_mention(
+            event=event or make_event(),
+            event_id=event_id,
+            team_id=team_id,
+            ack=self.ack,
+            allowlist=self.allowlist,
+            outbox=self.outbox,
+            on_enqueued=self.wake,
         )
 
-    # Slack's own at-least-once redelivery: Bolt still acks every delivery
-    # attempt, but our handoff to intake must only happen once.
-    assert ack_calls["count"] == 2
-    assert len(intake.calls) == 1
+
+def test_allowed_event_is_persisted_before_ack(tmp_path):
+    h = Harness(tmp_path)
+
+    assert h.run() == ENQUEUED
+
+    assert h.acks == 1
+    assert h.rows_at_ack == [1]
+    assert h.wakeups == 1
+    row = h.outbox.get(derive_request_id("T111", "Ev001"))
+    assert row["status"] == "pending"
 
 
-def test_event_from_unlisted_channel_is_skipped_logged_and_does_not_crash(tmp_path, caplog):
-    allowlist = Allowlist.from_pairs([("T111", "C111")])
-    dedup = EventDedupStore(tmp_path / "dedup.sqlite3")
-    intake = FakeIntake()
-    ack, ack_calls = make_ack_counter()
+def test_redelivered_event_id_is_acked_but_not_stored_twice(tmp_path):
+    h = Harness(tmp_path)
 
+    assert h.run() == ENQUEUED
+    assert h.run() == DUPLICATE
+
+    assert h.acks == 2
+    assert h.outbox.count() == 1
+    assert h.wakeups == 1
+
+
+def test_unlisted_channel_is_acked_logged_and_stores_nothing(tmp_path, caplog):
+    h = Harness(tmp_path)
     with caplog.at_level(logging.INFO, logger="sam_slack_bridge.bridge"):
-        process_app_mention(
-            event=make_event(channel="C999"),
-            event_id="Ev003",
-            team_id="T111",
-            ack=ack,
-            allowlist=allowlist,
-            dedup=dedup,
-            intake=intake,
-        )
+        assert h.run(event=make_event(channel="C999")) == SKIPPED_NOT_ALLOWLISTED
 
-    assert ack_calls["count"] == 1
-    assert len(intake.calls) == 0
-    assert any("not on the allowlist" in record.getMessage() for record in caplog.records)
+    assert h.acks == 1
+    assert h.outbox.count() == 0
+    assert h.wakeups == 0
+    assert any("not on the allowlist" in r.getMessage() for r in caplog.records)
 
 
-def test_event_from_unlisted_team_is_skipped(tmp_path):
-    allowlist = Allowlist.from_pairs([("T111", "C111")])
-    dedup = EventDedupStore(tmp_path / "dedup.sqlite3")
-    intake = FakeIntake()
-    ack, _ = make_ack_counter()
+def test_unlisted_team_stores_nothing(tmp_path):
+    h = Harness(tmp_path)
+    assert h.run(team_id="T999") == SKIPPED_NOT_ALLOWLISTED
+    assert h.outbox.count() == 0
 
-    process_app_mention(
-        event=make_event(channel="C111"),
-        event_id="Ev004",
-        team_id="T999",
-        ack=ack,
-        allowlist=allowlist,
-        dedup=dedup,
-        intake=intake,
-    )
 
-    assert len(intake.calls) == 0
+def test_invalid_event_is_acked_rejected_and_stores_nothing(tmp_path, caplog):
+    h = Harness(tmp_path)
+    with caplog.at_level(logging.INFO, logger="sam_slack_bridge.bridge"):
+        assert h.run(event=make_event(text=SECRET_TEXT * 1000)) == REJECTED_INVALID
+
+    assert h.acks == 1
+    assert h.outbox.count() == 0
+    messages = [r.getMessage() for r in caplog.records]
+    assert any("invalid text" in m for m in messages)
+    assert not any("marker-q9z4" in m for m in messages)
+
+
+class BrokenOutbox:
+    def enqueue(self, request, *, now):
+        raise OSError("disk full")
+
+    def count(self):
+        return 0
+
+
+def test_persistence_failure_is_logged_not_acked_and_raised(tmp_path, caplog):
+    h = Harness(tmp_path, outbox=BrokenOutbox())
+    with caplog.at_level(logging.ERROR, logger="sam_slack_bridge.bridge"):
+        with pytest.raises(IntakePersistenceError):
+            h.run()
+
+    assert h.acks == 0
+    assert h.wakeups == 0
+    errors = [r.getMessage() for r in caplog.records if r.levelno >= logging.ERROR]
+    assert len(errors) == 1
+    assert "FAILED to persist" in errors[0]
+    assert "marker-q9z4" not in errors[0]

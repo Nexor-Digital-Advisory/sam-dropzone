@@ -1,7 +1,7 @@
 """Channel/workspace allowlist for the SAM Slack bridge.
 
 Only (team_id, channel_id) pairs explicitly listed here will have their
-app_mention events handed off to WorkItemIntake. Anything else is logged
+app_mention events stored for delivery. Anything else is logged
 and skipped - never processed, never replied to.
 """
 

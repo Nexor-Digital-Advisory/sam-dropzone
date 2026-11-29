@@ -3,76 +3,83 @@
 Reads SLACK_BOT_TOKEN and SLACK_APP_TOKEN from the process environment at
 startup (never hardcoded, never printed/logged) and listens for
 app_mention events over Socket Mode via slack_bolt's SocketModeHandler.
+Accepted events go to a local durable outbox; a background thread delivers
+them to the SAM controller's local Unix socket. The bridge never talks to
+OMS and holds no OMS credentials.
 
-Run with:
-    SLACK_BOT_TOKEN=... SLACK_APP_TOKEN=... \\
-    SAM_SLACK_BRIDGE_ALLOWLIST_PATH=/path/to/allowlist.json \\
-    python -m sam_slack_bridge.app
-
-See apps/sam-slack-bridge/README.md for the full list of environment
-variables and what each one does.
+See apps/sam-slack-bridge/README.md for the environment variables.
 """
 
 from __future__ import annotations
 
 import logging
 import os
+import threading
+from typing import Callable, Optional
 
 from slack_bolt import App
 from slack_bolt.adapter.socket_mode import SocketModeHandler
 
 from .allowlist import Allowlist
 from .bridge import process_app_mention
-from .dedup import EventDedupStore
-from .intake import WorkItemIntake
+from .controller_client import UnixSocketControllerClient
+from .delivery import IntakeDeliverer
+from .outbox import IntakeOutbox
 
 logger = logging.getLogger(__name__)
 
 _PACKAGE_DIR = os.path.dirname(os.path.abspath(__file__))
 _APP_ROOT = os.path.abspath(os.path.join(_PACKAGE_DIR, "..", ".."))
-DEFAULT_DEDUP_DB_PATH = os.path.join(_APP_ROOT, "var", "seen_events.sqlite3")
+DEFAULT_OUTBOX_DB_PATH = os.path.join(_APP_ROOT, "var", "intake_outbox.sqlite3")
+DEFAULT_CONTROLLER_TIMEOUT_SECONDS = 5.0
 
 
-def build_app(*, token_verification_enabled: bool = True) -> App:
+def open_outbox_from_env() -> IntakeOutbox:
+    path = os.environ.get("SAM_SLACK_BRIDGE_OUTBOX_DB_PATH", DEFAULT_OUTBOX_DB_PATH)
+    directory = os.path.dirname(path)
+    if directory and not os.path.isdir(directory):
+        os.makedirs(directory, mode=0o700)
+    return IntakeOutbox(path)
+
+
+def build_app(
+    *,
+    outbox: IntakeOutbox,
+    on_enqueued: Optional[Callable[[], None]] = None,
+    token_verification_enabled: bool = True,
+) -> App:
     """Construct the slack_bolt App and wire up the app_mention listener.
 
-    Split out from main() so tests (or a WSGI-style host) can build the
-    App without also starting a blocking Socket Mode connection.
+    process_before_response=True makes Bolt run the listener before it
+    acknowledges the Socket Mode envelope (otherwise Bolt auto-acks Events
+    API requests before the listener even starts). The listener only
+    validates and does one local SQLite insert, then acks, so the ack
+    stays well inside Slack's 3 s window; delivery happens on another
+    thread. If the insert fails the listener raises without acking.
 
-    token_verification_enabled defaults to True (slack_bolt's own real
-    production default): the real app_mention listener is behind a live
-    Slack `auth_test` check at construction time. The only reason this is
-    exposed as a parameter at all is so tests can pass False with an
-    obviously fake token and build the real App without any network call -
-    production code (main(), below) never passes this argument and must
-    keep getting the real, verifying behavior.
+    token_verification_enabled defaults to True (slack_bolt's real default).
+    It is a parameter only so tests can build the real App with a fake
+    token and no network call; main() never passes it.
     """
     bot_token = os.environ["SLACK_BOT_TOKEN"]
-    app = App(token=bot_token, token_verification_enabled=token_verification_enabled)
+    app = App(
+        token=bot_token,
+        token_verification_enabled=token_verification_enabled,
+        process_before_response=True,
+    )
 
-    allowlist_path = os.environ["SAM_SLACK_BRIDGE_ALLOWLIST_PATH"]
-    dedup_db_path = os.environ.get("SAM_SLACK_BRIDGE_DEDUP_DB_PATH", DEFAULT_DEDUP_DB_PATH)
-
-    dedup_dir = os.path.dirname(dedup_db_path)
-    if dedup_dir:
-        os.makedirs(dedup_dir, exist_ok=True)
-
-    allowlist = Allowlist.from_file(allowlist_path)
-    dedup = EventDedupStore(dedup_db_path)
-    intake = WorkItemIntake()
+    allowlist = Allowlist.from_file(os.environ["SAM_SLACK_BRIDGE_ALLOWLIST_PATH"])
 
     @app.event("app_mention")
     def on_app_mention(event, body, ack):
-        event_id = body.get("event_id")
-        team_id = body.get("team_id") or event.get("team")
         process_app_mention(
             event=event,
-            event_id=event_id,
-            team_id=team_id,
+            event_id=body.get("event_id"),
+            team_id=body.get("team_id") or event.get("team"),
             ack=ack,
             allowlist=allowlist,
-            dedup=dedup,
-            intake=intake,
+            outbox=outbox,
+            on_enqueued=on_enqueued,
         )
 
     return app
@@ -81,9 +88,28 @@ def build_app(*, token_verification_enabled: bool = True) -> App:
 def main() -> None:
     logging.basicConfig(level=logging.INFO)
     app_token = os.environ["SLACK_APP_TOKEN"]
-    app = build_app()
-    handler = SocketModeHandler(app, app_token)
-    handler.start()
+    client = UnixSocketControllerClient(
+        os.environ["SAM_SLACK_BRIDGE_CONTROLLER_SOCKET"],
+        timeout=float(
+            os.environ.get("SAM_SLACK_BRIDGE_CONTROLLER_TIMEOUT_SECONDS", DEFAULT_CONTROLLER_TIMEOUT_SECONDS)
+        ),
+    )
+    outbox = open_outbox_from_env()
+
+    stop = threading.Event()
+    wake = threading.Event()
+    deliverer = IntakeDeliverer(outbox, client)
+    app = build_app(outbox=outbox, on_enqueued=wake.set)
+
+    worker = threading.Thread(
+        target=deliverer.run_forever, args=(stop, wake), name="sam-intake-delivery", daemon=True
+    )
+    worker.start()
+    try:
+        SocketModeHandler(app, app_token).start()
+    finally:
+        stop.set()
+        wake.set()
 
 
 if __name__ == "__main__":

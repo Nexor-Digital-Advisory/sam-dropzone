@@ -25,7 +25,11 @@ from __future__ import annotations
 import json
 import socket
 
+import pytest
+
 from sam_slack_bridge import app as app_module
+from sam_slack_bridge.bridge import IntakePersistenceError
+from sam_slack_bridge.outbox import IntakeOutbox
 
 # Obviously fake: not a real Slack bot token, never used against a real
 # workspace. Only usable because token_verification_enabled=False below.
@@ -64,7 +68,10 @@ def test_build_app_registers_real_app_mention_listener_and_delegates_to_bridge(m
 
     monkeypatch.setenv("SLACK_BOT_TOKEN", FAKE_BOT_TOKEN)
     monkeypatch.setenv("SAM_SLACK_BRIDGE_ALLOWLIST_PATH", str(allowlist_path))
-    monkeypatch.setenv("SAM_SLACK_BRIDGE_DEDUP_DB_PATH", str(tmp_path / "dedup.sqlite3"))
+    outbox = IntakeOutbox(tmp_path / "outbox.sqlite3")
+
+    def on_enqueued():
+        pass
 
     spy_calls = []
 
@@ -77,7 +84,11 @@ def test_build_app_registers_real_app_mention_listener_and_delegates_to_bridge(m
     # wiring without touching bridge.py's already-tested logic.
     monkeypatch.setattr(app_module, "process_app_mention", fake_process_app_mention)
 
-    app = app_module.build_app(token_verification_enabled=False)
+    app = app_module.build_app(outbox=outbox, on_enqueued=on_enqueued, token_verification_enabled=False)
+
+    # Without this Bolt auto-acks Events API envelopes before the listener
+    # runs, and a failed persist would still look acknowledged to Slack.
+    assert app.process_before_response is True
 
     listener = _find_app_mention_listener(app)
 
@@ -98,3 +109,37 @@ def test_build_app_registers_real_app_mention_listener_and_delegates_to_bridge(m
     assert call["team_id"] == "T111"
     assert call["ack"] is fake_ack
     assert call["allowlist"].is_allowed(team_id="T111", channel_id="C111")
+    assert call["outbox"] is outbox
+    assert call["on_enqueued"] is on_enqueued
+
+
+def test_persist_failure_inside_real_listener_propagates_without_ack(monkeypatch, tmp_path):
+    _block_network(monkeypatch)
+    allowlist_path = tmp_path / "allowlist.json"
+    allowlist_path.write_text(json.dumps([{"team_id": "T111", "channel_id": "C111"}]), encoding="utf-8")
+    monkeypatch.setenv("SLACK_BOT_TOKEN", FAKE_BOT_TOKEN)
+    monkeypatch.setenv("SAM_SLACK_BRIDGE_ALLOWLIST_PATH", str(allowlist_path))
+
+    class BrokenOutbox:
+        def enqueue(self, request, *, now):
+            raise OSError("disk full")
+
+    app = app_module.build_app(outbox=BrokenOutbox(), token_verification_enabled=False)
+    listener = _find_app_mention_listener(app)
+
+    event = {
+        "type": "app_mention",
+        "user": "U123",
+        "channel": "C111",
+        "ts": "1700000000.000100",
+        "event_ts": "1700000000.000100",
+        "text": "<@BOT> hi",
+    }
+    acks = []
+    # With process_before_response=True, Bolt turns this exception into a
+    # non-200 result and does not acknowledge the Socket Mode envelope.
+    with pytest.raises(IntakePersistenceError):
+        listener.ack_function(
+            event=event, body={"event": event, "event_id": "Ev123", "team_id": "T111"}, ack=lambda: acks.append(1)
+        )
+    assert acks == []

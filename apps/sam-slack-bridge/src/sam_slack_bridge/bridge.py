@@ -1,66 +1,104 @@
 """Core event-processing logic for the SAM Slack bridge.
 
-This module is deliberately independent of slack_bolt's runtime so it can
-be exercised in tests by constructing event/body dicts directly and calling
-process_app_mention(), without needing a real Socket Mode connection.
+Independent of slack_bolt's runtime so it can be exercised in tests by
+constructing event dicts directly. Never logs message text or tokens.
 """
 
 from __future__ import annotations
 
 import logging
-from typing import Callable
+import time
+from typing import Callable, Optional
 
 from .allowlist import Allowlist
-from .dedup import EventDedupStore
-from .intake import WorkItemIntake
+from .intake import IntakeValidationError, build_intake_request
+from .outbox import IntakeOutbox
 
 logger = logging.getLogger(__name__)
 
+SKIPPED_NOT_ALLOWLISTED = "skipped_not_allowlisted"
+REJECTED_INVALID = "rejected_invalid"
+DUPLICATE = "duplicate"
+ENQUEUED = "enqueued"
+
+
+class IntakePersistenceError(RuntimeError):
+    """The event could not be stored; it was NOT acked so Slack can redeliver."""
+
 
 def process_app_mention(
+    *,
     event: dict,
-    event_id: str,
-    team_id: str,
+    event_id,
+    team_id,
     ack: Callable[[], None],
     allowlist: Allowlist,
-    dedup: EventDedupStore,
-    intake: WorkItemIntake,
-) -> None:
+    outbox: IntakeOutbox,
+    on_enqueued: Optional[Callable[[], None]] = None,
+    clock: Callable[[], float] = time.time,
+) -> str:
     """Handle one Slack app_mention event.
 
-    Order of operations:
-      1. Ack immediately so Slack doesn't treat this as a slow/failed
-         delivery and retry it.
-      2. Drop anything from a channel/workspace not on the allowlist (log
-         and skip - never crash, never reply).
-      3. Drop anything already seen (dedup), so at-least-once redelivery of
-         the same event_id is a no-op.
-      4. Hand off the validated, deduplicated event to WorkItemIntake.
+      1. Not on the allowlist: ack, log, store nothing.
+      2. Fails IntakeRequest v1 validation: ack (a redelivery can't fix it),
+         log field + reason only, store nothing.
+      3. Store it in the outbox. The insert is also the dedup check. If
+         storing fails: log, do NOT ack, raise - so it never looks like
+         success and Slack may redeliver.
+      4. Ack only after the row is durably stored.
 
-    The requesting human is identified strictly by event["user"] (their
-    Slack user ID) - never by display or real name.
+    The requesting human is identified strictly by their Slack user ID.
     """
-    ack()
-
     channel_id = event.get("channel")
-    user_id = event.get("user")
-
     if not allowlist.is_allowed(team_id=team_id, channel_id=channel_id):
+        ack()
         logger.info(
-            "Skipping app_mention: team_id=%s channel_id=%s is not on the allowlist",
+            "Skipping app_mention: team_id=%r channel_id=%r is not on the allowlist",
             team_id,
             channel_id,
         )
-        return
+        return SKIPPED_NOT_ALLOWLISTED
 
-    if dedup.is_duplicate(event_id):
-        logger.info("Skipping app_mention: event_id=%s already processed", event_id)
-        return
+    try:
+        request = build_intake_request(event=event, event_id=event_id, team_id=team_id)
+    except IntakeValidationError as exc:
+        ack()
+        logger.warning(
+            "Rejecting app_mention in channel_id=%r: invalid %s (%s)",
+            channel_id,
+            exc.field,
+            exc.reason,
+        )
+        return REJECTED_INVALID
+
+    try:
+        is_new = outbox.enqueue(request, now=clock())
+    except Exception as exc:
+        logger.error(
+            "FAILED to persist app_mention request_id=%s event_id=%s (%s); not acked",
+            request.request_id,
+            request.event_id,
+            type(exc).__name__,
+        )
+        raise IntakePersistenceError("app_mention could not be persisted") from None
+
+    ack()
+
+    if not is_new:
+        logger.info(
+            "Skipping app_mention: request_id=%s event_id=%s already stored",
+            request.request_id,
+            request.event_id,
+        )
+        return DUPLICATE
 
     logger.info(
-        "Accepted app_mention from user_id=%s in channel_id=%s (event_id=%s)",
-        user_id,
-        channel_id,
-        event_id,
+        "Stored app_mention request_id=%s event_id=%s user_id=%s channel_id=%s for delivery",
+        request.request_id,
+        request.event_id,
+        request.user_id,
+        request.channel_id,
     )
-    intake.handle(event)
+    if on_enqueued is not None:
+        on_enqueued()
+    return ENQUEUED
