@@ -22,7 +22,9 @@ Slack --(Socket Mode)--> bridge --(local Unix socket)--> SAM controller --> OMS
   `controller_app.py`) but has only been tested offline with fakes. The
   service unit, socket directory, root-owned policy files, service
   permissions, and a real end-to-end test do not exist yet. Nothing here
-  should be read as "Slack is live".
+  should be read as "Slack is live". Proposed (not installed) deployment
+  artifacts - wrappers, systemd units, secret-policy examples, install,
+  smoke and rollback procedure - are in `infra/slack/sam-bridge/`.
 - The bridge replies once in the original thread for each controller
   answer (see "Slack thread reply"). That code is tested offline only,
   against a fake Slack client; it has never posted to a real workspace.

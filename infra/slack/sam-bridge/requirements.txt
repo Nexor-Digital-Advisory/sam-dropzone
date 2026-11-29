@@ -1,0 +1,7 @@
+# Bridge venv only (/opt/sam/slack-bridge/venv). The controller uses the
+# system interpreter and the stdlib-only controller modules.
+# Versions match the ones the offline suite ran against. Before install,
+# regenerate with hashes (pip hash / pip-compile --generate-hashes) and
+# install with --require-hashes.
+slack-bolt==1.30.0
+slack-sdk==3.48.0

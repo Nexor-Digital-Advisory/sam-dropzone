@@ -1,0 +1,41 @@
+# PROPOSED - not installed. See infra/slack/sam-bridge/README.md.
+# No [Install] section on purpose: this unit cannot be enabled/autostarted
+# until an operator adds one after the full review and smoke test.
+#
+# SAM-SLACK-INTAKE-CONTROLLER is a static audit label for the launcher's
+# TASK_ID argument (accepted pattern [A-Za-z0-9_.:-]{1,128}). It is not an
+# OMS work_item id.
+
+[Unit]
+Description=SAM Slack intake controller (local Unix socket -> OMS control client, F4 test scope only)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=root
+Group=root
+ExecStart=/usr/local/libexec/sam-secrets-launch.py sam-slack-intake-controller SAM-SLACK-INTAKE-CONTROLLER
+# /run/sam-slack-intake is created root:root 0750 by systemd and removed on
+# stop; the controller wrapper then sets it to root:sam-slack-bridge 2750.
+RuntimeDirectory=sam-slack-intake
+RuntimeDirectoryMode=0750
+UMask=0077
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=60
+KillMode=control-group
+
+# Conservative hardening. Validate each against the secret launcher before
+# tightening further (ProtectHome/ProtectSystem=strict could hide files the
+# launcher or the control client need).
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+LockPersonality=yes
+RestrictRealtime=yes
