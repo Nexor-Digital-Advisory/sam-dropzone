@@ -28,7 +28,11 @@ RestartSec=10
 TimeoutStopSec=30
 KillMode=control-group
 
-NoNewPrivileges=yes
+# "no" only in this unit: with "yes" the root launcher could not switch to
+# sam-slack-bridge (setpriv: setresuid failed: Operation not permitted).
+# Stage 1 drops UID/GID with setpriv --no-new-privs before importing any
+# bridge code, so the bridge process itself still runs with no_new_privs.
+NoNewPrivileges=no
 PrivateTmp=yes
 ProtectSystem=full
 ProtectKernelTunables=yes

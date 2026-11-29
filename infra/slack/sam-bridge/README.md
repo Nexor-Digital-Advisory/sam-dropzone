@@ -1,9 +1,10 @@
-# SAM Slack bridge - deployment artifacts (PROPOSED, NOT INSTALLED)
+# SAM Slack bridge - deployment artifacts and runbook
 
-Versioned artifacts for running the two bridge processes on the VPS.
-**Nothing here has been installed, enabled or run.** This is not a
-"deploy ready" statement: the remaining checks below must be done and
-every step reviewed first. Code: `apps/sam-slack-bridge`.
+Versioned artifacts and runbook for running the two bridge processes on
+the VPS. Status: a manual deny-all start of both units has passed; the
+units are not enabled (no `[Install]` section) and the one-mention smoke
+test has not been run. Enabling autostart and any non-empty allowlist
+each need their own explicit approval. Code: `apps/sam-slack-bridge`.
 
 ```
 Slack --Socket Mode--> sam-slack-bridge.service        (user sam-slack-bridge)
@@ -27,7 +28,7 @@ Slack --Socket Mode--> sam-slack-bridge.service        (user sam-slack-bridge)
 | `systemd/sam-slack-bridge.service` | `/etc/systemd/system/` | root:root 0644 |
 | `secret-policies/sam-slack-intake-controller.json.example` | `/etc/sam/secret-policies/sam-slack-intake-controller.json` | root:root 0600 |
 | `secret-policies/sam-slack-bridge.json.example` | `/etc/sam/secret-policies/sam-slack-bridge.json` | root:root 0600 |
-| `config/allowlist.deny-all.json` | `/etc/sam/slack-bridge/allowlist.json` | root:sam-slack-bridge 0640 |
+| `config/allowlist.deny-all.json` | `/opt/sam/slack-bridge/config/allowlist.json` | root:sam-slack-bridge 0640 |
 | `config/peer-policy.template.json` | `/etc/sam/slack-bridge/peer-policy.json` | root:root 0600 |
 | `config/controller-policy.template.json` | `/etc/sam/slack-bridge/controller-policy.json` | root:root 0600 |
 | `requirements.txt` | bridge venv only | - |
@@ -42,7 +43,11 @@ Other paths:
 - `/var/lib/sam/slack-bridge/` - outbox SQLite, sam-slack-bridge:sam-slack-bridge 0700.
 - `/run/sam-slack-intake/` - created by systemd, set to root:sam-slack-bridge
   2750 by the controller wrapper; socket `intake.sock` root:sam-slack-bridge 0660.
-- `/etc/sam/slack-bridge/` - root:sam-slack-bridge 0750.
+- `/opt/sam/slack-bridge/config/` - root:root 0755; holds only the bridge
+  allowlist (root:sam-slack-bridge 0640), the one config file the bridge
+  user must read. `/etc/sam` is root:root 0700 and is not opened up.
+- `/etc/sam/slack-bridge/` - root:root 0700; root-only controller files
+  (peer policy, controller policy). The bridge never reads it.
 
 ## Process and secret separation
 
@@ -121,10 +126,11 @@ Run as root on the VPS. Stop at the first unexpected result and go to
 5. **State and config dirs.**
    ```
    install -d -o sam-slack-bridge -g sam-slack-bridge -m 0700 /var/lib/sam/slack-bridge
-   install -d -o root -g sam-slack-bridge -m 0750 /etc/sam/slack-bridge
-   install -o root -g sam-slack-bridge -m 0640 infra/slack/sam-bridge/config/allowlist.deny-all.json /etc/sam/slack-bridge/allowlist.json
+   install -d -o root -g root -m 0755 /opt/sam/slack-bridge/config
+   install -o root -g sam-slack-bridge -m 0640 infra/slack/sam-bridge/config/allowlist.deny-all.json /opt/sam/slack-bridge/config/allowlist.json
+   install -d -o root -g root -m 0700 /etc/sam/slack-bridge
    ```
-   (`/var/lib/sam` itself: root:root 0755.)
+   (`/var/lib/sam` itself: root:root 0755. Do not change `/etc/sam`.)
 6. **Peer policy.** Copy `config/peer-policy.template.json` to
    `/etc/sam/slack-bridge/peer-policy.json` (root:root 0600), replacing the
    placeholders with the integer outputs of `id -u sam-slack-bridge` and
@@ -166,7 +172,8 @@ Run as root on the VPS. Stop at the first unexpected result and go to
 ## Smoke test - exactly one controlled mention
 
 Setup (temporary, minimal): add one test channel the bot has been invited
-to (`team_id`, `channel_id`) to `/etc/sam/slack-bridge/allowlist.json`,
+to (`team_id`, `channel_id`) to `/opt/sam/slack-bridge/config/allowlist.json`
+(keep root:sam-slack-bridge 0640),
 and the same channel plus one tester's `user_id` to `allowed_senders` in
 `controller-policy.json`. Restart both services.
 
@@ -206,7 +213,9 @@ wider use has been approved separately.
    `systemctl daemon-reload`.
 3. Remove `/etc/sam/secret-policies/sam-slack-bridge.json` and
    `/etc/sam/secret-policies/sam-slack-intake-controller.json`.
-4. Remove `/opt/sam/slack-bridge` and `/etc/sam/slack-bridge`.
+4. Remove `/opt/sam/slack-bridge` (code, venv, `config/allowlist.json`)
+   and `/etc/sam/slack-bridge` (controller policies). Leave `/etc/sam`
+   itself and its permissions untouched.
 5. `/var/lib/sam/slack-bridge` may hold pending Slack message text:
    archive it root-only if needed for diagnosis, otherwise delete it.
 6. `userdel sam-slack-bridge` (removes its group).
@@ -224,9 +233,12 @@ Resolved and no longer blocking: project/secret UUIDs, launcher
    stays as parent, does it forward SIGTERM? The units use
    `KillMode=control-group`, which stops every process in the unit either
    way, so this affects clean shutdown logging, not correctness.
-2. **Launcher under hardening.** Confirm the launcher (and the secret tool
-   it uses) works under `NoNewPrivileges=yes`, `ProtectSystem=full` and
-   `PrivateTmp=yes`, e.g. with the first manual start in step 10. If not,
-   relax only that setting.
+2. **Launcher under hardening.** `NoNewPrivileges=yes` applies only to the
+   controller unit; confirm the launcher works there with it,
+   `ProtectSystem=full` and `PrivateTmp=yes` (first manual start, step
+   10). The bridge unit needs `NoNewPrivileges=no` at start so the root
+   launcher can `setpriv` to sam-slack-bridge; stage 1 passes
+   `--no-new-privs`, so the non-root bridge process runs with
+   `NoNewPrivs=1` (check `/proc/<pid>/status`).
 3. **Smoke participants.** Designate the single test channel and tester
    before the smoke; until then both allowlists stay deny-all.

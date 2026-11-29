@@ -30,7 +30,7 @@ STAGE2 = CODE_ROOT + "/libexec/sam-slack-bridge-run.py"
 SETPRIV = "/usr/bin/setpriv"
 BRIDGE_ACCOUNT = "sam-slack-bridge"
 STATE_DIR = "/var/lib/sam/slack-bridge"
-ALLOWLIST = "/etc/sam/slack-bridge/allowlist.json"
+ALLOWLIST = "/opt/sam/slack-bridge/config/allowlist.json"
 SOCKET = "/run/sam-slack-intake/intake.sock"
 FORBIDDEN_GROUPS = ("root", "sudo", "admin", "wheel", "adm", "docker", "lxd", "systemd-journal")
 

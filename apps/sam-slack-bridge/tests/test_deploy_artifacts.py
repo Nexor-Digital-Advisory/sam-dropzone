@@ -149,6 +149,17 @@ def test_wrapper_paths_agree():
     assert CONTROL_CLIENT_ARGV[0] == "/usr/bin/python3"
 
 
+def test_bridge_reads_nothing_under_root_only_etc_sam():
+    # /etc/sam is root:root 0700; the bridge user can't traverse it.
+    launch = load_wrapper("sam-slack-bridge-launch")
+    controller = load_wrapper("sam-slack-intake-controller")
+    assert launch.ALLOWLIST == "/opt/sam/slack-bridge/config/allowlist.json"
+    bridge_paths = [launch.ALLOWLIST, launch.STATE_DIR, launch.SOCKET, launch.SRC, launch.VENV_PYTHON]
+    assert not any(path.startswith("/etc/sam") for path in bridge_paths)
+    assert controller.PEER_POLICY.startswith("/etc/sam/slack-bridge/")
+    assert controller.CONTROLLER_POLICY.startswith("/etc/sam/slack-bridge/")
+
+
 class Exec(Exception):
     pass
 
@@ -196,6 +207,7 @@ def test_bridge_launch_drops_to_bridge_ids_and_keeps_tokens_out_of_argv(monkeypa
     ]
     assert not any(FAKE_BOT in a or FAKE_APP in a for a in calls["argv"])
     assert calls["env"]["SLACK_BOT_TOKEN"] == FAKE_BOT
+    assert calls["env"]["SAM_SLACK_BRIDGE_ALLOWLIST_PATH"] == "/opt/sam/slack-bridge/config/allowlist.json"
     assert set(calls["env"]) == {
         "PATH", "LANG", "HOME", "USER", "LOGNAME", "SLACK_BOT_TOKEN", "SLACK_APP_TOKEN",
         "SAM_SLACK_BRIDGE_ALLOWLIST_PATH", "SAM_SLACK_BRIDGE_CONTROLLER_SOCKET", "SAM_SLACK_BRIDGE_OUTBOX_DB_PATH",
