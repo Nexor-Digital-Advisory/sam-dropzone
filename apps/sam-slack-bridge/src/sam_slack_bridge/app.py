@@ -33,14 +33,22 @@ _APP_ROOT = os.path.abspath(os.path.join(_PACKAGE_DIR, "..", ".."))
 DEFAULT_DEDUP_DB_PATH = os.path.join(_APP_ROOT, "var", "seen_events.sqlite3")
 
 
-def build_app() -> App:
+def build_app(*, token_verification_enabled: bool = True) -> App:
     """Construct the slack_bolt App and wire up the app_mention listener.
 
     Split out from main() so tests (or a WSGI-style host) can build the
     App without also starting a blocking Socket Mode connection.
+
+    token_verification_enabled defaults to True (slack_bolt's own real
+    production default): the real app_mention listener is behind a live
+    Slack `auth_test` check at construction time. The only reason this is
+    exposed as a parameter at all is so tests can pass False with an
+    obviously fake token and build the real App without any network call -
+    production code (main(), below) never passes this argument and must
+    keep getting the real, verifying behavior.
     """
     bot_token = os.environ["SLACK_BOT_TOKEN"]
-    app = App(token=bot_token)
+    app = App(token=bot_token, token_verification_enabled=token_verification_enabled)
 
     allowlist_path = os.environ["SAM_SLACK_BRIDGE_ALLOWLIST_PATH"]
     dedup_db_path = os.environ.get("SAM_SLACK_BRIDGE_DEDUP_DB_PATH", DEFAULT_DEDUP_DB_PATH)

@@ -100,8 +100,18 @@ apps/sam-slack-bridge/
 pytest apps/sam-slack-bridge/tests
 ```
 
-Tests construct event dicts directly and call `process_app_mention()`
+Most tests construct event dicts directly and call `process_app_mention()`
 rather than running a real Socket Mode connection, since `slack_bolt`'s
 `App(token=...)` performs a live `auth_test` API call against Slack at
 construction time (unless token verification is disabled), which isn't
 suitable for offline unit tests.
+
+`tests/test_app.py` is the exception: it calls the real `build_app()` to
+verify the actual listener registration/wiring. It does this by passing
+`build_app(token_verification_enabled=False)` with an obviously fake token
+(`"xoxb-test-fake-token"`) so the real `App` can be constructed without a
+network call, plus a `socket.socket.connect` monkeypatch as a backstop so
+the test fails loudly instead of hanging if that ever stops working.
+**This is test-only.** `build_app()`'s default is `token_verification_enabled=True`
+(slack_bolt's own real default), and `main()` never passes this argument -
+production always verifies the token.
