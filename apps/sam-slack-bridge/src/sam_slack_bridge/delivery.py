@@ -31,11 +31,13 @@ class IntakeDeliverer:
         *,
         clock: Callable[[], float] = time.time,
         batch_size: int = DEFAULT_BATCH_SIZE,
+        replier=None,
     ):
         self._outbox = outbox
         self._client = client
         self._clock = clock
         self._batch_size = batch_size
+        self._replier = replier
 
     def run_once(self) -> int:
         """Attempt every due pending row once. Returns how many got a
@@ -70,13 +72,16 @@ class IntakeDeliverer:
         *,
         idle_seconds: float = DEFAULT_IDLE_SECONDS,
     ) -> None:
-        """Loop until stop is set. Sleeps until the next row is due (or a new
-        event wakes it), never longer than idle_seconds, so a failing
-        controller can't cause a busy loop."""
+        """Loop until stop is set. Sleeps until the next delivery or Slack
+        reply is due (or a new event wakes it), never longer than
+        idle_seconds, so a failing controller or Slack can't cause a busy
+        loop."""
         while not stop.is_set():
             wake.clear()
             try:
                 self.run_once()
+                if self._replier is not None:
+                    self._replier.run_once()
                 self._outbox.cleanup(now=self._clock())
                 next_due = self._outbox.next_due_at()
             except Exception as exc:

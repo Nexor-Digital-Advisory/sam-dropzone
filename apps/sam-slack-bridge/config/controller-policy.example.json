@@ -1,0 +1,12 @@
+{
+  "schema": "sam.slack_intake_controller_policy.v1",
+  "allowed_senders": [
+    {"team_id": "T00000000", "channel_id": "C00000000", "user_id": "U00000000"}
+  ],
+  "scope": {
+    "workspace_id": "00000000-0000-4000-8000-000000000001",
+    "project_id": "00000000-0000-4000-8000-000000000002",
+    "executor_deployment_id": "00000000-0000-4000-8000-000000000003",
+    "authority_ref": "EXAMPLE-ONLY-not-a-real-authority-ref"
+  }
+}

@@ -25,13 +25,17 @@ from .bridge import process_app_mention
 from .controller_client import UnixSocketControllerClient
 from .delivery import IntakeDeliverer
 from .outbox import IntakeOutbox
+from .slack_reply import SlackReplier
 
 logger = logging.getLogger(__name__)
 
 _PACKAGE_DIR = os.path.dirname(os.path.abspath(__file__))
 _APP_ROOT = os.path.abspath(os.path.join(_PACKAGE_DIR, "..", ".."))
 DEFAULT_OUTBOX_DB_PATH = os.path.join(_APP_ROOT, "var", "intake_outbox.sqlite3")
-DEFAULT_CONTROLLER_TIMEOUT_SECONDS = 5.0
+# The controller may wait up to 45 s on the OMS control client before it
+# replies; this only delays delivery, never the Slack ack (which happens
+# right after the SQLite insert).
+DEFAULT_CONTROLLER_TIMEOUT_SECONDS = 60.0
 
 
 def open_outbox_from_env() -> IntakeOutbox:
@@ -98,8 +102,8 @@ def main() -> None:
 
     stop = threading.Event()
     wake = threading.Event()
-    deliverer = IntakeDeliverer(outbox, client)
     app = build_app(outbox=outbox, on_enqueued=wake.set)
+    deliverer = IntakeDeliverer(outbox, client, replier=SlackReplier(outbox, app.client))
 
     worker = threading.Thread(
         target=deliverer.run_forever, args=(stop, wake), name="sam-intake-delivery", daemon=True

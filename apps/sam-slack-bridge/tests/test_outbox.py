@@ -96,16 +96,56 @@ def test_recorded_result_is_terminal_and_drops_text(tmp_path):
     assert outbox.enqueue(request, now=NOW + 3) is False
 
 
-def test_retention_deletes_old_terminal_rows_but_never_pending(tmp_path):
+def test_retention_deletes_old_replied_rows_but_never_pending_delivery_or_reply(tmp_path):
     outbox = IntakeOutbox(tmp_path / "outbox.sqlite3", retention_days=7)
     old_pending = make_request(event_id="Ev001")
-    old_done = make_request(event_id="Ev002")
-    outbox.enqueue(old_pending, now=NOW)
-    outbox.enqueue(old_done, now=NOW)
-    outbox.record_result(created(old_done), now=NOW)
+    old_replied = make_request(event_id="Ev002")
+    old_reply_pending = make_request(event_id="Ev003")
+    for request in (old_pending, old_replied, old_reply_pending):
+        outbox.enqueue(request, now=NOW)
+    outbox.record_result(created(old_replied), now=NOW)
+    outbox.mark_reply_sent(old_replied.request_id, "1700000001.000200", now=NOW)
+    outbox.record_result(created(old_reply_pending), now=NOW)
+    outbox.mark_reply_failed(old_reply_pending.request_id, "SlackApiError", now=NOW)
 
     deleted = outbox.cleanup(now=NOW + 30 * 86400)
 
     assert deleted == 1
-    assert outbox.get(old_done.request_id) is None
+    assert outbox.get(old_replied.request_id) is None
     assert outbox.get(old_pending.request_id)["status"] == "pending"
+    assert outbox.get(old_reply_pending.request_id)["reply_status"] == "pending"
+
+
+def test_result_schedules_exactly_one_reply_in_the_original_thread(tmp_path):
+    outbox = IntakeOutbox(tmp_path / "outbox.sqlite3")
+    request = make_request()
+    outbox.enqueue(request, now=NOW)
+    assert outbox.due_replies(now=NOW, limit=10) == []
+
+    outbox.record_result(created(request), now=NOW)
+    outbox.record_result(created(request), now=NOW + 1)
+
+    replies = outbox.due_replies(now=NOW, limit=10)
+    assert len(replies) == 1
+    assert (replies[0].channel_id, replies[0].thread_ts) == (request.channel_id, request.thread_ts)
+    assert outbox.next_due_at() == NOW
+
+
+def test_older_outbox_file_is_migrated(tmp_path):
+    import sqlite3
+
+    db_path = tmp_path / "outbox.sqlite3"
+    conn = sqlite3.connect(db_path)
+    conn.execute(
+        "CREATE TABLE intake_outbox (request_id TEXT PRIMARY KEY, team_id TEXT NOT NULL, "
+        "event_id TEXT NOT NULL, status TEXT NOT NULL, payload TEXT, attempts INTEGER NOT NULL DEFAULT 0, "
+        "next_attempt_at REAL NOT NULL, last_error TEXT, work_item_id TEXT, assignment_id TEXT, "
+        "controller_message TEXT, created_at REAL NOT NULL, updated_at REAL NOT NULL)"
+    )
+    conn.commit()
+    conn.close()
+
+    outbox = IntakeOutbox(db_path)
+    request = make_request()
+    outbox.enqueue(request, now=NOW)
+    assert outbox.get(request.request_id)["reply_status"] == "none"

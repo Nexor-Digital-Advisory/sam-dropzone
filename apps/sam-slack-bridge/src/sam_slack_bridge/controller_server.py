@@ -104,24 +104,28 @@ def parse_peer_policy(raw: bytes) -> PeerPolicy:
     return PeerPolicy(bridge_uid=data["bridge_uid"], bridge_gid=data["bridge_gid"])
 
 
-def load_peer_policy(path: str) -> PeerPolicy:
-    """Load the policy only if it is a regular, non-symlink file owned by
-    root and not writable by group or others."""
+def read_root_owned_file(path: str, max_bytes: int) -> bytes:
+    """Read a config file only if it is an absolute path to a regular,
+    non-symlink file owned by root and not writable by group or others.
+    Returns at most max_bytes + 1 bytes so callers can detect oversize."""
     if not os.path.isabs(path):
-        raise ValueError("peer policy path must be absolute")
+        raise ValueError("config path must be absolute")
     fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
     try:
         st = os.fstat(fd)
         if not stat.S_ISREG(st.st_mode):
-            raise PermissionError("peer policy is not a regular file")
+            raise PermissionError("config is not a regular file")
         if st.st_uid != 0:
-            raise PermissionError("peer policy must be owned by root")
+            raise PermissionError("config must be owned by root")
         if st.st_mode & 0o022:
-            raise PermissionError("peer policy must not be group/world writable")
-        raw = os.read(fd, MAX_POLICY_BYTES + 1)
+            raise PermissionError("config must not be group/world writable")
+        return os.read(fd, max_bytes + 1)
     finally:
         os.close(fd)
-    return parse_peer_policy(raw)
+
+
+def load_peer_policy(path: str) -> PeerPolicy:
+    return parse_peer_policy(read_root_owned_file(path, MAX_POLICY_BYTES))
 
 
 # --------------------------------------------------------------------------
