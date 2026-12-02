@@ -585,7 +585,7 @@
     "unknowns": {
       "grants": "No GRANT or CREATE ROLE appears in the reference; effective privileges are unknown, not zero.",
       "live_behavior": "No database, role or HTTP transport was observed while producing this contract.",
-      "oms_008": "The proposed OMS-008 package is not deployed and is not assumed by any field here."
+      "oms_008": "OMS-008 deployment is unverified: the reference records a proposal with no deployment evidence in the baseline, while a separate 26 Nov note records a deployment. No field here assumes OMS-008 is deployed."
     }
   },
   "$defs": {

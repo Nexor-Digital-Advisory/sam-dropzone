@@ -45,7 +45,7 @@
     {
       "path": "apps/sam-oms-portal-adapter/validation_dossier.py",
       "role": "validation_tool",
-      "sha256": "a839e843d3aafd766a59441dd3db96a5bc29b99e67f03901d5af59a191c1ffe3"
+      "sha256": "db65e93c5d58ca7376fa332ffb42a2e62dea95da7db0e87b1e143a42e2c64451"
     },
     {
       "path": "apps/sam-oms-portal-adapter/snapshot.schema.json",
@@ -65,12 +65,12 @@
     {
       "path": "contracts/portal/v1/portal-contract.v1.json",
       "role": "contract",
-      "sha256": "ea6c55df76870dda286529b701e9971a3640e2bd6a37a7ddf14a42030ec0a27f"
+      "sha256": "bdf13abe8ceb163e1a647b6c40c877011ddab67cf833332a243233e5e86ac6e7"
     },
     {
       "path": "contracts/portal/v1/contract-manifest.v1.json",
       "role": "contract_manifest",
-      "sha256": "93370dca54f2cb6de43bdfb8406edbc1f2eff16103344a4eb456f3aad3565fe3"
+      "sha256": "942cc67f2c47a8b6e0d5df725e144b50926ff8c6fc9ee4f0e403103bbcbd6788"
     },
     {
       "path": "contracts/portal/v1/fixtures/expectations.v1.json",
@@ -136,6 +136,7 @@
     "Measured timings are a regression signal for this module set, not a production SLA.",
     "A disposable database run with distinct session identities remains required before acceptance.",
     "The contract, manifest, expectations index, shared mock-response bundle and validator hashes were refreshed for the DATA-FIX-01 synthetic-provenance delta. The bundle covers positive and negative fixtures for projects, tasks, settings, supervision and usage. No SQL, grant, role or live observation changed, and the f1bc37e fixture bytes stay pinned and untouched.",
-    "DATA-FIX-01 D4: $defs.counts now enforces the unavailable-total pair in both directions (basis=unavailable requires total=null; total=null requires basis=unavailable). fixtures/synthetic/projects-unavailable-total.response.json is the canonical no-session representation and is published as the projects-unavailable-total variant of the mock bundle; fixtures/invalid/projects-unavailable-total-with-count.response.json proves a fixture-wide count cannot carry that basis. No SQL, grant, role, database connection or live observation changed."
+    "DATA-FIX-01 D4: $defs.counts now enforces the unavailable-total pair in both directions (basis=unavailable requires total=null; total=null requires basis=unavailable). fixtures/synthetic/projects-unavailable-total.response.json is the canonical no-session representation and is published as the projects-unavailable-total variant of the mock bundle; fixtures/invalid/projects-unavailable-total-with-count.response.json proves a fixture-wide count cannot carry that basis. No SQL, grant, role, database connection or live observation changed.",
+    "OMS-008: the contract unknown now records deployment as unverified instead of asserting non-deployment, because a separate 26 Nov note records a deployment while the baseline reference records a proposal with no deployment evidence. No field, fixture, SQL, grant, role or live observation changed; the mock bundle still pins only synthetic fixture bytes."
   ]
 }

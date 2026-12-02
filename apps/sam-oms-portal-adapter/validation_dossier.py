@@ -46,6 +46,7 @@ DATA_SOURCES = (
     ("contracts/portal/v1/portal-contract.v1.json", "contract"),
     ("contracts/portal/v1/contract-manifest.v1.json", "contract_manifest"),
     ("contracts/portal/v1/fixtures/expectations.v1.json", "fixtures_index"),
+    ("contracts/portal/v1/mock-responses.v1.json", "mock_responses"),
     ("contracts/portal/v1/validate_contract.py", "contract_validator"),
     ("infra/vps/migrations/proposals/portal-v1/0001_portal_v1_scoped_reads.sql", "sql_proposal"),
     ("infra/vps/migrations/proposals/portal-v1/0002_portal_v1_project_writes.sql", "sql_proposal"),
@@ -287,6 +288,9 @@ def build_ledger(root: Path) -> dict:
             "No index is proposed because no table statistics or query plan were observable offline.",
             "Measured timings are a regression signal for this module set, not a production SLA.",
             "A disposable database run with distinct session identities remains required before acceptance.",
+            "The contract, manifest, expectations index, shared mock-response bundle and validator hashes were refreshed for the DATA-FIX-01 synthetic-provenance delta. The bundle covers positive and negative fixtures for projects, tasks, settings, supervision and usage. No SQL, grant, role or live observation changed, and the f1bc37e fixture bytes stay pinned and untouched.",
+            "DATA-FIX-01 D4: $defs.counts now enforces the unavailable-total pair in both directions (basis=unavailable requires total=null; total=null requires basis=unavailable). fixtures/synthetic/projects-unavailable-total.response.json is the canonical no-session representation and is published as the projects-unavailable-total variant of the mock bundle; fixtures/invalid/projects-unavailable-total-with-count.response.json proves a fixture-wide count cannot carry that basis. No SQL, grant, role, database connection or live observation changed.",
+            "OMS-008: the contract unknown now records deployment as unverified instead of asserting non-deployment, because a separate 26 Nov note records a deployment while the baseline reference records a proposal with no deployment evidence. No field, fixture, SQL, grant, role or live observation changed; the mock bundle still pins only synthetic fixture bytes.",
         ],
     }
 
