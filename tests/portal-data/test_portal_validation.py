@@ -27,7 +27,7 @@ sys.path.insert(0, str(ADAPTER))
 sys.path.insert(0, str(CONTRACT_DIR))
 
 import validation_dossier as dossier  # noqa: E402
-from validate_contract import coverage_findings  # noqa: E402
+from validate_contract import coverage_findings, provenance_findings  # noqa: E402
 from scoped_reads import Membership, ReadScope, ScopedReader  # noqa: E402
 from settings_catalog import catalog_document  # noqa: E402
 from supervision import supervision_document, usage_document  # noqa: E402
@@ -131,6 +131,28 @@ class LedgerTests(unittest.TestCase):
         self.assertEqual(constants["ATTENTION_LIMIT"], budgets["attention_limit"])
         self.assertEqual(constants["USAGE_LIMIT"], budgets["usage_observation_limit"])
         self.assertEqual(constants["MAX_CRITERIA"], budgets["criteria_limit"])
+
+
+class ProvenanceCoverageTests(unittest.TestCase):
+    def contract(self):
+        return json.loads((CONTRACT_DIR / "portal-contract.v1.json").read_text(encoding="utf-8"))
+
+    def test_every_entity_field_declares_a_source(self):
+        self.assertEqual([], provenance_findings(self.contract()))
+
+    def test_an_undeclared_entity_field_is_reported(self):
+        contract = copy.deepcopy(self.contract())
+        del contract["x-sam"]["field_provenance"]["attention_item"]["age_days"]
+        findings = provenance_findings(contract)
+        self.assertEqual(1, len(findings))
+        self.assertIn("attentionItem.age_days", findings[0])
+
+    def test_a_declaration_for_a_dropped_field_is_reported(self):
+        contract = copy.deepcopy(self.contract())
+        contract["x-sam"]["field_provenance"]["settings_tool"]["operation_class"] = "tool_definition.operation_class"
+        findings = provenance_findings(contract)
+        self.assertEqual(1, len(findings))
+        self.assertIn("toolCounts.operation_class", findings[0])
 
 
 class ExpectationsCoverageTests(unittest.TestCase):

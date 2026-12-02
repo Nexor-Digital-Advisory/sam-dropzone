@@ -65,12 +65,12 @@
     {
       "path": "contracts/portal/v1/portal-contract.v1.json",
       "role": "contract",
-      "sha256": "bdf13abe8ceb163e1a647b6c40c877011ddab67cf833332a243233e5e86ac6e7"
+      "sha256": "00ab8d0a7311becc9df20a207d11b7fa20ef50778d08d7923c6060760861a9ea"
     },
     {
       "path": "contracts/portal/v1/contract-manifest.v1.json",
       "role": "contract_manifest",
-      "sha256": "942cc67f2c47a8b6e0d5df725e144b50926ff8c6fc9ee4f0e403103bbcbd6788"
+      "sha256": "4962ddcc7e9350dd197e79a9d568b0e1ea29656a4a60afbad86c6009c136d842"
     },
     {
       "path": "contracts/portal/v1/fixtures/expectations.v1.json",
@@ -85,7 +85,7 @@
     {
       "path": "contracts/portal/v1/validate_contract.py",
       "role": "contract_validator",
-      "sha256": "aa1ba276e0b373a87eec5d1a5f67f14c892f97a892d82234277284614809e0ab"
+      "sha256": "07c61ac065c4255e238c3e42a400e2203e16f149b14b99765437369af1659f4f"
     },
     {
       "path": "infra/vps/migrations/proposals/portal-v1/0001_portal_v1_scoped_reads.sql",

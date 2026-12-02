@@ -554,20 +554,57 @@
         "status": "platform.status"
       },
       "settings_mcp_server": {
-        "code": "mcp_server.code",
-        "status": "mcp_server.status"
+        "count": "server_derived",
+        "basis": "server_derived",
+        "by_status": "mcp_server.status",
+        "truncated": "server_derived"
       },
       "settings_integration": {
-        "scope_type": "integration_binding.scope_type",
-        "status": "integration_binding.status"
+        "count": "server_derived",
+        "basis": "server_derived",
+        "by_status": "integration_binding.status",
+        "other_scope_count": "server_derived",
+        "truncated": "server_derived"
       },
       "settings_tool": {
-        "operation_class": "tool_definition.operation_class"
+        "count": "server_derived",
+        "basis": "server_derived",
+        "by_operation_class": "tool_definition.operation_class",
+        "truncated": "server_derived"
       },
       "settings_permissions": {
         "role_code_count": "server_derived",
         "membership_count": "server_derived",
         "basis": "server_derived"
+      },
+      "attention_item": {
+        "id": "server_derived",
+        "category": "server_derived",
+        "subject_type": "server_derived",
+        "subject_id": "server_derived",
+        "project_id": "server_derived",
+        "title": "server_derived",
+        "priority": "server_derived",
+        "due_at": "server_derived",
+        "age_days": "server_derived"
+      },
+      "usage_observation": {
+        "id": "usage_summary.id",
+        "provider_id": "usage_summary.provider_id",
+        "model_id": "usage_summary.model_catalog_id",
+        "unit": "server_derived",
+        "quantity": "server_derived",
+        "state": "server_derived",
+        "observed_at": "usage_summary.observed_at",
+        "cost": "server_derived"
+      },
+      "usage_aggregate": {
+        "count": "server_derived",
+        "basis": "server_derived",
+        "unit": "server_derived",
+        "window_name": "server_derived",
+        "quantity": "server_derived",
+        "cost_aggregation": "server_derived"
       }
     },
     "derived_projections": [

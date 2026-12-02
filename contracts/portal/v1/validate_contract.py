@@ -210,6 +210,59 @@ def coverage_findings(manifest, expectations, *, contract_dir=CONTRACT_DIR, root
     return errors
 
 
+PROVENANCE_SOURCE = re.compile(r"[a-z_]+\.[a-z_]+")
+
+PROVENANCE_ENTITIES = {
+    "project": "project",
+    "task": "task",
+    "assignment": "assignment",
+    "attentionItem": "attention_item",
+    "settingsEnvironment": "settings_environment",
+    "settingsPlatform": "settings_platform",
+    "toolCounts": "settings_tool",
+    "mcpCounts": "settings_mcp_server",
+    "integrationCounts": "settings_integration",
+    "permissionCounts": "settings_permissions",
+    "usageObservation": "usage_observation",
+    "usageAggregate": "usage_aggregate",
+}
+
+
+def provenance_findings(contract):
+    """Return errors unless every entity field has a declared provenance source.
+
+    Every property of an entity definition must have an entry in
+    x-sam.field_provenance, and no entry may name a field the schema dropped.
+    The value is either "server_derived" or a table.column reference; that the
+    referenced column exists in the OMS reference is checked by the data tests,
+    not by this standalone validator.
+    """
+    meta = contract.get("x-sam") or {}
+    declared = meta.get("field_provenance")
+    if type(declared) is not dict:
+        return ["x-sam.field_provenance: missing mapping"]
+    definitions = contract.get("$defs") or {}
+    errors = []
+    for definition, key in sorted(PROVENANCE_ENTITIES.items()):
+        properties = list((definitions.get(definition) or {}).get("properties") or {})
+        if not properties:
+            errors.append(f"{definition}: definition carries no properties to map")
+            continue
+        mapping = declared.get(key)
+        if type(mapping) is not dict:
+            errors.append(f"{definition}: no field_provenance entry named {key}")
+            continue
+        for field in properties:
+            source = mapping.get(field)
+            if type(source) is not str or not source.strip():
+                errors.append(f"{definition}.{field}: no declared provenance")
+            elif source != "server_derived" and not PROVENANCE_SOURCE.match(source):
+                errors.append(f"{definition}.{field}: provenance must be server_derived or table.column")
+        for field in sorted(set(mapping) - set(properties)):
+            errors.append(f"{definition}.{field}: provenance declared for a field the schema no longer has")
+    return errors
+
+
 def main():
     parser = argparse.ArgumentParser(description="Validate portal v1 fixture documents; no network access.")
     parser.add_argument("fixtures", nargs="*", type=Path)
@@ -227,6 +280,13 @@ def main():
     except (OSError, ValueError):
         print("coverage: unreadable manifest or expectations index", file=sys.stderr)
         return 1
+    provenance_errors = provenance_findings(contract)
+    if provenance_errors:
+        failed += 1
+        for error in provenance_errors[:20]:
+            print(f"provenance: {error}", file=sys.stderr)
+    elif not args.quiet:
+        print("provenance: every entity field has a declared source")
     findings = coverage_findings(manifest, expectations, contract_dir=contract_dir)
     if findings:
         failed += 1

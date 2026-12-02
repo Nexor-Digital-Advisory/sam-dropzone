@@ -218,8 +218,15 @@ class DdlMappingTests(unittest.TestCase):
             "project": "project",
             "task": "task",
             "assignment": "assignment",
+            "attentionItem": "attention_item",
             "settingsEnvironment": "settings_environment",
+            "settingsPlatform": "settings_platform",
+            "toolCounts": "settings_tool",
+            "mcpCounts": "settings_mcp_server",
+            "integrationCounts": "settings_integration",
             "permissionCounts": "settings_permissions",
+            "usageObservation": "usage_observation",
+            "usageAggregate": "usage_aggregate",
         }
         provenance = META["field_provenance"]
         for definition, key in entities.items():
