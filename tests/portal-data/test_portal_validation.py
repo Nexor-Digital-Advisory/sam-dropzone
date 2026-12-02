@@ -13,8 +13,10 @@ from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import unittest
 
@@ -164,13 +166,30 @@ class ExpectationsCoverageTests(unittest.TestCase):
         findings = coverage_findings(self.manifest(), expectations)
         self.assertTrue(any("duplicate" in finding for finding in findings), findings)
 
-    def test_cli_exposes_the_coverage_check(self):
+    def test_cli_runs_the_coverage_check_without_a_flag(self):
         result = subprocess.run(
-            [sys.executable, str(CONTRACT_DIR / "validate_contract.py"), "--coverage"],
+            [sys.executable, str(CONTRACT_DIR / "validate_contract.py")],
             capture_output=True, text=True,
         )
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertIn("42 manifest fixtures", result.stdout)
+
+    def test_cli_fails_when_expectations_drift(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            copy = Path(temporary) / "contracts" / "portal" / "v1"
+            shutil.copytree(CONTRACT_DIR, copy)
+            expectations_path = copy / "fixtures" / "expectations.v1.json"
+            expectations = json.loads(expectations_path.read_text(encoding="utf-8"))
+            dropped = expectations["fixtures"].pop()["path"]
+            expectations_path.write_text(json.dumps(expectations, indent=2) + "\n", encoding="utf-8")
+            result = subprocess.run(
+                [sys.executable, str(copy / "validate_contract.py"),
+                 "--contract", str(copy / "portal-contract.v1.json")],
+                capture_output=True, text=True,
+            )
+            self.assertEqual(1, result.returncode)
+            self.assertIn("not in expectations", result.stderr)
+            self.assertIn(Path(dropped).name, result.stderr)
 
 
 class PrivilegeTests(unittest.TestCase):

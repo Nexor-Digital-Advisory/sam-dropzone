@@ -3,7 +3,9 @@
 This tool reads local JSON only. It establishes neither a live connection nor
 the authority of any record that a document claims to describe. Conditional
 rules (allOf/if/then) enforce that synthetic provenance never claims a real
-observation and that a postgresql:oms source always carries one.
+observation and that a postgresql:oms source always carries one. Every run also
+requires fixtures/expectations.v1.json to list exactly the fixture paths pinned
+in contract-manifest.v1.json; an unindexed fixture is not accepted as evidence.
 """
 
 from __future__ import annotations
@@ -212,28 +214,26 @@ def main():
     parser = argparse.ArgumentParser(description="Validate portal v1 fixture documents; no network access.")
     parser.add_argument("fixtures", nargs="*", type=Path)
     parser.add_argument("--contract", type=Path, default=CONTRACT_PATH)
-    parser.add_argument("--coverage", action="store_true",
-                        help="require expectations.v1.json to list exactly the manifest fixtures")
     parser.add_argument("--quiet", action="store_true")
     args = parser.parse_args()
-    if not args.fixtures and not args.coverage:
-        parser.error("provide at least one fixture or --coverage")
     contract = load_contract(args.contract)
+    contract_dir = Path(args.contract).parent
     failed = 0
-    if args.coverage:
-        try:
-            manifest = load_json(MANIFEST_PATH)
-            expectations = load_json(EXPECTATIONS_PATH)
-        except (OSError, ValueError):
-            print("coverage: unreadable manifest or expectations index", file=sys.stderr)
-            return 1
-        findings = coverage_findings(manifest, expectations)
-        if findings:
-            failed += 1
-            for finding in findings[:20]:
-                print(f"coverage: {finding}", file=sys.stderr)
-        elif not args.quiet:
-            print(f"coverage: expectations list all {len(manifest['fixtures'])} manifest fixtures and nothing else")
+    # The coverage check always runs: a fixture the manifest pins but expectations
+    # omits is not evidence, even when the file itself validates.
+    try:
+        manifest = load_json(contract_dir / MANIFEST_PATH.name)
+        expectations = load_json(contract_dir / EXPECTATIONS_PATH.relative_to(CONTRACT_DIR))
+    except (OSError, ValueError):
+        print("coverage: unreadable manifest or expectations index", file=sys.stderr)
+        return 1
+    findings = coverage_findings(manifest, expectations, contract_dir=contract_dir)
+    if findings:
+        failed += 1
+        for finding in findings[:20]:
+            print(f"coverage: {finding}", file=sys.stderr)
+    elif not args.quiet:
+        print(f"coverage: expectations list all {len(manifest['fixtures'])} manifest fixtures and nothing else")
     for path in args.fixtures:
         try:
             def_name, errors = validate_fixture(path, contract)
