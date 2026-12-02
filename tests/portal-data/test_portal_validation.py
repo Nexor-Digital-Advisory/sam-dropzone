@@ -8,10 +8,12 @@ SLA and not a query plan.
 
 from __future__ import annotations
 
+import copy
 from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
 import re
+import subprocess
 import sys
 import time
 import unittest
@@ -23,6 +25,7 @@ sys.path.insert(0, str(ADAPTER))
 sys.path.insert(0, str(CONTRACT_DIR))
 
 import validation_dossier as dossier  # noqa: E402
+from validate_contract import coverage_findings  # noqa: E402
 from scoped_reads import Membership, ReadScope, ScopedReader  # noqa: E402
 from settings_catalog import catalog_document  # noqa: E402
 from supervision import supervision_document, usage_document  # noqa: E402
@@ -126,6 +129,48 @@ class LedgerTests(unittest.TestCase):
         self.assertEqual(constants["ATTENTION_LIMIT"], budgets["attention_limit"])
         self.assertEqual(constants["USAGE_LIMIT"], budgets["usage_observation_limit"])
         self.assertEqual(constants["MAX_CRITERIA"], budgets["criteria_limit"])
+
+
+class ExpectationsCoverageTests(unittest.TestCase):
+    def manifest(self):
+        return json.loads((CONTRACT_DIR / "contract-manifest.v1.json").read_text(encoding="utf-8"))
+
+    def expectations(self):
+        return json.loads((CONTRACT_DIR / "fixtures" / "expectations.v1.json").read_text(encoding="utf-8"))
+
+    def test_expectations_cover_exactly_the_manifest_fixtures(self):
+        manifest = self.manifest()
+        self.assertEqual(42, len(manifest["fixtures"]))
+        self.assertEqual([], coverage_findings(manifest, self.expectations()))
+
+    def test_a_fixture_missing_from_expectations_is_reported(self):
+        expectations = copy.deepcopy(self.expectations())
+        dropped = expectations["fixtures"].pop()["path"]
+        findings = coverage_findings(self.manifest(), expectations)
+        self.assertEqual(1, len(findings))
+        self.assertIn("not in expectations", findings[0])
+        self.assertIn(Path(dropped).name, findings[0])
+
+    def test_an_expectation_absent_from_the_manifest_is_reported(self):
+        expectations = copy.deepcopy(self.expectations())
+        expectations["fixtures"].append({"path": "fixtures/valid/not-in-manifest.response.json", "expect": "valid"})
+        findings = coverage_findings(self.manifest(), expectations)
+        self.assertEqual(1, len(findings))
+        self.assertIn("not in the manifest", findings[0])
+
+    def test_a_duplicate_entry_is_reported(self):
+        expectations = copy.deepcopy(self.expectations())
+        expectations["fixtures"].append(dict(expectations["fixtures"][0]))
+        findings = coverage_findings(self.manifest(), expectations)
+        self.assertTrue(any("duplicate" in finding for finding in findings), findings)
+
+    def test_cli_exposes_the_coverage_check(self):
+        result = subprocess.run(
+            [sys.executable, str(CONTRACT_DIR / "validate_contract.py"), "--coverage"],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn("42 manifest fixtures", result.stdout)
 
 
 class PrivilegeTests(unittest.TestCase):

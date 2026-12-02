@@ -45,7 +45,7 @@
     {
       "path": "apps/sam-oms-portal-adapter/validation_dossier.py",
       "role": "validation_tool",
-      "sha256": "db65e93c5d58ca7376fa332ffb42a2e62dea95da7db0e87b1e143a42e2c64451"
+      "sha256": "53f721c52581ebc3a1f643d2edc90789358b36617de2a3f0fddc2bc2d28e55ed"
     },
     {
       "path": "apps/sam-oms-portal-adapter/snapshot.schema.json",
@@ -85,7 +85,7 @@
     {
       "path": "contracts/portal/v1/validate_contract.py",
       "role": "contract_validator",
-      "sha256": "295de9958cf65b9d3c91e049b45f997b7c3d59431a6a97ec9c949466d441a03e"
+      "sha256": "a9cc416eeb1f31dfe5ec218d514a0b733c33e938f9107feb7e12207f0fed603f"
     },
     {
       "path": "infra/vps/migrations/proposals/portal-v1/0001_portal_v1_scoped_reads.sql",
@@ -137,6 +137,7 @@
     "A disposable database run with distinct session identities remains required before acceptance.",
     "The contract, manifest, expectations index, shared mock-response bundle and validator hashes were refreshed for the DATA-FIX-01 synthetic-provenance delta. The bundle covers positive and negative fixtures for projects, tasks, settings, supervision and usage. No SQL, grant, role or live observation changed, and the f1bc37e fixture bytes stay pinned and untouched.",
     "DATA-FIX-01 D4: $defs.counts now enforces the unavailable-total pair in both directions (basis=unavailable requires total=null; total=null requires basis=unavailable). fixtures/synthetic/projects-unavailable-total.response.json is the canonical no-session representation and is published as the projects-unavailable-total variant of the mock bundle; fixtures/invalid/projects-unavailable-total-with-count.response.json proves a fixture-wide count cannot carry that basis. No SQL, grant, role, database connection or live observation changed.",
-    "OMS-008: the contract unknown now records deployment as unverified instead of asserting non-deployment, because a separate 26 Nov note records a deployment while the baseline reference records a proposal with no deployment evidence. No field, fixture, SQL, grant, role or live observation changed; the mock bundle still pins only synthetic fixture bytes."
+    "OMS-008: the contract unknown now records deployment as unverified instead of asserting non-deployment, because a separate 26 Nov note records a deployment while the baseline reference records a proposal with no deployment evidence. No field, fixture, SQL, grant, role or live observation changed; the mock bundle still pins only synthetic fixture bytes.",
+    "validate_contract.py --coverage now fails unless expectations.v1.json lists exactly the fixtures in contract-manifest.v1.json, so an unindexed or stale fixture cannot pass as structural evidence. No contract, fixture, manifest or mock bundle bytes changed."
   ]
 }

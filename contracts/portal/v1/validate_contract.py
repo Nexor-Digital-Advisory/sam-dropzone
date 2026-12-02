@@ -17,6 +17,9 @@ import sys
 import uuid
 
 CONTRACT_PATH = Path(__file__).with_name("portal-contract.v1.json")
+CONTRACT_DIR = CONTRACT_PATH.parent
+MANIFEST_PATH = CONTRACT_PATH.with_name("contract-manifest.v1.json")
+EXPECTATIONS_PATH = CONTRACT_DIR / "fixtures" / "expectations.v1.json"
 MAX_BYTES = 2 * 1024 * 1024
 REF_PREFIX = "#/$defs/"
 
@@ -173,14 +176,64 @@ def validate_fixture(path, contract=None):
     return def_name, validate(wrapper.get("document"), def_name, contract)
 
 
+def coverage_findings(manifest, expectations, *, contract_dir=CONTRACT_DIR, root=None):
+    """Return errors unless expectations lists exactly the manifest fixtures.
+
+    The manifest resolves its paths from the repository root; expectations resolves
+    them from the contract directory. Both are compared as repository-relative paths,
+    so a fixture listed by neither, by only one, or twice is reported.
+    """
+    base = Path(contract_dir)
+    repository = Path(root) if root is not None else base.parents[2]
+
+    def key(entry, entry_base):
+        path = Path(str(entry.get("path", "")))
+        candidate = path if path.is_absolute() else entry_base / path
+        try:
+            return candidate.resolve().relative_to(repository.resolve()).as_posix()
+        except ValueError:
+            return path.as_posix()
+
+    manifest_keys = [key(entry, repository) for entry in manifest.get("fixtures", [])]
+    expectation_keys = [key(entry, base) for entry in expectations.get("fixtures", [])]
+    errors = []
+    for label, keys in (("manifest", manifest_keys), ("expectations", expectation_keys)):
+        duplicates = sorted({item for item in keys if keys.count(item) > 1})
+        if duplicates:
+            errors.append(f"{label}: duplicate fixture entries ({', '.join(duplicates)})")
+    for item in sorted(set(manifest_keys) - set(expectation_keys)):
+        errors.append(f"{item}: listed in the manifest but not in expectations")
+    for item in sorted(set(expectation_keys) - set(manifest_keys)):
+        errors.append(f"{item}: listed in expectations but not in the manifest")
+    return errors
+
+
 def main():
     parser = argparse.ArgumentParser(description="Validate portal v1 fixture documents; no network access.")
-    parser.add_argument("fixtures", nargs="+", type=Path)
+    parser.add_argument("fixtures", nargs="*", type=Path)
     parser.add_argument("--contract", type=Path, default=CONTRACT_PATH)
+    parser.add_argument("--coverage", action="store_true",
+                        help="require expectations.v1.json to list exactly the manifest fixtures")
     parser.add_argument("--quiet", action="store_true")
     args = parser.parse_args()
+    if not args.fixtures and not args.coverage:
+        parser.error("provide at least one fixture or --coverage")
     contract = load_contract(args.contract)
     failed = 0
+    if args.coverage:
+        try:
+            manifest = load_json(MANIFEST_PATH)
+            expectations = load_json(EXPECTATIONS_PATH)
+        except (OSError, ValueError):
+            print("coverage: unreadable manifest or expectations index", file=sys.stderr)
+            return 1
+        findings = coverage_findings(manifest, expectations)
+        if findings:
+            failed += 1
+            for finding in findings[:20]:
+                print(f"coverage: {finding}", file=sys.stderr)
+        elif not args.quiet:
+            print(f"coverage: expectations list all {len(manifest['fixtures'])} manifest fixtures and nothing else")
     for path in args.fixtures:
         try:
             def_name, errors = validate_fixture(path, contract)
