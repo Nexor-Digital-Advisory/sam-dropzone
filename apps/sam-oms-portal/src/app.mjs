@@ -240,7 +240,11 @@ function projectsView() {
     return fragment;
   }
 
-  fragment.append(note(`portal.v1 projects fixture · ${provenanceInfo().values}. The contract is provisional (pinned ${snapshot.meta.contract.commit.slice(0, 7)}): DATA is not accepted and no read reaches the OMS until SVC-03. Counts use basis scoped_rows because this fixture holds one complete page.`, "amber"));
+  const projectBasis = snapshot.meta.countBasis.projects;
+  const projectBasisNote = projectBasis === "scoped_rows"
+    ? "Counts use basis scoped_rows because this fixture holds one complete page."
+    : "Counts.total is null with basis unavailable; these rows are one fixture page and are not a scope total.";
+  fragment.append(note(`portal.v1 projects fixture · ${provenanceInfo().values}. The contract is provisional (pinned ${snapshot.meta.contract.commit.slice(0, 7)}): DATA is not accepted and no read reaches the OMS until SVC-03. ${projectBasisNote}`, "amber"));
 
   const toolbar = el("div", "filter-panel contract-toolbar");
   const searchField = el("div", "filter-field search-field");
@@ -263,7 +267,7 @@ function projectsView() {
   );
   const header = el("div", "result-header contract-result-header");
   const count = el("h2");
-  header.append(count, el("span", "small muted", "Basis: scoped_rows · complete fixture page"));
+  header.append(count, el("span", "small muted", `Basis: ${projectBasis === "scoped_rows" ? "scoped_rows · complete fixture page" : "unavailable · page rows only, no scope total"}`));
   const empty = emptyState("No projects match these filters", "Clear the filters to return to the full pinned fixture page.", button("View all projects", reset));
   const section = el("section", "contract-projects");
   section.append(header, grid, empty);
@@ -302,7 +306,7 @@ function projectsView() {
       addDefinition(details, "Target date", project.targetDate ? dateLabel(project.targetDate, true) : "No target date recorded");
     }
     card.append(details, progress(summary.completion, `${summary.done} of ${summary.total} completed tasks`));
-    if (contract) card.append(el("p", "small muted project-basis", `${summary.total} work items · ${summary.done} completed · ${summary.blocked} blocked · basis scoped_rows`));
+    if (contract) card.append(el("p", "small muted project-basis", `${summary.total} work items · ${summary.done} completed · ${summary.blocked} blocked · basis ${snapshot.meta.countBasis.tasks}`));
     const workItems = snapshot.tasks.filter((task) => task.projectId === project.id);
     card.append(el("h3", "small-heading", `Work items · ${workItems.length}`));
     if (workItems.length) {
@@ -344,7 +348,9 @@ function showProject(id) {
   addDefinition(metadata, "Owner", known(project.owner));
   addDefinition(metadata, "Target date", project.targetDate ? dateLabel(project.targetDate, true) : "No target date recorded");
   addDefinition(metadata, "Phase", "Not included in the portal.v1 project document");
-  addDefinition(metadata, "Progress basis", "scoped_rows · complete fixture page");
+  addDefinition(metadata, "Progress basis", snapshot.meta.countBasis.tasks === "scoped_rows"
+    ? "scoped_rows · complete fixture page"
+    : "unavailable · page rows only, no scope total");
   addDefinition(metadata, "Last recorded update", dateLabel(project.updatedAt));
   body.append(metadata, progress(summary.completion, `${summary.done} of ${summary.total} completed tasks`), el("p", "small muted project-basis", `${summary.total} work items · ${summary.done} completed · ${summary.blocked} blocked`));
   body.append(el("h3", "small-heading", `Work items included (${workItems.length})`));
@@ -535,7 +541,9 @@ function contractWorkItemsView() {
   function update() {
     const tasks = filterTasks(snapshot, taskFilters);
     const page = pageWorkItems(tasks, workItemsVisible);
-    count.textContent = `${tasks.length} of ${snapshot.tasks.length} work items · ${snapshot.meta.counts.tasks} in the fixture`;
+    count.textContent = snapshot.meta.countBasis.tasks === "scoped_rows"
+      ? `${tasks.length} of ${snapshot.tasks.length} work items · ${snapshot.meta.counts.tasks} in the fixture`
+      : `${tasks.length} of ${snapshot.tasks.length} work items · total unavailable · basis unavailable`;
     context.textContent = taskFilters.projectId === "all"
       ? "All projects in this fixture"
       : `Project filter: ${projectName(taskFilters.projectId)} · context preserved`;
@@ -908,7 +916,7 @@ function updateSource() {
     provenance.append(el("p", "", info.observation));
     provenance.append(el("p", "", `Scope: ${declared.scopeLabel}.`));
     provenance.append(el("p", "", `Pinned commit ${snapshot.meta.contract.commit}, declared from ${snapshot.meta.contract.branch}. The schema contract is ${snapshot.meta.contract.schema}; the branch is not followed and no newer revision is read.`));
-    provenance.append(el("p", "", `${snapshot.meta.counts.projects} projects and ${snapshot.meta.counts.tasks} work items in the fixture. Every identifier is synthetic; no record was read from the OMS.`));
+    provenance.append(el("p", "", `Projects: ${snapshot.meta.counts.projects ?? "total unavailable"} · work items: ${snapshot.meta.counts.tasks ?? "total unavailable"}. Every identifier is synthetic; no record was read from the OMS.`));
     provenance.append(el("p", "", "DATA is not accepted and SVC-03 is pending, so real reads stay disabled. Fields the fixture omits are shown as not included rather than assumed."));
   }
   if (captured) {

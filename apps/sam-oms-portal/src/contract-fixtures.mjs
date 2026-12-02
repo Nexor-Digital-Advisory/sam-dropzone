@@ -2,7 +2,9 @@
    The DATA candidate pinned in data/contract-v1/pin.json is not accepted yet and SVC-03 is
    pending, so this module reads only the synthetic fixtures committed beside the portal. It
    never calls a network API, never accepts a write, and renders provenance from the fixture
-   document rather than stamping a hard-coded sample label. */
+   document rather than stamping a hard-coded sample label.
+   portal.v1 $defs.counts allows counts.total=null only with basis=unavailable; the model keeps
+   the basis so the preview can say the total is unavailable instead of printing a number. */
 
 const RESOURCES = Object.freeze([
   "snapshot", "meta", "projects", "tasks", "agents", "approvals", "communications", "changes",
@@ -57,6 +59,19 @@ function provenanceKey(provenance) {
   return [provenance.source, provenance.mode, provenance.authorization, provenance.observedAt, provenance.workspaceId].join("\u0000");
 }
 
+/** portal.v1 $defs.counts: total is an integer, or null only when basis is unavailable.
+ *  A scoped_rows total must match the rows of this complete page. */
+function requireCounts(counts, resource, itemCount) {
+  if (!counts || typeof counts !== "object") fail(`The ${resource} fixture has no counts.`);
+  if (counts.basis === "unavailable") {
+    if (counts.total !== null) fail(`The ${resource} fixture declares basis=unavailable with a total.`);
+    return "unavailable";
+  }
+  if (counts.basis !== "scoped_rows") fail(`The ${resource} fixture counts declare an unknown basis.`);
+  if (counts.total !== itemCount) fail(`The ${resource} fixture counts do not match the included rows.`);
+  return "scoped_rows";
+}
+
 function requireDocument(document, resource) {
   if (!document || typeof document !== "object") fail(`Missing portal.v1 ${resource} fixture document.`);
   for (const field of DOCUMENT_FIELDS) {
@@ -70,14 +85,13 @@ function requireDocument(document, resource) {
   const pagination = document.pagination;
   if (!pagination || pagination.returned !== items.length) fail(`The ${resource} pagination does not match the returned rows.`);
   if (pagination.has_more !== false) fail(`The ${resource} fixture must hold one complete page; this sample does not paginate.`);
-  if (!document.counts || document.counts.total !== items.length || document.truncated !== false) {
-    fail(`The ${resource} fixture counts do not match the included rows.`);
-  }
+  if (document.truncated !== false) fail(`The ${resource} fixture must hold one complete page; this sample does not paginate.`);
+  const countsBasis = requireCounts(document.counts, resource, items.length);
   for (const item of items) {
     if (!item || typeof item.id !== "string" || !UUID.test(item.id)) fail(`The ${resource} fixture has an invalid record identifier.`);
     if (provenance.workspaceId && item.workspace_id !== provenance.workspaceId) fail(`A ${resource} record is outside the fixture workspace.`);
   }
-  return { document, provenance };
+  return { document, provenance, countsBasis };
 }
 
 function requireFixtureFile(file, resource) {
@@ -134,6 +148,9 @@ export function normalizeContractFixtures({ pin, projects, tasks }) {
       label: `${provenance.source === "synthetic:fixture" ? "Synthetic" : "Declared"} portal.v1 fixture · ${provenance.source} · pinned ${shortCommit} · not live`,
       contract: { version: pin.contract, commit: pin.commit, branch: pin.branch, schema: pin.schema, status: pin.status, note: pin.note },
       counts: { projects: projectDocument.counts.total, tasks: taskDocument.counts.total },
+      // counts.total is null only with basis=unavailable; keep the basis next to the value so
+      // the views never present an unavailable total as a measured number.
+      countBasis: { projects: projectFixture.countsBasis, tasks: taskFixture.countsBasis },
       // R-UI-03: declare which collections these documents actually carry. The pinned fixtures
       // include projects and tasks only, so the other collections stay unknown rather than zero.
       collections: Object.freeze({

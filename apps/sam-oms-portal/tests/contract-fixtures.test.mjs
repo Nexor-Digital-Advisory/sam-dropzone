@@ -19,7 +19,9 @@ const tasks = await readJson("tasks.response.json");
 test("PV1-UI-04: the DATA candidate is pinned by commit, not by a moving branch", async () => {
   assert.match(pin.commit, /^[0-9a-f]{40}$/);
   assert.equal(pin.contract, "portal.v1");
-  assert.equal(pin.branch, "sam/freebuff/data/pv1-data-fix-01");
+  assert.equal(pin.branch, "sam/freebuff/data/pv1-oms-008-note");
+  assert.match(pin.commit, /^73526b7dc27d3fabf21602bbe75b9a55113338d8$/);
+  assert.equal(pin.schema_sha256, "bdf13abe8ceb163e1a647b6c40c877011ddab67cf833332a243233e5e86ac6e7");
   assert.match(pin.status, /provisional/);
 
   for (const [name, sha256] of Object.entries(pin.fixtures)) {
@@ -90,6 +92,30 @@ test("PV1-UI-04: fixtures are complete, read-only portal.v1 sample responses", (
       },
     },
   }), /different provenance/);
+});
+
+test("PV1-DATA-FIX-01: counts.total null is accepted only with basis unavailable", () => {
+  const unavailable = (file) => ({
+    ...file,
+    document: { ...file.document, counts: { total: null, basis: "unavailable" } },
+  });
+  const model = normalizeContractFixtures({ pin, projects: unavailable(projects), tasks: unavailable(tasks) });
+  assert.deepEqual(model.meta.counts, { projects: null, tasks: null });
+  assert.deepEqual(model.meta.countBasis, { projects: "unavailable", tasks: "unavailable" });
+
+  const rejects = (edit) => assert.throws(() => normalizeContractFixtures({ pin, projects: edit(projects), tasks }));
+  rejects((file) => ({ ...file, document: { ...file.document, counts: { total: 2, basis: "unavailable" } } }));
+  rejects((file) => ({ ...file, document: { ...file.document, counts: { total: null, basis: "scoped_rows" } } }));
+  rejects((file) => ({ ...file, document: { ...file.document, counts: { total: null, basis: "scope_total" } } }));
+  rejects((file) => ({ ...file, document: { ...file.document, counts: { total: null, basis: "unavailable" }, truncated: true } }));
+});
+
+test("PV1-DATA-FIX-01: an unavailable total is never rendered as a number", async () => {
+  const app = await readFile(new URL("../src/app.mjs", import.meta.url), "utf8");
+  assert.match(app, /basis unavailable/);
+  assert.match(app, /countBasis\.(projects|tasks)/);
+  assert.match(app, /snapshot\.meta\.counts\.tasks \?\? "total unavailable"/);
+  assert.doesNotMatch(app, /\$\{snapshot\.meta\.counts\.projects\} projects and/);
 });
 
 test("PV1-DATA-FIX-01: preview labels come from the fixture provenance", async () => {

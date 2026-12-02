@@ -29,7 +29,8 @@ test("a filtered project list keeps the complete-page count basis", async () => 
   assert.match(html, /<dialog id="project-dialog" aria-labelledby="project-dialog-title"/);
   assert.match(html, /id="project-detail"/);
   assert.match(app, /View all projects/);
-  assert.match(app, /Basis: scoped_rows · complete fixture page/);
+  assert.match(app, /Basis: \$\{projectBasis === "scoped_rows"/);
+  assert.match(app, /scoped_rows · complete fixture page/);
   assert.match(app, /Not included in the portal\.v1 project document/);
   assert.match(app, /projectDialogReturnFocus/);
 });

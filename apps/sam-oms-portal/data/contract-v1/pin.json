@@ -1,14 +1,33 @@
 {
   "contract": "portal.v1",
-  "commit": "090f2a2aecf8c3a3de13149ab551accd74a65202",
-  "branch": "sam/freebuff/data/pv1-data-fix-01",
+  "commit": "73526b7dc27d3fabf21602bbe75b9a55113338d8",
+  "branch": "sam/freebuff/data/pv1-oms-008-note",
   "schema": "contracts/portal/v1/portal-contract.v1.json",
-  "status": "provisional — DATA is not accepted; this synthetic pair is pinned and the branch is not followed",
+  "schema_sha256": "bdf13abe8ceb163e1a647b6c40c877011ddab67cf833332a243233e5e86ac6e7",
+  "status": "provisional — local revision, not published and not accepted; this preview reads only the synthetic pair and follows no branch",
   "fixtures": {
     "projects.response.json": "90641a311b3ebef37641c1250216f9cb3e68a2aacae21541593db1c089977425",
     "tasks.response.json": "38fa9abedd39666de74485d4d5ce211f3bbb7d005e1d4c70bec553e50e93d3a4"
   },
   "history": [
+    {
+      "commit": "d52b7b586a17c599c7301a441c3694e3844317f9",
+      "branch": "codex/recover-data-fix-01-20261127",
+      "fixtures": {
+        "projects.response.json": "90641a311b3ebef37641c1250216f9cb3e68a2aacae21541593db1c089977425",
+        "tasks.response.json": "38fa9abedd39666de74485d4d5ce211f3bbb7d005e1d4c70bec553e50e93d3a4"
+      },
+      "note": "Previous pin. Its contract was ea6c55df…; the local revision 12902c0 corrects the OMS-008 note and keeps this synthetic pair byte-identical, so nothing rendered changes."
+    },
+    {
+      "commit": "090f2a2aecf8c3a3de13149ab551accd74a65202",
+      "branch": "sam/freebuff/data/pv1-data-fix-01",
+      "fixtures": {
+        "projects.response.json": "90641a311b3ebef37641c1250216f9cb3e68a2aacae21541593db1c089977425",
+        "tasks.response.json": "38fa9abedd39666de74485d4d5ce211f3bbb7d005e1d4c70bec553e50e93d3a4"
+      },
+      "note": "Earlier preview pin. The synthetic pair is byte-identical to the current one."
+    },
     {
       "commit": "f1bc37e7b259f5f5e7337d0ac8e921018bf0e547",
       "branch": "sam/freebuff/data/pv1-data-08",
@@ -19,5 +38,5 @@
       "note": "Historical pinned bytes retained for pre-DATA-FIX-01 consumers. This preview no longer reads them."
     }
   ],
-  "note": "Synthetic portal.v1 fixtures with provenance source=synthetic:fixture. Every identifier is reserved for tests and no record was read from the OMS. Real reads remain pending accepted DATA and SVC-03."
+  "note": "Synthetic portal.v1 fixtures with provenance source=synthetic:fixture. Each document holds one complete page; counts.total is an integer with basis=scoped_rows, or null with basis=unavailable. Every identifier is reserved for tests and no record was read from the OMS. The correct commit is local: fetch or publish it before citing the pin outside this working copy. Real reads remain pending accepted DATA and SVC-03."
 }
