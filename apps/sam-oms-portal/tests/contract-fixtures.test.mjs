@@ -6,6 +6,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { fileURLToPath } from "node:url";
 import { createContractFixtureAdapter, normalizeContractFixtures, provenanceSummary } from "../src/contract-fixtures.mjs";
 import { portalSummary, projectSummary } from "../src/model.mjs";
 
@@ -20,8 +23,10 @@ test("PV1-UI-04: the DATA candidate is pinned by commit, not by a moving branch"
   assert.match(pin.commit, /^[0-9a-f]{40}$/);
   assert.equal(pin.contract, "portal.v1");
   assert.equal(pin.branch, "sam/freebuff/data/pv1-oms-008-note");
-  assert.match(pin.commit, /^73526b7dc27d3fabf21602bbe75b9a55113338d8$/);
+  assert.match(pin.commit, /^858588f16b65cde0a268ba8a38e3c56afd9816f0$/);
   assert.equal(pin.schema_sha256, "bdf13abe8ceb163e1a647b6c40c877011ddab67cf833332a243233e5e86ac6e7");
+  assert.equal(pin.validator_sha256, "aa1ba276e0b373a87eec5d1a5f67f14c892f97a892d82234277284614809e0ab");
+  assert.equal(pin.ledger_sha256, "1a3fcafee9b772f2fda4f1b968f989faae165590547b4f303dfa910751bfa316");
   assert.match(pin.status, /provisional/);
 
   for (const [name, sha256] of Object.entries(pin.fixtures)) {
@@ -32,6 +37,36 @@ test("PV1-UI-04: the DATA candidate is pinned by commit, not by a moving branch"
   const historical = pin.history.find((entry) => entry.commit === "f1bc37e7b259f5f5e7337d0ac8e921018bf0e547");
   assert.ok(historical, "the earlier pinned fixture hashes stay recorded");
   assert.equal(historical.fixtures["projects.response.json"], "748eb94636c93fa878f12081843d65797918468e502ba3a84d59c2cdf9561b12");
+});
+
+test("PV1-UI-06: pin.schema_sha256 is the contract bytes at the pinned commit", async (t) => {
+  // The same commit also records the validator and ledger bytes; a repin must move all three together.
+  const repoRoot = fileURLToPath(new URL("../../../", import.meta.url));
+  const git = promisify(execFile);
+  const commitPresent = await git("git", ["rev-parse", "--verify", `${pin.commit}^{commit}`], { cwd: repoRoot })
+    .then(() => true, () => false);
+  if (!commitPresent) {
+    t.skip(`pinned commit ${pin.commit} is absent from this clone; fetch origin/${pin.branch} to compare the schema hash`);
+    return;
+  }
+
+  const recorded = [
+    ["schema", pin.schema, pin.schema_sha256],
+    ["validator", pin.validator, pin.validator_sha256],
+    ["ledger", pin.ledger, pin.ledger_sha256],
+  ];
+  for (const [label, path, expected] of recorded) {
+    const { stdout: bytes } = await git("git", ["show", `${pin.commit}:${path}`], {
+      cwd: repoRoot,
+      encoding: "buffer",
+      maxBuffer: 4 * 1024 * 1024,
+    });
+    assert.equal(
+      createHash("sha256").update(bytes).digest("hex"),
+      expected,
+      `pin.${label}_sha256 does not match ${path} at ${pin.commit}`,
+    );
+  }
 });
 
 test("PV1-UI-04: fixtures are complete, read-only portal.v1 sample responses", () => {
