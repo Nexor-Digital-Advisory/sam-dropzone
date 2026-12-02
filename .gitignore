@@ -1,0 +1,12 @@
+.env
+.env.*
+!.env.example
+node_modules/
+__pycache__/
+*.py[cod]
+.venv/
+*.sql.gz
+*.age
+*.key
+*.pem
+.DS_Store

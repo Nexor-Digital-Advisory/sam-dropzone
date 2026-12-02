@@ -1,0 +1,96 @@
+{
+  "kind": "review_pending_portal_source_baseline",
+  "accepted_production": false,
+  "contains_live_database_rows": false,
+  "contains_credentials": false,
+  "oms_reference_only": true,
+  "files": [
+    {
+      "path": ".gitattributes",
+      "bytes": 32,
+      "sha256": "23302dd90b8bb74b44d365fafef8df20f809b61cb347023951ecf60a88a29651"
+    },
+    {
+      "path": ".gitignore",
+      "bytes": 106,
+      "sha256": "6ae7233e9088b1da53ee13eaad49fc0b2e944a8d6c1e58ea8af8964225b1ba04"
+    },
+    {
+      "path": "apps/sam-oms-portal-adapter/snapshot.schema.json",
+      "bytes": 18166,
+      "sha256": "9853853472927fa8c0326b109171f8f0a7839909eccf483365e63f4befb501b7"
+    },
+    {
+      "path": "apps/sam-oms-portal-adapter/snapshot.sql",
+      "bytes": 12902,
+      "sha256": "192eadb5f20e1392b578c1d79ebded95dd98c16b9b813d831e9abc91ae40cc51"
+    },
+    {
+      "path": "apps/sam-oms-portal-adapter/tests/test_contract.py",
+      "bytes": 9708,
+      "sha256": "83d6a872f472144ab9b04bb682b167a16faf0489e71ecf613360226b3b6ace03"
+    },
+    {
+      "path": "apps/sam-oms-portal-adapter/validate_snapshot.py",
+      "bytes": 5315,
+      "sha256": "8f2e07037b973681387b72e743e14b524ec8a49738bc053c70d2aa692579483a"
+    },
+    {
+      "path": "apps/sam-oms-portal/assets/sam-logo-original.png",
+      "bytes": 1514419,
+      "sha256": "cbe8996ab13a372031944c53d65651a79f9f6795defe62319c7a665d05055ce4"
+    },
+    {
+      "path": "apps/sam-oms-portal/data/fixture.json",
+      "bytes": 10033,
+      "sha256": "6955a3362f004ab32d84a8559cc204fd1e991e9cc1ad3d953cb646683979a27c"
+    },
+    {
+      "path": "apps/sam-oms-portal/index.html",
+      "bytes": 5879,
+      "sha256": "f3459178ec22f9f07d9f4642a159ebd8a8bdcc7177b610d56aa8d0deddf3a70e"
+    },
+    {
+      "path": "apps/sam-oms-portal/src/app.mjs",
+      "bytes": 33400,
+      "sha256": "6d9ea3dde76db3985bf16b7edb7906794a08f0cd7ce1c8bc6c75eef1d10f544b"
+    },
+    {
+      "path": "apps/sam-oms-portal/src/data.mjs",
+      "bytes": 6251,
+      "sha256": "2725bacf27ade8a46ef7771565f373f763ab8e349536ef26da8afc5f5114b159"
+    },
+    {
+      "path": "apps/sam-oms-portal/src/model.mjs",
+      "bytes": 6090,
+      "sha256": "0cfb3c646b75b56157f3fa0963ccd215f8246f62070a68a7123f5dc1f70903b9"
+    },
+    {
+      "path": "apps/sam-oms-portal/src/snapshot-schema.mjs",
+      "bytes": 18277,
+      "sha256": "ff187f4eb8d7de782ec210fc5462b34d60e7628b8a792cd4f9ab21e37d16944d"
+    },
+    {
+      "path": "apps/sam-oms-portal/src/snapshot.mjs",
+      "bytes": 8815,
+      "sha256": "16933afe39782de572a343a3d49cac6cc3bd0dea1b723b89bb1b3a98f64022e5"
+    },
+    {
+      "path": "apps/sam-oms-portal/styles.css",
+      "bytes": 28803,
+      "sha256": "4d50197e11d409ebaec3683eda9b6a94a68b107a885fceb185cc99b9bc78609c"
+    },
+    {
+      "path": "apps/sam-oms-portal/tests/contract.test.mjs",
+      "bytes": 2905,
+      "sha256": "bd402463723d7067046ae8df9368efb8e4e1597b46a1eda5eb7c6fab7882d2a2"
+    },
+    {
+      "path": "reference/oms/baseline_schema.sql",
+      "bytes": 236530,
+      "sha256": "b1d593441bab3e30b5b8197bee5268fb51a0ae042c3a7ffe43d23adcabacddec"
+    }
+  ],
+  "hash_basis": "canonical_git_blob_bytes_with_lf_text",
+  "oms_original_observation_sha256": "b1d593441bab3e30b5b8197bee5268fb51a0ae042c3a7ffe43d23adcabacddec"
+}
