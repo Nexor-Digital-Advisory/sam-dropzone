@@ -23,10 +23,10 @@ test("PV1-UI-04: the DATA candidate is pinned by commit, not by a moving branch"
   assert.match(pin.commit, /^[0-9a-f]{40}$/);
   assert.equal(pin.contract, "portal.v1");
   assert.equal(pin.branch, "sam/freebuff/data/pv1-oms-008-note");
-  assert.match(pin.commit, /^858588f16b65cde0a268ba8a38e3c56afd9816f0$/);
-  assert.equal(pin.schema_sha256, "bdf13abe8ceb163e1a647b6c40c877011ddab67cf833332a243233e5e86ac6e7");
-  assert.equal(pin.validator_sha256, "aa1ba276e0b373a87eec5d1a5f67f14c892f97a892d82234277284614809e0ab");
-  assert.equal(pin.ledger_sha256, "1a3fcafee9b772f2fda4f1b968f989faae165590547b4f303dfa910751bfa316");
+  assert.match(pin.commit, /^d5492fdef2ab563595fcfac0aea4eefdb22486c0$/);
+  assert.equal(pin.schema_sha256, "00ab8d0a7311becc9df20a207d11b7fa20ef50778d08d7923c6060760861a9ea");
+  assert.equal(pin.validator_sha256, "07c61ac065c4255e238c3e42a400e2203e16f149b14b99765437369af1659f4f");
+  assert.equal(pin.ledger_sha256, "e4d2bdcf816c6381da05559dcb93502668876d13e35a4dbefacf8096a278c344");
   assert.match(pin.status, /provisional/);
 
   for (const [name, sha256] of Object.entries(pin.fixtures)) {

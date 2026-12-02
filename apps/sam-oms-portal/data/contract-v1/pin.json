@@ -1,19 +1,28 @@
 {
   "contract": "portal.v1",
-  "commit": "858588f16b65cde0a268ba8a38e3c56afd9816f0",
+  "commit": "d5492fdef2ab563595fcfac0aea4eefdb22486c0",
   "branch": "sam/freebuff/data/pv1-oms-008-note",
   "schema": "contracts/portal/v1/portal-contract.v1.json",
-  "schema_sha256": "bdf13abe8ceb163e1a647b6c40c877011ddab67cf833332a243233e5e86ac6e7",
+  "schema_sha256": "00ab8d0a7311becc9df20a207d11b7fa20ef50778d08d7923c6060760861a9ea",
   "validator": "contracts/portal/v1/validate_contract.py",
-  "validator_sha256": "aa1ba276e0b373a87eec5d1a5f67f14c892f97a892d82234277284614809e0ab",
+  "validator_sha256": "07c61ac065c4255e238c3e42a400e2203e16f149b14b99765437369af1659f4f",
   "ledger": "contracts/portal/v1/validation-ledger.v1.json",
-  "ledger_sha256": "1a3fcafee9b772f2fda4f1b968f989faae165590547b4f303dfa910751bfa316",
+  "ledger_sha256": "e4d2bdcf816c6381da05559dcb93502668876d13e35a4dbefacf8096a278c344",
   "status": "provisional — published revision, not accepted; this preview reads only the synthetic pair and follows no branch",
   "fixtures": {
     "projects.response.json": "90641a311b3ebef37641c1250216f9cb3e68a2aacae21541593db1c089977425",
     "tasks.response.json": "38fa9abedd39666de74485d4d5ce211f3bbb7d005e1d4c70bec553e50e93d3a4"
   },
   "history": [
+    {
+      "commit": "858588f16b65cde0a268ba8a38e3c56afd9816f0",
+      "branch": "sam/freebuff/data/pv1-oms-008-note",
+      "fixtures": {
+        "projects.response.json": "90641a311b3ebef37641c1250216f9cb3e68a2aacae21541593db1c089977425",
+        "tasks.response.json": "38fa9abedd39666de74485d4d5ce211f3bbb7d005e1d4c70bec553e50e93d3a4"
+      },
+      "note": "Previous pin. Contract bdf13abe… (55,337 B) mapped 44 of 80 entity properties; validator aa1ba276… ran the expectations coverage check on every invocation. d5492fd only adds the missing field_provenance declarations and fails closed on an unmapped or stale field, so the fixtures and expected responses keep their bytes."
+    },
     {
       "commit": "73526b7dc27d3fabf21602bbe75b9a55113338d8",
       "branch": "sam/freebuff/data/pv1-oms-008-note",
@@ -51,5 +60,5 @@
       "note": "Historical pinned bytes retained for pre-DATA-FIX-01 consumers. This preview no longer reads them."
     }
   ],
-  "note": "Synthetic portal.v1 fixtures with provenance source=synthetic:fixture. Each document holds one complete page; counts.total is an integer with basis=scoped_rows, or null with basis=unavailable. Every identifier is reserved for tests and no record was read from the OMS. Commit 858588f is published on origin/sam/freebuff/data/pv1-oms-008-note; fetch that branch before citing the pin outside this clone. Real reads remain pending accepted DATA and SVC-03."
+  "note": "Synthetic portal.v1 fixtures with provenance source=synthetic:fixture. Each document holds one complete page; counts.total is an integer with basis=scoped_rows, or null with basis=unavailable. Every identifier is reserved for tests and no record was read from the OMS. Every field of the twelve entities declares server_derived or a table.column source, and the validator rejects a missing or stale declaration. Commit d5492fd is published on origin/sam/freebuff/data/pv1-oms-008-note; fetch that branch before citing the pin outside this clone. Real reads remain pending accepted DATA and SVC-03."
 }
