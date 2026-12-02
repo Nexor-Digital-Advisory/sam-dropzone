@@ -1,0 +1,586 @@
+import { createMockReadAdapter } from "./data.mjs";
+import { STATUS, PRIORITY, filterTasks, projectSummary, portalSummary, taskDetail, safeHttpUrl, formatDate, isDecisionPending } from "./model.mjs";
+import { readSnapshotFile } from "./snapshot.mjs";
+
+const VIEWS = {
+  overview: { title: "A shared view of work", kicker: "COMMAND CENTER", description: "Projects, tasks and pending decisions in a sample workspace." },
+  projects: { title: "Projects", kicker: "CONTEXT & PROGRESS", description: "Scope, owners and progress calculated from sample tasks." },
+  tasks: { title: "Tasks & backlog", kicker: "WORK TO REVIEW", description: "Filter the workspace and inspect each task. All records are fictional." },
+  agents: { title: "Agents", kicker: "SAMPLE ASSIGNMENTS", description: "Sample roles and tasks. No agents are connected to this preview." },
+  approvals: { title: "Approvals & blockers", kicker: "HUMAN ATTENTION", description: "Sample decisions and dependencies that require review outside this portal." },
+  communications: { title: "Communications", kicker: "SHARED CONTEXT", description: "Fictional coordination notes. This view does not send messages." },
+  changes: { title: "Change log", kicker: "SAMPLE AUDIT TRAIL", description: "Sample timeline. This is not a live audit trail." },
+};
+
+const content = document.querySelector("#content");
+const announcement = document.querySelector("#announcement");
+const dialog = document.querySelector("#task-dialog");
+const adapter = createMockReadAdapter();
+const snapshotDescriptions = {
+  overview: "A local snapshot selected by the operator. This is not live information.",
+  projects: "Projects included in the snapshot. Fields not exported are marked as unknown.",
+  tasks: "Filter snapshot tasks. This portal does not execute or modify work.",
+  agents: "Declared registry status. Observed health is unknown; no agents are connected to this portal.",
+  approvals: "Snapshot requests and blockers. Decisions are made outside this portal.",
+  communications: "Exported metadata only. Message bodies are not displayed and no communications are sent.",
+  changes: "Events included in the snapshot. One operation may appear in two source tables.",
+};
+let snapshot;
+let returnFocus;
+let currentView;
+let taskFilters = { query: "", status: "all", projectId: "all", priority: "all" };
+let importSequence = 0;
+
+function isSnapshot() { return snapshot?.meta.mode === "snapshot"; }
+function copy(mock, captured) { return isSnapshot() ? captured : mock; }
+function known(value, fallback = "Not included in the snapshot") { return value ?? fallback; }
+
+function el(tag, className, text) {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (text !== undefined) element.textContent = text;
+  return element;
+}
+
+function link(text, href, className = "text-link") {
+  const element = el("a", className, text);
+  element.href = href;
+  return element;
+}
+
+function badge(value, dictionary = STATUS) {
+  const item = dictionary[value] ?? { label: value, tone: "neutral" };
+  return el("span", `badge badge-${item.tone}`, item.label);
+}
+
+function dateLabel(value, dateOnly = false) {
+  if (!value) return el("span", "muted", "No date set");
+  const time = el("time", "", formatDate(value, { dateOnly }));
+  time.dateTime = value;
+  return time;
+}
+
+function button(text, onClick, className = "button button-secondary") {
+  const element = el("button", className, text);
+  element.type = "button";
+  element.addEventListener("click", onClick);
+  return element;
+}
+
+function panel(title, subtitle, action) {
+  const section = el("section", "panel");
+  const header = el("div", "panel-heading");
+  const copy = el("div");
+  copy.append(el("h2", "", title));
+  if (subtitle) copy.append(el("p", "panel-subtitle", subtitle));
+  header.append(copy);
+  if (action) header.append(action);
+  section.append(header);
+  return section;
+}
+
+function emptyState(title, description, action) {
+  const card = el("div", "state-card");
+  card.append(el("span", "empty-symbol", "∅"), el("h3", "", title), el("p", "", description));
+  if (action) card.append(action);
+  return card;
+}
+
+function note(text, tone = "blue") {
+  const element = el("p", `view-note view-note-${tone}`, text);
+  element.setAttribute("role", "note");
+  return element;
+}
+
+function projectName(id) {
+  return snapshot.projects.find((item) => item.id === id)?.name ?? (id ? `Project not included (${id})` : "No linked project");
+}
+
+function taskButton(task, className = "task-link") {
+  const element = button(task.title, () => showTask(task.id), className);
+  element.setAttribute("aria-label", `View details for ${task.id}: ${task.title}`);
+  element.setAttribute("aria-haspopup", "dialog");
+  return element;
+}
+
+function progress(completion, label) {
+  const wrapper = el("div", "progress-wrap");
+  const summary = el("div", "progress-summary");
+  summary.append(el("span", "", completion === null ? "Progress unavailable · partial list" : label), el("strong", "", completion === null ? "—" : `${completion}%`));
+  if (completion === null) { wrapper.append(summary); return wrapper; }
+  const bar = el("progress");
+  bar.max = 100;
+  bar.value = completion;
+  bar.setAttribute("aria-label", label);
+  wrapper.append(summary, bar);
+  return wrapper;
+}
+
+function overview() {
+  const fragment = document.createDocumentFragment();
+  const counts = portalSummary(snapshot);
+  const metrics = el("div", "metrics-grid");
+  for (const [label, value, description, tone] of [
+    ["Projects", counts.projects, copy("in the sample workspace", "total in the exported scope"), "blue"],
+    ["Open tasks", counts.openTasks, counts.done === null ? `Partial list · ${counts.total} total tasks` : `${counts.done} of ${counts.total} completed tasks`, "neutral"],
+    ["Needs your attention", counts.pendingDecisions, copy("pending sample decisions", "pending requests and open blockers"), "amber"],
+    ["Blocked tasks", counts.blocked, copy("awaiting a decision", counts.blocked === null ? "Unknown · partial list" : "based on snapshot status"), "red"],
+  ]) {
+    const card = el("section", `metric metric-${tone}`);
+    const top = el("div", "metric-top");
+    top.append(el("h2", "", label), el("span", "metric-indicator", "↗"));
+    top.lastChild.setAttribute("aria-hidden", "true");
+    card.append(top, el("p", "metric-value", value === null ? "—" : String(value)), el("p", "metric-caption", description));
+    metrics.append(card);
+  }
+  fragment.append(metrics);
+
+  const topGrid = el("div", "dashboard-grid");
+  const projects = panel("Projects in focus", copy("Sample progress · based on completed tasks", "Progress calculated only when the task list is complete"), link("View projects →", "#projects"));
+  const projectList = el("ul", "project-list");
+  snapshot.projects.forEach((project, index) => {
+    const summary = projectSummary(snapshot, project.id);
+    const item = el("li", "project-row");
+    const icon = el("span", `project-icon project-color-${index % 3}`, String(index + 1).padStart(2, "0"));
+    icon.setAttribute("aria-hidden", "true");
+    const body = el("div", "project-row-body");
+    const title = el("div", "row-heading");
+    title.append(link(project.name, `#tasks?project=${encodeURIComponent(project.id)}`, "project-title"), badge(project.status));
+    body.append(title, el("p", "muted", `${known(project.phase, "Phase not exported")} · ${summary.total} ${copy("sample tasks", "included tasks")}`), progress(summary.completion, `${summary.done} of ${summary.total} completed`));
+    item.append(icon, body);
+    projectList.append(item);
+  });
+  projects.append(projectList);
+  if (!snapshot.projects.length) projects.append(emptyState("No projects included", "The selected source contains no projects in this scope."));
+
+  const attention = panel("Needs your attention", copy("Sample pending decisions", "Pending records included in the snapshot"), link("View all →", "#approvals"));
+  const attentionList = el("ul", "attention-list");
+  snapshot.approvals.filter(isDecisionPending).slice(0, 3).forEach((item) => {
+    const row = el("li", `attention-item attention-${item.type}`);
+    row.append(el("span", "eyebrow", `${item.type === "blocker" ? "BLOCKER" : "REVIEW"} · ${copy("SAMPLE", "SNAPSHOT")}`), el("h3", "", item.title), el("p", "muted", known(item.owner)), badge(item.status));
+    attentionList.append(row);
+  });
+  attention.append(attentionList);
+  if (!attentionList.children.length) attention.append(emptyState("No pending items included", "There are no pending decisions in the available rows."));
+  topGrid.append(projects, attention);
+  fragment.append(topGrid);
+
+  const lowerGrid = el("div", "dashboard-grid equal-grid");
+  const tasks = panel(copy("Next sample tasks", "Open snapshot tasks"), copy("Sample priority · no automatic execution", "Ordered by priority · no automatic execution"), link("View backlog →", "#tasks"));
+  const taskList = el("ul", "compact-list");
+  filterTasks(snapshot).filter((task) => !["done", "cancelled", "archived"].includes(task.status)).slice(0, 3).forEach((task) => {
+    const item = el("li", "compact-task");
+    const copy = el("div");
+    copy.append(el("span", "record-id", task.id), taskButton(task), el("p", "muted", projectName(task.projectId)));
+    item.append(copy, badge(task.status));
+    taskList.append(item);
+  });
+  tasks.append(taskList);
+  if (!taskList.children.length) tasks.append(emptyState("No open tasks included", "There are no open tasks in the available rows."));
+  const changes = panel(copy("Latest sample changes", "Latest snapshot changes"), copy("Fictional records · London time", "Exported events · London time"), link("View change log →", "#changes"));
+  changes.append(changeList(snapshot.changes.slice(0, 3), true));
+  lowerGrid.append(tasks, changes);
+  fragment.append(lowerGrid);
+  return fragment;
+}
+
+function projectsView() {
+  const grid = el("div", "project-cards");
+  snapshot.projects.forEach((project, index) => {
+    const summary = projectSummary(snapshot, project.id);
+    const card = el("article", "panel project-card");
+    const top = el("div", "row-heading");
+    top.append(el("span", `project-icon project-color-${index % 3}`, String(index + 1).padStart(2, "0")), badge(project.status));
+    card.append(top, el("p", "record-id", project.code ?? project.id), el("h2", "", project.name), el("p", "project-description", known(project.summary, "Description not exported in this read contract.")));
+    const details = el("dl", "metadata");
+    addDefinition(details, "Phase", known(project.phase));
+    addDefinition(details, "Owner", known(project.owner));
+    card.append(details, progress(summary.completion, `${summary.done} of ${summary.total} completed tasks`));
+    const stats = el("div", "project-stats");
+    stats.append(el("span", "", `${summary.pendingDecisions} pending decisions ${copy("", "included")}`), el("span", "", `${summary.blocked} blocked tasks ${copy("", "included")}`));
+    const footer = el("div", "card-footer");
+    footer.append(link("View tasks →", `#tasks?project=${encodeURIComponent(project.id)}`), el("span", "small muted", copy("Sample data", "Local snapshot")));
+    const updated = el("p", "small muted", copy("Sample updated: ", "Recorded update: "));
+    updated.append(dateLabel(project.updatedAt));
+    card.append(stats, updated, footer);
+    grid.append(card);
+  });
+  return snapshot.projects.length ? grid : emptyState("No projects included", "No projects have been exported in this scope.");
+}
+
+function selectField(labelText, id, options, value, onChange) {
+  const wrapper = el("div", "filter-field");
+  const label = el("label", "", labelText);
+  label.htmlFor = id;
+  const select = el("select");
+  select.id = id;
+  for (const [optionValue, text] of options) {
+    const option = el("option", "", text);
+    option.value = optionValue;
+    select.append(option);
+  }
+  select.value = value;
+  select.addEventListener("change", () => onChange(select.value));
+  wrapper.append(label, select);
+  return wrapper;
+}
+
+function projectOptions() {
+  return [["all", "All projects"], ...snapshot.projects.map((project) => [project.id, project.name])];
+}
+
+function tasksView() {
+  const fragment = document.createDocumentFragment();
+  const toolbar = el("div", "filter-panel");
+  const searchField = el("div", "filter-field search-field");
+  const label = el("label", "", "Search tasks");
+  label.htmlFor = "task-search";
+  const search = el("input");
+  search.type = "search";
+  search.id = "task-search";
+  search.placeholder = "Title, ID, owner or project…";
+  search.value = taskFilters.query;
+  search.maxLength = 250;
+  search.autocomplete = "off";
+  search.addEventListener("input", () => { taskFilters.query = search.value; update(); });
+  searchField.append(label, search);
+  toolbar.append(searchField,
+    selectField("Project", "task-project", projectOptions(), taskFilters.projectId, (value) => { taskFilters.projectId = value; update(); }),
+    selectField("Status", "task-status", [["all", "All statuses"], ...[...new Set(snapshot.tasks.map((task) => task.status))].map((key) => [key, STATUS[key].label])], taskFilters.status, (value) => { taskFilters.status = value; update(); }),
+    selectField("Priority", "task-priority", [["all", "All priorities"], ...Object.entries(PRIORITY).map(([key, value]) => [key, value.label])], taskFilters.priority, (value) => { taskFilters.priority = value; update(); }),
+    button("Clear filters", reset, "button button-quiet filter-reset"));
+  const results = el("section", "panel tasks-panel");
+  const resultHeader = el("div", "result-header");
+  const count = el("h2");
+  resultHeader.append(count, el("span", "small muted", "Order: priority and latest update"));
+  const list = el("ul", "task-list");
+  const empty = emptyState("No tasks match these filters", "Try another search or reset the local-source filters.", button("Clear filters", reset));
+  results.append(resultHeader, list, empty);
+  function reset() {
+    taskFilters = { query: "", status: "all", projectId: "all", priority: "all" };
+    search.value = "";
+    toolbar.querySelectorAll("select").forEach((select) => { select.value = "all"; });
+    update();
+    search.focus();
+  }
+  function update() {
+    const tasks = filterTasks(snapshot, taskFilters);
+    count.textContent = `${tasks.length} of ${snapshot.tasks.length} ${copy("sample tasks", "tasks included in the snapshot")}`;
+    list.replaceChildren(...tasks.map(taskRow));
+    list.hidden = tasks.length === 0;
+    empty.hidden = tasks.length > 0;
+    announcement.textContent = `${tasks.length} ${copy("sample tasks", "tasks from the snapshot")} match the filters.`;
+  }
+  update();
+  fragment.append(toolbar, results);
+  return fragment;
+}
+
+function taskRow(task) {
+  const row = el("li", "task-row");
+  const title = el("div", "task-row-title");
+  title.append(el("span", "record-id", task.code ?? task.id), taskButton(task), el("p", "muted", projectName(task.projectId)));
+  const state = el("div", "task-row-state");
+  state.append(badge(task.status), badge(task.priority, PRIORITY));
+  const owner = el("div", "task-row-owner");
+  owner.append(el("span", "field-label", "Owner"), el("span", "", known(task.owner)));
+  const due = el("div", "task-row-due");
+  due.append(el("span", "field-label", copy("Target date · sample", "Recorded target date")), dateLabel(task.dueAt, true));
+  row.append(title, state, owner, due);
+  return row;
+}
+
+function agentsView() {
+  const fragment = document.createDocumentFragment();
+  fragment.append(note(copy("Sample assignments. No live telemetry, executions or heartbeats; this view does not control agents.", "Only declared status and assignment counts from the snapshot. Observed health: unknown. Global registry: unknown. No telemetry or agent control.")));
+  const grid = el("div", "agent-cards");
+  snapshot.agents.forEach((agent, index) => {
+    const card = el("article", "panel agent-card");
+    const top = el("div", "row-heading");
+    top.append(el("span", `agent-avatar project-color-${index % 3}`, "AI"), badge(agent.state));
+    card.append(top, el("p", "record-id", agent.code ?? agent.id), el("h2", "", agent.name), el("p", "agent-role", known(agent.role, "Role not exported")), el("p", "muted", known(agent.scope, "Observed health: unknown. Declared status does not prove execution or availability.")));
+    const tasks = snapshot.tasks.filter((task) => task.agentId === agent.id && task.status !== "done");
+    card.append(el("h3", "small-heading", copy(`${tasks.length} open tasks · sample`, `${agent.assignmentCount} recorded active assignments`)));
+    const list = el("ul", "agent-tasks");
+    tasks.forEach((task) => {
+      const row = el("li");
+      row.append(taskButton(task), badge(task.status));
+      list.append(row);
+    });
+    if (!tasks.length) list.append(el("li", "muted", copy("No open tasks in the sample workspace.", "Individual assignment links were not exported.")));
+    const footer = el("p", "small muted agent-update", copy("Sample updated: ", "Recorded update: "));
+    footer.append(dateLabel(agent.updatedAt));
+    card.append(list, footer);
+    grid.append(card);
+  });
+  fragment.append(snapshot.agents.length ? grid : emptyState("No agents included", "The scope contains no exported agent profiles. Observed health remains unknown."));
+  return fragment;
+}
+
+function approvalsView() {
+  const fragment = document.createDocumentFragment();
+  fragment.append(note(copy("Read only. Approvals and blockers are examples. This portal has no admission, approval or rejection controls.", "Read-only exported records. The requester is not treated as the approver. This portal has no admission, approval or rejection controls."), "amber"));
+  const grid = el("div", "decision-list");
+  snapshot.approvals.forEach((record) => {
+    const card = el("article", `panel decision-card decision-${record.type}`);
+    const heading = el("div", "row-heading");
+    const label = el("span", "eyebrow", `${record.id} · ${record.type === "blocker" ? "BLOCKER" : "HUMAN REVIEW"}`);
+    heading.append(label, badge(record.status));
+    card.append(heading, el("h2", "", record.title), el("p", "muted", known(record.reason, "Decision reason and content were not exported.")));
+    const details = el("dl", "metadata decision-metadata");
+    addDefinition(details, record.ownerKind ?? "Owner", known(record.owner));
+    addDefinition(details, "Project", projectName(record.projectId));
+    const task = snapshot.tasks.find((item) => item.id === record.taskId);
+    if (task) addDefinition(details, "Related task", taskButton(task));
+    else if (record.taskId) addDefinition(details, "Related task", `Not included (${record.taskId})`);
+    else addDefinition(details, "Related task", "Not specified in the snapshot");
+    if (record.subjectId) addDefinition(details, `Object: ${record.subjectType}`, record.subjectId);
+    const next = el("div", "next-step");
+    next.append(el("span", "field-label", copy("Next step described in the sample", "Next step")), el("p", "", known(record.nextStep, "Not exported. Review requires the authorized human process.")));
+    const updated = el("p", "small muted", copy("Sample updated: ", record.type === "approval" ? "Request recorded: " : "Recorded update: "));
+    updated.append(dateLabel(record.updatedAt));
+    card.append(details, next, updated);
+    grid.append(card);
+  });
+  fragment.append(snapshot.approvals.length ? grid : emptyState("No requests or blockers included", "There are no records from these collections in the exported scope."));
+  return fragment;
+}
+
+function communicationsView() {
+  const fragment = document.createDocumentFragment();
+  const toolbar = el("div", "simple-toolbar");
+  const list = el("div", "communication-list");
+  const result = el("p", "small muted");
+  toolbar.append(selectField("Project", "communication-project", projectOptions(), "all", update), result);
+  function update(projectId = "all") {
+    const records = snapshot.communications.filter((item) => projectId === "all" || item.projectId === projectId);
+    result.textContent = `${records.length} ${copy("sample notes", "included communications")}`;
+    list.replaceChildren(...records.map((record) => {
+      const card = el("article", "panel communication-card");
+      const heading = el("div", "row-heading");
+      heading.append(el("span", "eyebrow", record.channel), dateLabel(record.createdAt));
+      card.append(heading, el("h2", "", record.subject), el("p", "message-body", known(record.body, "Content not exported. Only metadata for this communication is available.")));
+      const footer = el("div", "message-footer");
+      footer.append(el("span", "", known(record.author, "Sender not exported")), el("span", "", projectName(record.projectId)), el("span", "record-id", record.id));
+      card.append(footer);
+      return card;
+    }));
+    if (!records.length) list.append(emptyState("No communications for this project", "The local source contains no communications matching this filter."));
+    announcement.textContent = `${records.length} ${copy("sample communications", "communications from the snapshot")} match the filter.`;
+  }
+  update();
+  fragment.append(toolbar, list);
+  return fragment;
+}
+
+function changeList(records, compact = false) {
+  const list = el("ol", compact ? "timeline timeline-compact" : "timeline");
+  [...records].sort((a, b) => b.occurredAt.localeCompare(a.occurredAt)).forEach((record) => {
+    const item = el("li", "timeline-item");
+    const dot = el("span", `timeline-dot timeline-${record.kind}`);
+    dot.setAttribute("aria-hidden", "true");
+    const body = el("div", "timeline-body");
+    body.append(dateLabel(record.occurredAt), el("p", "timeline-summary", record.summary));
+    if (!compact) {
+      body.append(el("p", "muted", `${known(record.actor, "Actor not exported")} · ${projectName(record.projectId)}`));
+      const task = snapshot.tasks.find((item) => item.id === record.taskId);
+      if (task) body.append(taskButton(task));
+      if (record.sourceTable) body.append(el("p", "small muted", `Table: ${record.sourceTable} · Object: ${record.objectType} · ${record.objectId ?? "ID not exported"}`));
+      body.append(el("span", "record-id timeline-id", record.id));
+    }
+    item.append(dot, body);
+    list.append(item);
+  });
+  return list;
+}
+
+function changesView() {
+  const fragment = document.createDocumentFragment();
+  const toolbar = el("div", "simple-toolbar");
+  const body = panel(copy("Sample changes", "Changes included in the snapshot"), "Absolute dates · Europe/London timezone");
+  const recordsContainer = el("div");
+  const count = el("p", "small muted");
+  const filters = { projectId: "all", kind: "all" };
+  toolbar.append(selectField("Project", "change-project", projectOptions(), "all", (value) => { filters.projectId = value; update(); }),
+    selectField("Change type", "change-kind", [["all", "All types"], ["task", "Task"], ["review", "Review"], ["blocker", "Blocker"], ["record", "Other record"]], "all", (value) => { filters.kind = value; update(); }), count);
+  function update() {
+    const records = snapshot.changes.filter((item) => (filters.projectId === "all" || item.projectId === filters.projectId) && (filters.kind === "all" || item.kind === filters.kind));
+    count.textContent = `${records.length} ${copy("sample changes", "included changes")}`;
+    recordsContainer.replaceChildren(records.length ? changeList(records) : emptyState("No changes match these filters", "Choose another project or change type."));
+    announcement.textContent = `${records.length} ${copy("sample changes", "changes from the snapshot")} match the filters.`;
+  }
+  update();
+  body.append(recordsContainer);
+  fragment.append(toolbar, body);
+  return fragment;
+}
+
+function addDefinition(list, term, value) {
+  const wrapper = el("div");
+  const description = el("dd");
+  if (typeof value === "string") description.textContent = value;
+  else description.append(value);
+  wrapper.append(el("dt", "", term), description);
+  list.append(wrapper);
+}
+
+function showTask(id) {
+  const detail = taskDetail(snapshot, id);
+  if (!detail) return;
+  const { task, project, agent, dependencies, decisions } = detail;
+  const body = document.querySelector("#task-detail");
+  const title = el("h2", "", task.title);
+  title.id = "task-dialog-title";
+  title.tabIndex = -1;
+  const badges = el("div", "detail-badges");
+  badges.append(badge(task.status), badge(task.priority, PRIORITY));
+  document.querySelector("#detail-source-label").textContent = copy("DETAIL · SAMPLE DATA", "DETAIL · LOCAL SNAPSHOT · NOT LIVE");
+  body.replaceChildren(el("p", "record-id", task.id), title, badges, el("p", "detail-description", known(task.description, "Description not exported in this read contract.")));
+  const metadata = el("dl", "metadata detail-metadata");
+  addDefinition(metadata, "Project", project?.name ?? projectName(task.projectId));
+  addDefinition(metadata, "Owner", known(task.owner));
+  addDefinition(metadata, copy("Sample agent", "Assigned agent"), agent?.name ?? copy("No assigned agent", "Assignment link not exported"));
+  addDefinition(metadata, copy("Sample target date", "Recorded target date"), dateLabel(task.dueAt, true));
+  addDefinition(metadata, copy("Latest sample update", "Latest recorded update"), dateLabel(task.updatedAt));
+  body.append(metadata);
+  body.append(el("h3", "small-heading", "Dependencies"));
+  if (dependencies?.length) {
+    const list = el("ul", "detail-list");
+    dependencies.forEach((dependency) => {
+      const row = el("li");
+      row.append(taskButton(dependency), badge(dependency.status));
+      list.append(row);
+    });
+    body.append(list);
+  } else body.append(el("p", "muted", dependencies === null ? "Dependencies were not exported; their absence does not mean none exist." : "No dependencies recorded in the sample workspace."));
+  body.append(el("h3", "small-heading", "Human review and blockers"));
+  if (decisions.length) {
+    const list = el("ul", "detail-list");
+    decisions.forEach((decision) => {
+      const row = el("li");
+      row.append(el("span", "", decision.title), badge(decision.status));
+      list.append(row);
+    });
+    body.append(list);
+  } else body.append(el("p", "muted", copy("No related decisions in this sample.", "No related blockers included. Per-task approval links are not exported.")));
+  body.append(el("h3", "small-heading", copy("Sample references", "References")));
+  if (task.evidence?.length) {
+    const list = el("ul", "evidence-list");
+    task.evidence.forEach((evidence) => {
+      const row = el("li");
+      const url = safeHttpUrl(evidence.url);
+      if (url) {
+        const anchor = link(evidence.label, url);
+        anchor.target = "_blank";
+        anchor.rel = "noopener noreferrer";
+        anchor.append(el("span", "sr-only", " (opens in a new tab)"));
+        row.append(anchor);
+      } else row.append(el("span", "muted", evidence.label));
+      list.append(row);
+    });
+    body.append(list);
+  } else body.append(el("p", "muted", copy("No references in the fixture. No real evidence has been accessed.", "Evidence not exported. No external document has been accessed.")));
+  if (!dialog.open) {
+    returnFocus = document.activeElement;
+    dialog.showModal();
+  }
+  title.focus();
+  dialog.scrollTop = 0;
+}
+
+function render({ focus = false } = {}) {
+  if (!snapshot) return;
+  const [requestedView, query = ""] = location.hash.slice(1).split("?");
+  const view = Object.hasOwn(VIEWS, requestedView) ? requestedView : "overview";
+  const changedView = currentView !== undefined && currentView !== view;
+  if (view === "tasks") {
+    const projectId = new URLSearchParams(query).get("project");
+    if (projectId && snapshot.projects.some((project) => project.id === projectId)) {
+      taskFilters = { query: "", status: "all", projectId, priority: "all" };
+    } else if (changedView || query) taskFilters = { query: "", status: "all", projectId: "all", priority: "all" };
+  }
+  currentView = view;
+  const definition = VIEWS[view];
+  document.querySelector("#view-title").textContent = definition.title;
+  document.querySelector("#view-kicker").textContent = definition.kicker;
+  document.querySelector("#view-description").textContent = isSnapshot() ? snapshotDescriptions[view] : definition.description;
+  document.title = `${view === "overview" ? "Overview" : definition.title} · SAM OMS · ${copy("Sample data", "Local snapshot")}`;
+  document.querySelectorAll("#navigation a").forEach((item) => {
+    if (item.dataset.view === view) item.setAttribute("aria-current", "page");
+    else item.removeAttribute("aria-current");
+  });
+  const views = { overview, projects: projectsView, tasks: tasksView, agents: agentsView, approvals: approvalsView, communications: communicationsView, changes: changesView };
+  content.replaceChildren(views[view]());
+  content.setAttribute("aria-busy", "false");
+  announcement.textContent = `${view === "overview" ? "Overview" : definition.title}. ${copy("Sample data", "Local snapshot, not live")}, read only.`;
+  if (focus) document.querySelector("#main").focus({ preventScroll: false });
+}
+
+function updateSource() {
+  const captured = isSnapshot();
+  document.querySelector("#preview-badge").textContent = captured ? "◈ Preview · local snapshot" : "◈ Preview · sample data";
+  document.querySelector("#preview-source-note").textContent = captured ? "Local snapshot selected by the operator. This is not live information." : "Local fixture. This does not represent the current OMS state.";
+  document.querySelector("#source-label").textContent = captured ? "Declared source: PostgreSQL OMS · local file" : "Source: local fixture";
+  document.querySelector("#data-mode-badge").textContent = captured ? "Snapshot · read only" : "Sample data";
+  document.querySelector("#scenario-time").textContent = `${captured ? "Captured" : "Scenario date"}: ${formatDate(snapshot.meta.generatedAt)} · London`;
+  document.querySelector("#footer-source").textContent = captured ? "Local snapshot · no live OMS connection" : "Sample view · no OMS connection";
+  document.querySelector("#detail-source-label").textContent = captured ? "DETAIL · LOCAL SNAPSHOT" : "DETAIL · SAMPLE DATA";
+  document.querySelector("#use-mock").hidden = !captured;
+  const provenance = document.querySelector("#snapshot-provenance");
+  provenance.replaceChildren();
+  provenance.hidden = !captured;
+  if (captured) {
+    provenance.append(el("strong", "", snapshot.meta.scope.label));
+    provenance.append(el("p", "", "Provenance is declared by the file; validation does not certify origin, authorization or freshness. No production release has been accepted."));
+    const partial = Object.entries(snapshot.meta.overview.truncated).filter(([, value]) => value).map(([name]) => name);
+    if (partial.length) provenance.append(el("p", "", `Partial collections: ${partial.join(", ")}.`));
+  }
+}
+
+async function load() {
+  const sequence = ++importSequence;
+  content.setAttribute("aria-busy", "true");
+  try {
+    const result = await adapter.request({ method: "GET", resource: "snapshot" });
+    if (sequence !== importSequence) return;
+    snapshot = result;
+    taskFilters = { query: "", status: "all", projectId: "all", priority: "all" };
+    updateSource();
+    document.querySelector("#import-status").textContent = "";
+    render();
+  } catch {
+    if (sequence !== importSequence) return;
+    snapshot = undefined;
+    document.querySelector("#scenario-time").textContent = "Local fixture unavailable · no OMS connection";
+    const error = emptyState("Could not load the local sample", "Open this folder through the local preview server. OMS has not been contacted.", button("Retry local load", load));
+    content.replaceChildren(error);
+    content.setAttribute("aria-busy", "false");
+    announcement.textContent = "Could not load the local fixture. No OMS data is available.";
+  }
+}
+
+document.querySelector("#snapshot-file").addEventListener("change", async (event) => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  const sequence = ++importSequence;
+  const status = document.querySelector("#import-status");
+  status.textContent = "Validating the local file; nothing is uploaded to a server…";
+  try {
+    const result = await readSnapshotFile(file);
+    if (sequence !== importSequence) return;
+    if (dialog.open) dialog.close();
+    snapshot = result;
+    taskFilters = { query: "", status: "all", projectId: "all", priority: "all" };
+    updateSource();
+    render();
+    status.textContent = "Local snapshot loaded. Its structure is valid; this does not establish live access or permissions.";
+  } catch {
+    if (sequence === importSequence) status.textContent = "File rejected: unsupported structure, scope or size. The previous source is preserved.";
+  } finally { event.target.value = ""; }
+});
+document.querySelector("#use-mock").addEventListener("click", load);
+document.querySelector("#close-dialog").addEventListener("click", () => dialog.close());
+document.querySelector("#close-dialog-bottom").addEventListener("click", () => dialog.close());
+dialog.addEventListener("close", () => { if (returnFocus?.isConnected) returnFocus.focus(); });
+window.addEventListener("hashchange", () => { if (dialog.open) dialog.close(); render({ focus: true }); });
+load();

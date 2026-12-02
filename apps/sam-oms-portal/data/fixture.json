@@ -1,0 +1,318 @@
+{
+  "meta": {
+    "schemaVersion": "1.0",
+    "mode": "mock",
+    "source": "local-fixture",
+    "label": "Demo workspace · all records are fictional",
+    "generatedAt": "2026-11-25T09:30:00Z",
+    "timezone": "Europe/London",
+    "acceptedProduction": false
+  },
+  "projects": [
+    {
+      "id": "PRJ-001",
+      "name": "OMS portal preview",
+      "summary": "Explore a shared read-only view of projects, tasks and pending decisions.",
+      "status": "in_progress",
+      "phase": "Preparation",
+      "owner": "UI team · demo",
+      "updatedAt": "2026-11-25T09:15:00Z"
+    },
+    {
+      "id": "PRJ-002",
+      "name": "Read contract",
+      "summary": "Define fields and provenance for a future GET adapter.",
+      "status": "blocked",
+      "phase": "Definition",
+      "owner": "Integration team · demo",
+      "updatedAt": "2026-11-25T08:45:00Z"
+    },
+    {
+      "id": "PRJ-003",
+      "name": "Evidence catalog",
+      "summary": "Organize readable references and human-review criteria.",
+      "status": "review",
+      "phase": "Review",
+      "owner": "Quality team · demo",
+      "updatedAt": "2026-11-24T16:20:00Z"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "TSK-101",
+      "projectId": "PRJ-001",
+      "title": "Prepare read-only navigation",
+      "description": "Organize the seven portal views with keyboard navigation and a permanent sample-data notice.",
+      "status": "done",
+      "priority": "normal",
+      "owner": "UI team · demo",
+      "agentId": "AGT-01",
+      "dueAt": "2026-11-24",
+      "updatedAt": "2026-11-24T15:30:00Z",
+      "dependencies": [],
+      "evidence": [
+        {
+          "label": "Navigation checklist · sample without a real document",
+          "url": null
+        }
+      ]
+    },
+    {
+      "id": "TSK-102",
+      "projectId": "PRJ-001",
+      "title": "Review filters and task details",
+      "description": "Check search, combined filters and task details without enabling OMS actions.",
+      "status": "in_progress",
+      "priority": "high",
+      "owner": "UI team · demo",
+      "agentId": "AGT-01",
+      "dueAt": "2026-11-26",
+      "updatedAt": "2026-11-25T09:15:00Z",
+      "dependencies": [
+        "TSK-101"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "TSK-103",
+      "projectId": "PRJ-001",
+      "title": "Validate the mobile experience",
+      "description": "Review reading order, controls and the task detail dialog on a narrow screen.",
+      "status": "todo",
+      "priority": "normal",
+      "owner": "Quality team · demo",
+      "agentId": "AGT-03",
+      "dueAt": "2026-11-27",
+      "updatedAt": "2026-11-24T14:00:00Z",
+      "dependencies": [
+        "TSK-102"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "TSK-201",
+      "projectId": "PRJ-002",
+      "title": "Agree provenance fields",
+      "description": "Define the identifier, schema version, source and update time for every read resource.",
+      "status": "review",
+      "priority": "high",
+      "owner": "Integration lead · demo",
+      "agentId": "AGT-02",
+      "dueAt": "2026-11-26",
+      "updatedAt": "2026-11-25T08:30:00Z",
+      "dependencies": [],
+      "evidence": [
+        {
+          "label": "Draft contract · sample without a real document",
+          "url": null
+        }
+      ]
+    },
+    {
+      "id": "TSK-202",
+      "projectId": "PRJ-002",
+      "title": "Define human admission",
+      "description": "Identify the admission authority and required evidence. This preview has no approval workflow.",
+      "status": "blocked",
+      "priority": "critical",
+      "owner": "Human owner · demo",
+      "agentId": null,
+      "dueAt": null,
+      "updatedAt": "2026-11-25T08:45:00Z",
+      "dependencies": [
+        "TSK-201"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "TSK-203",
+      "projectId": "PRJ-002",
+      "title": "Design the reference GET adapter",
+      "description": "Specify a read boundary that rejects writes and preserves provenance when an approved API exists.",
+      "status": "todo",
+      "priority": "normal",
+      "owner": "Integration team · demo",
+      "agentId": "AGT-02",
+      "dueAt": null,
+      "updatedAt": "2026-11-24T13:40:00Z",
+      "dependencies": [
+        "TSK-201",
+        "TSK-202"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "TSK-301",
+      "projectId": "PRJ-003",
+      "title": "Review the evidence inventory",
+      "description": "Classify sample evidence and identify records that still need verifiable references.",
+      "status": "review",
+      "priority": "normal",
+      "owner": "Quality team · demo",
+      "agentId": "AGT-03",
+      "dueAt": "2026-11-26",
+      "updatedAt": "2026-11-24T16:20:00Z",
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": "TSK-302",
+      "projectId": "PRJ-003",
+      "title": "Prepare review criteria",
+      "description": "Define read-only review criteria and ensure examples are not presented as production evidence.",
+      "status": "done",
+      "priority": "low",
+      "owner": "Quality team · demo",
+      "agentId": "AGT-03",
+      "dueAt": "2026-11-24",
+      "updatedAt": "2026-11-24T12:10:00Z",
+      "dependencies": [],
+      "evidence": [
+        {
+          "label": "Review criteria · sample without a real document",
+          "url": null
+        }
+      ]
+    }
+  ],
+  "agents": [
+    {
+      "id": "AGT-01",
+      "name": "UI agent",
+      "role": "Interface and accessibility",
+      "state": "assigned",
+      "scope": "Portal views and navigation. Sample assignment; nothing executes from this portal.",
+      "updatedAt": "2026-11-25T09:15:00Z"
+    },
+    {
+      "id": "AGT-02",
+      "name": "Contract reviewer",
+      "role": "Read integration",
+      "state": "waiting",
+      "scope": "Future API fields and provenance. Waiting for a human definition in this sample.",
+      "updatedAt": "2026-11-25T08:45:00Z"
+    },
+    {
+      "id": "AGT-03",
+      "name": "Test agent",
+      "role": "Quality and evidence",
+      "state": "review",
+      "scope": "Read criteria and sample review. No operational OMS access.",
+      "updatedAt": "2026-11-24T16:20:00Z"
+    }
+  ],
+  "approvals": [
+    {
+      "id": "DEC-001",
+      "type": "blocker",
+      "title": "Human admission not defined",
+      "status": "blocked",
+      "projectId": "PRJ-002",
+      "taskId": "TSK-202",
+      "owner": "Human owner · demo",
+      "reason": "The sample has no designated person or accepted admission criteria.",
+      "nextStep": "Define the owner and criteria outside this preview.",
+      "updatedAt": "2026-11-25T08:45:00Z"
+    },
+    {
+      "id": "DEC-002",
+      "type": "approval",
+      "title": "Read contract review",
+      "status": "pending",
+      "projectId": "PRJ-002",
+      "taskId": "TSK-201",
+      "owner": "Integration lead · demo",
+      "reason": "Sample provenance fields need human review before a real API is integrated.",
+      "nextStep": "Review the contract through the authorized process. This portal does not record decisions.",
+      "updatedAt": "2026-11-25T08:30:00Z"
+    },
+    {
+      "id": "DEC-003",
+      "type": "approval",
+      "title": "Evidence inventory review",
+      "status": "pending",
+      "projectId": "PRJ-003",
+      "taskId": "TSK-301",
+      "owner": "Quality team · demo",
+      "reason": "The displayed records are examples and do not yet link to real evidence.",
+      "nextStep": "Agree verifiable references and read permissions.",
+      "updatedAt": "2026-11-24T16:20:00Z"
+    }
+  ],
+  "communications": [
+    {
+      "id": "COM-001",
+      "projectId": "PRJ-002",
+      "subject": "Provenance must accompany every read",
+      "channel": "Sample coordination note",
+      "author": "Integration team · demo",
+      "body": "The future contract must identify the data source and update time. The local fixture stays clearly separate from any real read.",
+      "createdAt": "2026-11-25T09:00:00Z"
+    },
+    {
+      "id": "COM-002",
+      "projectId": "PRJ-001",
+      "subject": "Accessible reading across every view",
+      "channel": "Sample review note",
+      "author": "UI team · demo",
+      "body": "Navigation, filters and task details must work with a keyboard. No controls are added to execute, reassign or approve tasks.",
+      "createdAt": "2026-11-24T15:50:00Z"
+    },
+    {
+      "id": "COM-003",
+      "projectId": "PRJ-003",
+      "subject": "Evidence references remain pending",
+      "channel": "Sample follow-up note",
+      "author": "Quality team · demo",
+      "body": "Examples help review the structure. Access to real documents requires verified references and authorization in the source system.",
+      "createdAt": "2026-11-24T12:30:00Z"
+    }
+  ],
+  "changes": [
+    {
+      "id": "CHG-001",
+      "projectId": "PRJ-001",
+      "taskId": "TSK-102",
+      "kind": "task",
+      "summary": "Sample: filter task marked in progress.",
+      "actor": "UI team · demo",
+      "occurredAt": "2026-11-25T09:15:00Z"
+    },
+    {
+      "id": "CHG-002",
+      "projectId": "PRJ-002",
+      "taskId": "TSK-202",
+      "kind": "blocker",
+      "summary": "Sample: a pending human definition was recorded.",
+      "actor": "Human owner · demo",
+      "occurredAt": "2026-11-25T08:45:00Z"
+    },
+    {
+      "id": "CHG-003",
+      "projectId": "PRJ-002",
+      "taskId": "TSK-201",
+      "kind": "review",
+      "summary": "Sample: read contract sent for review.",
+      "actor": "Contract reviewer · demo",
+      "occurredAt": "2026-11-25T08:30:00Z"
+    },
+    {
+      "id": "CHG-004",
+      "projectId": "PRJ-003",
+      "taskId": "TSK-301",
+      "kind": "review",
+      "summary": "Sample: evidence inventory marked for review.",
+      "actor": "Quality team · demo",
+      "occurredAt": "2026-11-24T16:20:00Z"
+    },
+    {
+      "id": "CHG-005",
+      "projectId": "PRJ-001",
+      "taskId": "TSK-101",
+      "kind": "task",
+      "summary": "Sample: read-only navigation marked completed.",
+      "actor": "UI team · demo",
+      "occurredAt": "2026-11-24T15:30:00Z"
+    }
+  ]
+}
