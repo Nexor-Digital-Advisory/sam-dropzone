@@ -1,0 +1,10 @@
+{
+  "schema": "sam.slack_intake_controller_policy.v1",
+  "allowed_senders": [],
+  "scope": {
+    "workspace_id": "REPLACE_FROM_/etc/sam/adr006/controller-scope.json",
+    "project_id": "REPLACE_FROM_/etc/sam/adr006/controller-scope.json",
+    "executor_deployment_id": "REPLACE_FROM_/etc/sam/adr006/controller-scope.json",
+    "authority_ref": "REPLACE_FROM_/etc/sam/adr006/controller-scope.json"
+  }
+}

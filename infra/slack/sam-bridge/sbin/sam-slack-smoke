@@ -1,0 +1,620 @@
+#!/usr/bin/python3 -I
+"""sam-slack-smoke: open exactly one bounded Slack smoke window, then restore deny-all.
+
+Installed as /usr/local/sbin/sam-slack-smoke (root:root 0755) and run only
+through the sudoers rule in sudoers/sam-slack-smoke.example:
+
+    sudo /usr/local/sbin/sam-slack-smoke precheck|enable|status|restore
+
+No other arguments are accepted. IDs, paths, units and the 10-minute limit
+are constants. Python stdlib only; nothing is imported from the bridge
+code. It never posts to Slack, never writes to OMS, and only reads the
+outbox SQLite file (read-only URI).
+
+- precheck: both units active and "static"; bridge allowlist and
+  controller policy root-owned, correct mode, deny-all; the controller
+  policy scope AND the control client's root-owned scope both exactly
+  equal AUTHORIZED_SCOPE (F4); socket dir/socket ownership.
+- enable:   precheck, private backups, record the window, schedule a root
+  transient timer that runs `restore` after 600 s, then allow exactly
+  team/channel/user below (controller first, then bridge). Any error ->
+  restore immediately. Only one window per state file: a second `enable`
+  is refused until root deliberately removes the window record.
+- status:   counts only (journal patterns, outbox rows since the window
+  opened); never prints message text, journal lines or secrets. If the
+  deadline has passed and the window is still open, restores first.
+- restore:  idempotent. Cancels the deadline timer if one was scheduled
+  (only reported as cancelled when `systemctl stop` exits 0). Bridge
+  allowlist back to [] and bridge restarted first (stops intake), then
+  the controller policy is replaced atomically by the exact pre-window
+  backup (validated: deny-all, authorized F4 scope; root:root 0600) and
+  the controller restarted; verifies deny-all. Tries every step even if
+  one fails; any failure leaves the window `restore_failed` and exits
+  non-zero.
+"""
+
+from __future__ import annotations
+
+import grp
+import json
+import os
+import sqlite3
+import stat
+import subprocess
+import sys
+import time
+from dataclasses import dataclass
+
+TEAM_ID = "T0CC59YMXH9"
+CHANNEL_ID = "C0CC5A7KDUK"
+USER_ID = "U0CCF7SAG3W"
+WINDOW_SECONDS = 600
+
+CONTROLLER_UNIT = "sam-slack-intake-controller.service"
+BRIDGE_UNIT = "sam-slack-bridge.service"
+RESTORE_UNIT = "sam-slack-smoke-restore"
+BRIDGE_GROUP = "sam-slack-bridge"
+
+SELF = "/usr/local/sbin/sam-slack-smoke"
+SYSTEMCTL = "/usr/bin/systemctl"
+SYSTEMD_RUN = "/usr/bin/systemd-run"
+JOURNALCTL = "/usr/bin/journalctl"
+CHILD_ENV = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LANG": "C.UTF-8"}
+
+POLICY_SCHEMA = "sam.slack_intake_controller_policy.v1"
+SCOPE_FIELDS = ("workspace_id", "project_id", "executor_deployment_id", "authority_ref")
+
+# The only scope this smoke is authorized for: the F4 technical test
+# project. Both the controller policy AND the control client's scope file
+# must equal this exactly; agreeing with each other is not enough.
+AUTHORIZED_SCOPE = {
+    "workspace_id": "78ef26f0-c058-4db0-aa72-8fc375f92e14",
+    "project_id": "99192779-30ae-4f22-b431-01aee167f0b4",
+    "executor_deployment_id": "2ebf7342-d271-4fa1-b5d1-e753242e0823",
+    "authority_ref": "F4-INF-06D:technical-test-pipeline:https://app.notion.com/p/424d2390f5088128b436dbb091c56558",
+}
+SUBCOMMANDS = ("precheck", "enable", "status", "restore")
+
+SMOKE_ALLOWLIST = [{"team_id": TEAM_ID, "channel_id": CHANNEL_ID}]
+SMOKE_SENDERS = [{"team_id": TEAM_ID, "channel_id": CHANNEL_ID, "user_id": USER_ID}]
+
+# Counted, never printed.
+JOURNAL_PATTERNS = {
+    BRIDGE_UNIT: {
+        "stored": "Stored app_mention",
+        "duplicate": "already stored",
+        "not_allowlisted": "not on the allowlist",
+        "invalid": "Rejecting app_mention",
+        "persist_failed": "FAILED to persist",
+        "delivery_failed": "Controller delivery failed",
+        "controller_answered": "Controller answered",
+        "reply_sent": "Slack reply sent",
+        "reply_failed": "Slack reply failed",
+    },
+    CONTROLLER_UNIT: {
+        "confirmed": "create_pipeline_task confirmed",
+        "not_confirmed": "create_pipeline_task not confirmed",
+        "rejected_sender": "sender not authorized",
+        "needs_clarification": "needs clarification",
+        "denied_peer": "Denied intake connection",
+        "dropped": "Dropped intake request",
+    },
+}
+LEAK_MARKERS = ("xoxb-", "xapp-", "PGPASSWORD", "Slack bridge smoke test", "Acceptance:")
+
+
+class SmokeError(Exception):
+    pass
+
+
+@dataclass(frozen=True)
+class Config:
+    allowlist: str
+    controller_policy: str
+    client_scope: str
+    outbox: str
+    run_dir: str
+    state_dir: str
+    root_uid: int
+    root_gid: int
+    bridge_gid: int
+
+    @classmethod
+    def production(cls) -> "Config":
+        try:
+            bridge_gid = grp.getgrnam(BRIDGE_GROUP).gr_gid
+        except KeyError:
+            raise SmokeError(f"group {BRIDGE_GROUP} does not exist") from None
+        if bridge_gid == 0:
+            raise SmokeError(f"group {BRIDGE_GROUP} must not be gid 0")
+        return cls(
+            allowlist="/opt/sam/slack-bridge/config/allowlist.json",
+            controller_policy="/etc/sam/slack-bridge/controller-policy.json",
+            client_scope="/etc/sam/adr006/controller-scope.json",
+            outbox="/var/lib/sam/slack-bridge/intake_outbox.sqlite3",
+            run_dir="/run/sam-slack-intake",
+            state_dir="/root/sam-slack-smoke",
+            root_uid=0,
+            root_gid=0,
+            bridge_gid=bridge_gid,
+        )
+
+    @property
+    def window_file(self) -> str:
+        return os.path.join(self.state_dir, "window.json")
+
+    def backup(self, name: str) -> str:
+        return os.path.join(self.state_dir, name)
+
+
+class System:
+    """Real side effects. Tests replace this with a recorder."""
+
+    def run(self, argv, timeout: float = 120.0) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            list(argv), capture_output=True, text=True, timeout=timeout, env=CHILD_ENV, shell=False
+        )
+
+    def now(self) -> float:
+        return time.time()
+
+
+# ---------------------------------------------------------------- files
+
+
+def _check_file(path: str, uid: int, gid: int, mode: int) -> None:
+    st = os.lstat(path)
+    if not stat.S_ISREG(st.st_mode):
+        raise SmokeError(f"{path} must be a regular file (not a symlink)")
+    if (st.st_uid, st.st_gid) != (uid, gid) or stat.S_IMODE(st.st_mode) != mode:
+        raise SmokeError(f"{path} must be {uid}:{gid} {mode:04o}")
+
+
+def _check_parent(path: str, uid: int) -> None:
+    parent = os.path.dirname(path)
+    st = os.lstat(parent)
+    if not stat.S_ISDIR(st.st_mode) or st.st_uid != uid or st.st_mode & 0o022:
+        raise SmokeError(f"{parent} must be a root-owned directory not writable by group/others")
+
+
+def _read_json(path: str, uid: int, gid: int, mode: int):
+    _check_parent(path, uid)
+    _check_file(path, uid, gid, mode)
+    with open(path, "rb") as f:
+        raw = f.read(64 * 1024 + 1)
+    if len(raw) > 64 * 1024:
+        raise SmokeError(f"{path} is too large")
+    try:
+        return json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError):
+        raise SmokeError(f"{path} is not valid JSON") from None
+
+
+def _write_atomic(path: str, data: bytes, uid: int, gid: int, mode: int) -> None:
+    _check_parent(path, uid)
+    directory = os.path.dirname(path)
+    tmp = os.path.join(directory, "." + os.path.basename(path) + ".smoke-tmp")
+    try:
+        os.unlink(tmp)
+    except FileNotFoundError:
+        pass
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    try:
+        os.fchown(fd, uid, gid)
+        os.fchmod(fd, mode)
+        os.write(fd, data)
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+    os.replace(tmp, path)
+    dfd = os.open(directory, os.O_RDONLY)
+    try:
+        os.fsync(dfd)
+    finally:
+        os.close(dfd)
+
+
+def _json_bytes(obj) -> bytes:
+    return (json.dumps(obj, indent=2) + "\n").encode("utf-8")
+
+
+def _ensure_state_dir(cfg: Config) -> None:
+    try:
+        st = os.lstat(cfg.state_dir)
+    except FileNotFoundError:
+        os.mkdir(cfg.state_dir, 0o700)
+        os.chown(cfg.state_dir, cfg.root_uid, cfg.root_gid)
+        os.chmod(cfg.state_dir, 0o700)
+        st = os.lstat(cfg.state_dir)
+    if (
+        not stat.S_ISDIR(st.st_mode)
+        or st.st_uid != cfg.root_uid
+        or stat.S_IMODE(st.st_mode) != 0o700
+    ):
+        raise SmokeError(f"{cfg.state_dir} must be a root-owned 0700 directory")
+
+
+def _read_state(cfg: Config):
+    if not os.path.lexists(cfg.window_file):
+        return None
+    return _read_json(cfg.window_file, cfg.root_uid, cfg.root_gid, 0o600)
+
+
+def _write_state(cfg: Config, state: dict) -> None:
+    _ensure_state_dir(cfg)
+    _write_atomic(cfg.window_file, _json_bytes(state), cfg.root_uid, cfg.root_gid, 0o600)
+
+
+# ---------------------------------------------------------------- policies
+
+
+def _read_allowlist(cfg: Config):
+    data = _read_json(cfg.allowlist, cfg.root_uid, cfg.bridge_gid, 0o640)
+    if not isinstance(data, list):
+        raise SmokeError("bridge allowlist is not a JSON list")
+    return data
+
+
+def _read_policy(cfg: Config) -> dict:
+    data = _read_json(cfg.controller_policy, cfg.root_uid, cfg.root_gid, 0o600)
+    if not isinstance(data, dict) or set(data) != {"schema", "allowed_senders", "scope"}:
+        raise SmokeError("controller policy has unexpected shape")
+    if data["schema"] != POLICY_SCHEMA or not isinstance(data["allowed_senders"], list):
+        raise SmokeError("controller policy has unexpected schema")
+    return data
+
+
+def _check_scope(cfg: Config, policy: dict) -> None:
+    _check_parent(cfg.client_scope, cfg.root_uid)
+    st = os.lstat(cfg.client_scope)
+    if not stat.S_ISREG(st.st_mode) or st.st_uid != cfg.root_uid or st.st_mode & 0o022:
+        raise SmokeError("client scope must be a root-owned file not writable by group/others")
+    with open(cfg.client_scope, "rb") as f:
+        client = json.loads(f.read(64 * 1024).decode("utf-8"))
+    if not isinstance(client, dict):
+        raise SmokeError("client scope has unexpected shape")
+    _require_authorized_scope(policy)
+    for name in SCOPE_FIELDS:
+        if client.get(name) != AUTHORIZED_SCOPE[name]:
+            raise SmokeError(f"client scope field {name} is not the authorized F4 scope")
+
+
+def _require_authorized_scope(policy: dict) -> None:
+    if policy.get("scope") != AUTHORIZED_SCOPE:
+        raise SmokeError("controller policy scope is not exactly the authorized F4 scope")
+
+
+def _write_allowlist(cfg: Config, entries) -> None:
+    _write_atomic(cfg.allowlist, _json_bytes(entries), cfg.root_uid, cfg.bridge_gid, 0o640)
+
+
+def _write_policy(cfg: Config, policy: dict) -> None:
+    _write_atomic(cfg.controller_policy, _json_bytes(policy), cfg.root_uid, cfg.root_gid, 0o600)
+
+
+# ---------------------------------------------------------------- units
+
+
+def _systemctl(system: System, *args) -> subprocess.CompletedProcess:
+    return system.run([SYSTEMCTL, *args])
+
+
+def _require_active(system: System, unit: str) -> None:
+    result = _systemctl(system, "is-active", unit)
+    if result.returncode != 0 or result.stdout.strip() != "active":
+        raise SmokeError(f"{unit} is not active")
+
+
+def _require_static(system: System, unit: str) -> None:
+    result = _systemctl(system, "is-enabled", unit)
+    if result.stdout.strip() != "static":
+        raise SmokeError(f"{unit} must be 'static' (no autostart)")
+
+
+def _restart(system: System, unit: str) -> None:
+    result = _systemctl(system, "restart", unit)
+    if result.returncode != 0:
+        raise SmokeError(f"restart of {unit} failed")
+    _require_active(system, unit)
+
+
+def _check_socket(cfg: Config) -> None:
+    st = os.lstat(cfg.run_dir)
+    if not stat.S_ISDIR(st.st_mode) or (st.st_uid, st.st_gid) != (cfg.root_uid, cfg.bridge_gid) or stat.S_IMODE(
+        st.st_mode
+    ) != 0o2750:
+        raise SmokeError(f"{cfg.run_dir} must be root:{BRIDGE_GROUP} 2750")
+    sock = os.path.join(cfg.run_dir, "intake.sock")
+    st = os.lstat(sock)
+    if not stat.S_ISSOCK(st.st_mode) or (st.st_uid, st.st_gid) != (cfg.root_uid, cfg.bridge_gid) or stat.S_IMODE(
+        st.st_mode
+    ) != 0o660:
+        raise SmokeError(f"{sock} must be a root:{BRIDGE_GROUP} 0660 socket")
+
+
+# ---------------------------------------------------------------- subcommands
+
+
+def precheck(cfg: Config, system: System, out=print) -> None:
+    for unit in (CONTROLLER_UNIT, BRIDGE_UNIT):
+        _require_active(system, unit)
+        _require_static(system, unit)
+    if _read_allowlist(cfg) != []:
+        raise SmokeError("bridge allowlist is not deny-all")
+    policy = _read_policy(cfg)
+    if policy["allowed_senders"] != []:
+        raise SmokeError("controller allowed_senders is not deny-all")
+    _check_scope(cfg, policy)
+    _check_socket(cfg)
+    state = _read_state(cfg)
+    out("units=active,static allowlist=deny-all allowed_senders=0 scope=authorized-F4 socket=ok")
+    out(f"window={'none' if state is None else state.get('status')}")
+
+
+def enable(cfg: Config, system: System, out=print) -> None:
+    precheck(cfg, system, out=lambda line: None)
+    if _read_state(cfg) is not None:
+        raise SmokeError(
+            "a smoke window was already used; root must review and remove "
+            f"{cfg.window_file} before another window"
+        )
+    _ensure_state_dir(cfg)
+    with open(cfg.allowlist, "rb") as f:
+        _write_atomic(cfg.backup("allowlist.json.bak"), f.read(), cfg.root_uid, cfg.root_gid, 0o600)
+    with open(cfg.controller_policy, "rb") as f:
+        _write_atomic(cfg.backup("controller-policy.json.bak"), f.read(), cfg.root_uid, cfg.root_gid, 0o600)
+
+    opened_at = system.now()
+    deadline = opened_at + WINDOW_SECONDS
+    state = {"status": "open", "opened_at": opened_at, "deadline": deadline, "timer_scheduled": False}
+    _write_state(cfg, state)
+    try:
+        timer = system.run(
+            [
+                SYSTEMD_RUN,
+                f"--unit={RESTORE_UNIT}",
+                f"--on-active={WINDOW_SECONDS}",
+                "--timer-property=AccuracySec=1s",
+                "--description=SAM Slack smoke window deadline (restore deny-all)",
+                "/usr/bin/python3",
+                "-I",
+                SELF,
+                "restore",
+            ]
+        )
+        if timer.returncode != 0:
+            raise SmokeError("could not schedule the deadline restore timer")
+        state["timer_scheduled"] = True
+        _write_state(cfg, state)
+
+        policy = _read_policy(cfg)
+        _require_authorized_scope(policy)  # re-check right before opening
+        if policy["allowed_senders"] != []:
+            raise SmokeError("controller allowed_senders changed during enable")
+        policy["allowed_senders"] = SMOKE_SENDERS
+        _write_policy(cfg, policy)
+        _restart(system, CONTROLLER_UNIT)
+
+        _write_allowlist(cfg, SMOKE_ALLOWLIST)
+        _restart(system, BRIDGE_UNIT)
+    except BaseException:
+        try:
+            restore(cfg, system, out=out)
+        finally:
+            out("enable FAILED; deny-all restore attempted")
+        raise
+    out(f"window=open opened_at={int(opened_at)} deadline={int(deadline)} (max {WINDOW_SECONDS}s)")
+    out(f"allowed: team={TEAM_ID} channel={CHANNEL_ID} user={USER_ID}")
+
+
+def _read_policy_backup(cfg: Config) -> bytes:
+    """The exact pre-window controller policy, validated as deny-all and
+    exactly the authorized F4 scope before it is put back."""
+    path = cfg.backup("controller-policy.json.bak")
+    _check_parent(path, cfg.root_uid)
+    _check_file(path, cfg.root_uid, cfg.root_gid, 0o600)
+    with open(path, "rb") as f:
+        raw = f.read(64 * 1024 + 1)
+    try:
+        data = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError):
+        raise SmokeError("controller policy backup is not valid JSON") from None
+    if (
+        len(raw) > 64 * 1024
+        or not isinstance(data, dict)
+        or set(data) != {"schema", "allowed_senders", "scope"}
+        or data["schema"] != POLICY_SCHEMA
+        or data["allowed_senders"] != []
+    ):
+        raise SmokeError("controller policy backup is not a deny-all policy")
+    _require_authorized_scope(data)
+    return raw
+
+
+def restore(cfg: Config, system: System, out=print) -> None:
+    errors = []
+    notes = []
+
+    def step(name, fn):
+        try:
+            fn()
+        except Exception as exc:
+            errors.append(f"{name}: {type(exc).__name__}: {exc}")
+
+    state = None
+    try:
+        state = _read_state(cfg)
+    except Exception as exc:
+        errors.append(f"state: {type(exc).__name__}")
+
+    def cancel_timer():
+        if state is None or not state.get("timer_scheduled"):
+            notes.append("timer=not-scheduled")
+            return
+        if state.get("timer_cancelled"):
+            notes.append("timer=already-cancelled")
+            return
+        result = _systemctl(system, "stop", "--no-block", f"{RESTORE_UNIT}.timer")
+        if result.returncode != 0:
+            raise SmokeError(
+                f"systemctl stop {RESTORE_UNIT}.timer exited {result.returncode}; "
+                "timer NOT confirmed cancelled (it would only run restore again)"
+            )
+        state["timer_cancelled"] = True
+        notes.append("timer=cancelled")
+
+    def bridge():
+        if _read_allowlist_or_none(cfg) != []:
+            _write_allowlist(cfg, [])
+        _restart(system, BRIDGE_UNIT)
+
+    def force_deny_all_policy():
+        policy = _read_policy(cfg)
+        if policy["allowed_senders"] != []:
+            policy["allowed_senders"] = []
+            _write_policy(cfg, policy)
+
+    def controller():
+        if state is not None:
+            # A window was opened: put back the exact pre-window file.
+            try:
+                raw = _read_policy_backup(cfg)
+            except Exception:
+                # Unusable backup: still close the controller, then report.
+                force_deny_all_policy()
+                _restart(system, CONTROLLER_UNIT)
+                raise
+            current = None
+            try:
+                _check_file(cfg.controller_policy, cfg.root_uid, cfg.root_gid, 0o600)
+                with open(cfg.controller_policy, "rb") as f:
+                    current = f.read()
+            except Exception:
+                pass
+            if current != raw:
+                _write_atomic(cfg.controller_policy, raw, cfg.root_uid, cfg.root_gid, 0o600)
+        else:
+            # No window was ever opened by this helper: just enforce deny-all.
+            force_deny_all_policy()
+        _restart(system, CONTROLLER_UNIT)
+
+    def verify():
+        if _read_allowlist(cfg) != [] or _read_policy(cfg)["allowed_senders"] != []:
+            raise SmokeError("deny-all not in effect after restore")
+        if state is not None:
+            with open(cfg.controller_policy, "rb") as f:
+                if f.read() != _read_policy_backup(cfg):
+                    raise SmokeError("controller policy differs from its pre-window backup")
+
+    step("cancel timer", cancel_timer)
+    step("bridge allowlist", bridge)
+    step("controller policy", controller)
+    step("verify", verify)
+
+    if state is not None:
+        state["status"] = "restore_failed" if errors else "restored"
+        state["restored_at"] = system.now()
+        step("record", lambda: _write_state(cfg, state))
+
+    if errors:
+        for line in errors:
+            out(f"restore error: {line}")
+        raise SmokeError("restore incomplete")
+    out(f"restore=ok allowlist=deny-all allowed_senders=0 policy=pre-window units=restarted {' '.join(notes)}")
+
+
+def _read_allowlist_or_none(cfg: Config):
+    try:
+        return _read_allowlist(cfg)
+    except Exception:
+        return None
+
+
+def status(cfg: Config, system: System, out=print) -> None:
+    state = _read_state(cfg)
+    now = system.now()
+    if state is not None and (
+        state.get("status") == "restore_failed" or (state.get("status") == "open" and now > state["deadline"])
+    ):
+        out("deadline passed or earlier restore failed: restoring deny-all")
+        restore(cfg, system, out=out)
+        state = _read_state(cfg)
+
+    if state is None:
+        out("window=none")
+        since = None
+    else:
+        remaining = max(0, int(state["deadline"] - now)) if state["status"] == "open" else 0
+        out(f"window={state['status']} opened_at={int(state['opened_at'])} remaining_s={remaining}")
+        since = state["opened_at"]
+
+    for unit in (CONTROLLER_UNIT, BRIDGE_UNIT):
+        active = _systemctl(system, "is-active", unit).stdout.strip()
+        out(f"unit {unit}={active}")
+    allowlist = _read_allowlist_or_none(cfg)
+    out(f"bridge_allowlist_entries={'unreadable' if allowlist is None else len(allowlist)}")
+    try:
+        out(f"controller_allowed_senders={len(_read_policy(cfg)['allowed_senders'])}")
+    except Exception:
+        out("controller_allowed_senders=unreadable")
+
+    if since is None:
+        return
+    for line in _outbox_summary(cfg, since):
+        out(line)
+    for unit, patterns in JOURNAL_PATTERNS.items():
+        result = system.run([JOURNALCTL, "-u", unit, "--since", f"@{int(since)}", "-o", "cat", "--no-pager"])
+        if result.returncode != 0:
+            out(f"journal {unit}: UNREADABLE (journalctl exit {result.returncode})")
+            continue
+        lines = result.stdout.splitlines()
+        counts = " ".join(f"{key}={sum(p in l for l in lines)}" for key, p in patterns.items())
+        leaks = sum(any(m in l for m in LEAK_MARKERS) for l in lines)
+        out(f"journal {unit}: {counts} leak_lines={leaks}")
+
+
+def _outbox_summary(cfg: Config, since: float):
+    if not os.path.exists(cfg.outbox):
+        return ["outbox=absent"]
+    conn = sqlite3.connect(f"file:{cfg.outbox}?mode=ro", uri=True)
+    try:
+        rows = conn.execute(
+            "SELECT request_id, status, reply_status, attempts, reply_attempts, work_item_id, "
+            "assignment_id, payload IS NULL FROM intake_outbox WHERE created_at >= ? ORDER BY created_at",
+            (since,),
+        ).fetchall()
+    finally:
+        conn.close()
+    lines = [f"outbox_rows_since_window={len(rows)}"]
+    for r in rows:
+        lines.append(
+            f"row request_id={r[0]} status={r[1]} reply={r[2]} attempts={r[3]} reply_attempts={r[4]} "
+            f"work_item_id={r[5]} assignment_id={r[6]} payload_cleared={bool(r[7])}"
+        )
+    return lines
+
+
+COMMANDS = {"precheck": precheck, "enable": enable, "status": status, "restore": restore}
+
+
+def main(argv=None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if len(argv) != 1 or argv[0] not in SUBCOMMANDS:
+        print(f"usage: {SELF} {{{'|'.join(SUBCOMMANDS)}}}", file=sys.stderr)
+        return 2
+    if os.geteuid() != 0:
+        print("must run as root (via the sam-slack-smoke sudoers rule)", file=sys.stderr)
+        return 2
+    try:
+        COMMANDS[argv[0]](Config.production(), System())
+    except SmokeError as exc:
+        print(f"{argv[0]} failed: {exc}", file=sys.stderr)
+        return 1
+    except Exception as exc:  # no tracebacks: they could include file contents in locals/paths
+        print(f"{argv[0]} failed: {type(exc).__name__}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

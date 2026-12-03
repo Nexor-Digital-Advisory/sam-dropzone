@@ -1,0 +1,42 @@
+# PROPOSED - not installed. See infra/slack/sam-bridge/README.md.
+# No [Install] section on purpose: this unit cannot be enabled/autostarted
+# until an operator adds one after the full review and smoke test.
+#
+# Starts as root only so the secret launcher can read its root-owned policy
+# and fetch the Slack tokens; the wrapper then drops to sam-slack-bridge
+# with setpriv before any bridge code is imported.
+#
+# SAM-SLACK-BRIDGE is a static audit label for the launcher's TASK_ID
+# argument (accepted pattern [A-Za-z0-9_.:-]{1,128}). It is not an OMS
+# work_item id.
+
+[Unit]
+Description=SAM Slack bridge (Socket Mode app_mention intake, runs as sam-slack-bridge)
+After=network-online.target sam-slack-intake-controller.service
+Wants=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=root
+Group=root
+ExecStart=/usr/local/libexec/sam-secrets-launch.py sam-slack-bridge SAM-SLACK-BRIDGE
+UMask=0077
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=30
+KillMode=control-group
+
+# "no" only in this unit: with "yes" the root launcher could not switch to
+# sam-slack-bridge (setpriv: setresuid failed: Operation not permitted).
+# Stage 1 drops UID/GID with setpriv --no-new-privs before importing any
+# bridge code, so the bridge process itself still runs with no_new_privs.
+NoNewPrivileges=no
+PrivateTmp=yes
+ProtectSystem=full
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+LockPersonality=yes
+RestrictRealtime=yes

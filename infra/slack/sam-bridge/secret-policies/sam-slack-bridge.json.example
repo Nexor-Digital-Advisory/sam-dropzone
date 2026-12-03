@@ -1,0 +1,12 @@
+{
+  "project_id": "c38899f8-3573-4b82-9f87-b5060130ec26",
+  "secrets": {
+    "SLACK_BOT_TOKEN": "cbc83681-be5a-44f1-b7a7-b51100100824",
+    "SLACK_APP_TOKEN": "a6b9bcb4-cc8d-49de-a44f-b51100106219"
+  },
+  "command": [
+    "/usr/bin/python3",
+    "-I",
+    "/opt/sam/slack-bridge/libexec/sam-slack-bridge-launch.py"
+  ]
+}

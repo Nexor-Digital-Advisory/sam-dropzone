@@ -1,0 +1,11 @@
+{
+  "project_id": "116c93f6-9011-4236-b891-b505004e8e3b",
+  "secrets": {
+    "PGPASSWORD": "b93fcfa2-2320-4383-aeba-b50e0130c68b"
+  },
+  "command": [
+    "/usr/bin/python3",
+    "-I",
+    "/opt/sam/slack-bridge/libexec/sam-slack-intake-controller.py"
+  ]
+}
