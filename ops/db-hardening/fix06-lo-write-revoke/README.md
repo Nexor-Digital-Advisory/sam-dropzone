@@ -168,6 +168,33 @@ This is enforced in three places:
 As a result, a forged audit history can no longer turn a restore into a grant of server-side file access, nor into
 any ACL other than the PostgreSQL default.
 
+## Audit code path pin and literal policy (FIX-06f, HIGH `audit_call_can_change_privileged_acl_policy`)
+
+The audit helper, `oms_private.append_audit`, is owned by `sam_oms_owner`, and it runs inside the `sam_admin`
+session of the apply, the confirmation and the rollback. Live has 0 members in `sam_oms_owner`, so in practice only a
+superuser can change that code. Even so, the scripts no longer trust anything that this code could influence.
+
+- **Literal policy.** The candidate list, the 8 write functions and the default ACL are literals inside each script.
+  No session setting carries the policy, the revoke target or the pre-state.
+- **One block, one load.** Validation, the audit call, the GRANT or REVOKE and the postflight run in a single
+  PL/pgSQL block on local variables.
+  - The apply event is loaded once, `FOR SHARE`. That locks the row until commit, and every later step uses that
+    local copy.
+  - The confirmation's output line is set last, from local values.
+- **Pinned audit path.** Before calling the helper, each script compares a sha256 over the definition of everything
+  the call executes with a value pinned in the script. That covers:
+  - `append_audit`, `check_text`, `assert_redacted_json` and `oms.reject_immutable_mutation`: owner, SECURITY
+    DEFINER flag, configuration, language and `pg_get_functiondef`;
+  - the trigger set on `oms.audit_event`;
+  - its rules, column defaults, columns, constraints, owner and RLS flags.
+
+  The catalogs involved are SHARE-locked until commit, so the definitions cannot change between this check and the
+  call. Any difference refuses the run with no change. Pinned value: `0793868732c9…a9d6`, computed read-only on live.
+- **After the call:** the scripts run `RESET ROLE`, reset `search_path` and re-check that `session_user` and
+  `current_user` are `sam_admin`.
+
+If the audit helper is changed legitimately in the future, the pinned value must be re-reviewed and updated.
+
 ## Rollback
 
 The rollback picks the latest apply by its recorded `txid`. It validates the event payload against the fixed
@@ -201,12 +228,17 @@ Restore and confirmation markers are validated identically in the confirmation, 
 | # | Finding | Status after FIX-06e | Residual |
 |---|---|---|---|
 | H | forged pre-state → PUBLIC on `lo_import` | **Closed** | See "Restorable contract". |
+| H2 | audit call able to change the privileged ACL policy | **Closed** | See "Audit code path pin and literal policy". |
+| M7 | the validated audit event is read again later | **Closed** | One `FOR SHARE` load into a local variable. |
+| M8 | lifecycle markers older than the apply | **Closed** | A marker counts only if its canonical txid is greater than the apply's (confirmation, rollback and verifier). |
+| M9 | `public_execute` read as text or as boolean | **Closed** | A JSON boolean is required on every entry, and all three paths interpret it the same way. |
+| M10 | `pending_confirmation` for an apply that cannot be confirmed | **Closed** | The verifier requires the apply transaction to be committed and below the snapshot's xmax; otherwise it reports `inconsistent` with the reason. |
 | M1 | prepared transactions | **Enforced** | Requires `max_prepared_transactions = 0` and no prepared transaction (live: 0). |
 | M2 | concurrent dependency DDL, role promotion | **Closed** | SHARE locks on every scanned catalog, including `pg_authid`, `pg_auth_members` and `pg_namespace`, from the scan to the commit, in both the apply and the confirmation. |
 | M3 | event provenance and markers | **Mitigated** | Events are filtered by the helper-written `session_user` and by `policy_ref`; markers by database and txid, identically on every path. Residual: the `oms.audit_event` owner (`sam_oms_owner`), or a superuser, can still insert rows directly. With the restorable contract, such a row can at worst block or trigger a restore to the PostgreSQL default ACL; it can never grant anything else. |
 | M4 | txid ordering after a cross-cluster logical restore | Documented | The old txids are not comparable with new ones. Recovery is a manual, human-approved decision based on `fix06_verify.sql`. |
 | M5 | txid validation, ties, leading zeros | **Closed** | `^[1-9][0-9]{0,17}$` everywhere, and a tie is refused (confirmation, rollback) or reported (verifier). |
-| M6 | verifier: snapshot, payload, pending status | **Closed** | One REPEATABLE READ snapshot. The payload is validated against the same contract as the confirmation and the rollback, and malformed values give `inconsistent`, never an error. Any unconfirmed apply is `pending_confirmation`, with its conditions listed. |
+| M6 | verifier: snapshot, payload, pending status | **Closed** (snapshot: Mitigated) | One REPEATABLE READ snapshot for all catalog queries. `has_function_privilege` and name resolution still go through the catalog caches, so a concurrent ACL or role change can make reachability disagree with the reported ACLs within one run; re-run the verifier. The payload is validated against the same contract as the confirmation and the rollback, and malformed values give `inconsistent`, never an error. Any unconfirmed apply is `pending_confirmation`, with its conditions listed. |
 | — | scan exclusion by schema name | **Closed** | Exclusion by bootstrap OID. |
 | L1 | `DROP OWNED` | Accepted | Only affects existing objects. The apply refuses when one exists, and the confirmation restores if one appears. |
 | L2 | verifier after a rollback to a partial baseline | Accepted | Reports `inconsistent`. Live has the full baseline (8/8). |
@@ -221,23 +253,23 @@ function.
 ## Validation on a clone of live
 
 The clone runs with `--network none`, on tmpfs, with `sam_admin` as the bootstrap superuser, as on live. Result:
-`fix06e-clone.log`, 104 PASS / 0 FAIL.
+`fix06f-clone.log`, 119 PASS / 0 FAIL.
 
-New in FIX-06e:
+New in FIX-06f:
 
-- **H1:** a forged apply event, with valid provenance, recording `lo_import(text)` as PUBLIC-executable and revoked.
-  Both the rollback and the confirmation refuse it; `lo_import` is never granted, the ACL does not change, and the
-  verifier reports the invalid payload.
-- **H2:** a forged pre-state with a non-default ACL on a write function is refused, with no ACL change.
-- **N23:** a routine installed in `information_schema` is scanned and refused.
-- **N24:** the apply refuses when PUBLIC holds `lo_import`.
-- **A0d:** a role promotion is blocked while the apply holds its locks.
-- **K9:** an unconfirmed apply with a stored caller reports `pending_confirmation`, and the confirmation restores.
-- **L1:** the documented verifier command prints exactly one line.
-- **M3:** restore markers for another database, or without a valid txid, are ignored by every path.
-- **M4:** a txid with a leading zero is neither the latest apply nor a tie.
+- **PIN1–PIN4:** the apply refuses when the audit helper is altered (a body that tries to change the policy
+  setting), when a callee is altered, when a trigger is added on `oms.audit_event`, or when a column default changes.
+  **PIN5:** after those refusals there is no ACL change and no event.
+- **K10:** with a callee altered, the pin also stops the confirmation and the rollback. Once the definition is back,
+  the confirmation succeeds.
+- **M5:** a restore marker older than the apply is ignored.
+- **M6:** a non-boolean `public_execute` is refused by the rollback and by the confirmation, and the verifier
+  rejects the same payload.
+- **M7:** an apply event with a txid that cannot be confirmed makes the verifier report `inconsistent`, not
+  `pending_confirmation`, and the confirmation refuses it.
 
-Every earlier check (N1–N22, K0–K8, V1–V3, P1–P2, F1–F5, concurrency, dump/restore) still passes.
+Every earlier check (N1–N24, R1, A0a–A11, K0–K9, L1, V1–V3, P1–P2, H1–H2, M3–M4, F1–F5, concurrency, dump/restore)
+still passes.
 
-Static contract tests: `test_fix06_sql_contract.py`, 35 tests. They detect 9 targeted mutations of the FIX-06e
-changes.
+Static contract tests: `test_fix06_sql_contract.py`, 32 tests, rewritten for the FIX-06f contract. They detect 10
+targeted mutations of the FIX-06f changes.

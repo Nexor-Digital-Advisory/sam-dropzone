@@ -18,17 +18,13 @@ SET LOCAL search_path TO pg_catalog, pg_temp;
 DO $scan$
 DECLARE cand_oids oid[]; reasons text[]; rp record; nref bigint;
 BEGIN
-  -- Settings are made here (PERFORM), so the documented command prints exactly one JSON object.
-  PERFORM set_config('sam.fix06_candidates', '["pg_catalog.lo_creat(integer)", "pg_catalog.lo_create(oid)", "pg_catalog.lo_from_bytea(oid,bytea)", "pg_catalog.lowrite(integer,bytea)", "pg_catalog.lo_put(oid,bigint,bytea)", "pg_catalog.lo_truncate(integer,integer)", "pg_catalog.lo_truncate64(integer,bigint)", "pg_catalog.lo_unlink(oid)", "pg_catalog.lo_import(text)", "pg_catalog.lo_import(text,oid)"]', true);
-  PERFORM set_config('sam.fix06_write', '["pg_catalog.lo_creat(integer)", "pg_catalog.lo_create(oid)", "pg_catalog.lo_from_bytea(oid,bytea)", "pg_catalog.lowrite(integer,bytea)", "pg_catalog.lo_put(oid,bigint,bytea)", "pg_catalog.lo_truncate(integer,integer)", "pg_catalog.lo_truncate64(integer,bigint)", "pg_catalog.lo_unlink(oid)"]', true);
-  PERFORM set_config('sam.fix06_default_acl', '[{"grantee": "PUBLIC", "grantor": "sam_admin", "grantable": false, "privilege": "EXECUTE"}, {"grantee": "sam_admin", "grantor": "sam_admin", "grantable": false, "privilege": "EXECUTE"}]', true);
   -- BEGIN DEPENDENCY SCAN (identical in apply, confirm and verify; fills reasons)
   -- Built-in functions are pinned, so pg_depend records nothing about their callers. Exact OID references:
   -- (1) every parsed expression tree (pg_node_tree) for :funcid/:opfuncid/:aggfnoid/:winfnoid/:hashfuncid/:negfuncid;
   -- (2) every pg_catalog column of type regproc, plus the oid-typed function references; (3) pg_aggregate support
   -- functions. Unparsed routine bodies (plpgsql, non-atomic SQL) are matched textually as a superset: any mention of
   -- a write function name, case-insensitive and without word boundaries (quoted names and comments included).
-  cand_oids := ARRAY(SELECT to_regprocedure(cj)::oid FROM jsonb_array_elements_text(current_setting('sam.fix06_candidates')::jsonb) cj);
+  cand_oids := ARRAY(SELECT to_regprocedure(cj)::oid FROM jsonb_array_elements_text('["pg_catalog.lo_creat(integer)", "pg_catalog.lo_create(oid)", "pg_catalog.lo_from_bytea(oid,bytea)", "pg_catalog.lowrite(integer,bytea)", "pg_catalog.lo_put(oid,bigint,bytea)", "pg_catalog.lo_truncate(integer,integer)", "pg_catalog.lo_truncate64(integer,bigint)", "pg_catalog.lo_unlink(oid)", "pg_catalog.lo_import(text)", "pg_catalog.lo_import(text,oid)"]'::jsonb) cj);
   reasons := ARRAY(
     WITH trees AS (
       SELECT 'pg_proc.proargdefaults ' || p.oid::regprocedure::text AS obj, p.proargdefaults::text AS t FROM pg_proc p WHERE p.proargdefaults IS NOT NULL
@@ -103,7 +99,7 @@ END
 $scan$;
 WITH cand AS (
   SELECT c, ord, to_regprocedure(c) AS f
-    FROM jsonb_array_elements_text(current_setting('sam.fix06_candidates')::jsonb) WITH ORDINALITY t(c, ord)),
+    FROM jsonb_array_elements_text('["pg_catalog.lo_creat(integer)", "pg_catalog.lo_create(oid)", "pg_catalog.lo_from_bytea(oid,bytea)", "pg_catalog.lowrite(integer,bytea)", "pg_catalog.lo_put(oid,bigint,bytea)", "pg_catalog.lo_truncate(integer,integer)", "pg_catalog.lo_truncate64(integer,bigint)", "pg_catalog.lo_unlink(oid)", "pg_catalog.lo_import(text)", "pg_catalog.lo_import(text,oid)"]'::jsonb) WITH ORDINALITY t(c, ord)),
 reach AS (
   SELECT r.rolname, cand.c FROM pg_roles r, cand
    WHERE NOT r.rolsuper AND cand.f IS NOT NULL AND has_function_privilege(r.oid, cand.f, 'EXECUTE')),
@@ -127,16 +123,18 @@ payload_ok AS (
   -- Same contract as confirm/rollback: fixed candidate list, revoked = PUBLIC-executable entries, only write
   -- functions, each from exactly the default ACL; malformed values yield false, never an error.
   SELECT coalesce((SELECT
-      pa.p -> 'candidates' = current_setting('sam.fix06_candidates')::jsonb
+      pa.p -> 'candidates' = '["pg_catalog.lo_creat(integer)", "pg_catalog.lo_create(oid)", "pg_catalog.lo_from_bytea(oid,bytea)", "pg_catalog.lowrite(integer,bytea)", "pg_catalog.lo_put(oid,bigint,bytea)", "pg_catalog.lo_truncate(integer,integer)", "pg_catalog.lo_truncate64(integer,bigint)", "pg_catalog.lo_unlink(oid)", "pg_catalog.lo_import(text)", "pg_catalog.lo_import(text,oid)"]'::jsonb
       AND jsonb_typeof(pa.p -> 'pre') = 'array' AND jsonb_typeof(pa.p -> 'revoked') = 'array'
       AND (SELECT coalesce(jsonb_agg(x ->> 'function' ORDER BY o), '[]'::jsonb) FROM jsonb_array_elements(pa.pre) WITH ORDINALITY q(x, o))
-            = current_setting('sam.fix06_candidates')::jsonb
+            = '["pg_catalog.lo_creat(integer)", "pg_catalog.lo_create(oid)", "pg_catalog.lo_from_bytea(oid,bytea)", "pg_catalog.lowrite(integer,bytea)", "pg_catalog.lo_put(oid,bigint,bytea)", "pg_catalog.lo_truncate(integer,integer)", "pg_catalog.lo_truncate64(integer,bigint)", "pg_catalog.lo_unlink(oid)", "pg_catalog.lo_import(text)", "pg_catalog.lo_import(text,oid)"]'::jsonb
+      AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(pa.pre) x
+                        WHERE jsonb_typeof(x) IS DISTINCT FROM 'object' OR jsonb_typeof(x -> 'public_execute') IS DISTINCT FROM 'boolean')
       AND (SELECT coalesce(jsonb_agg(x ->> 'function' ORDER BY o), '[]'::jsonb) FROM jsonb_array_elements(pa.pre) WITH ORDINALITY q(x, o)
-            WHERE x ->> 'public_execute' = 'true') = pa.revoked
+            WHERE x -> 'public_execute' = 'true'::jsonb) = pa.revoked
       AND jsonb_array_length(pa.revoked) > 0
-      AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements_text(pa.revoked) f WHERE NOT current_setting('sam.fix06_write')::jsonb ? f)
-      AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(pa.pre) x WHERE x ->> 'public_execute' = 'true'
-                        AND x -> 'acl' IS DISTINCT FROM current_setting('sam.fix06_default_acl')::jsonb)
+      AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements_text(pa.revoked) f WHERE NOT '["pg_catalog.lo_creat(integer)", "pg_catalog.lo_create(oid)", "pg_catalog.lo_from_bytea(oid,bytea)", "pg_catalog.lowrite(integer,bytea)", "pg_catalog.lo_put(oid,bigint,bytea)", "pg_catalog.lo_truncate(integer,integer)", "pg_catalog.lo_truncate64(integer,bigint)", "pg_catalog.lo_unlink(oid)"]'::jsonb ? f)
+      AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(pa.pre) x WHERE x -> 'public_execute' = 'true'::jsonb
+                        AND x -> 'acl' IS DISTINCT FROM '[{"grantee": "PUBLIC", "grantor": "sam_admin", "grantable": false, "privilege": "EXECUTE"}, {"grantee": "sam_admin", "grantor": "sam_admin", "grantable": false, "privilege": "EXECUTE"}]'::jsonb)
       AND pa.p ->> 'executed_by' = 'sam_admin'
     FROM pre_arr pa), false) AS ok),
 drift AS (
@@ -149,7 +147,7 @@ drift AS (
             FROM pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
            WHERE p.oid = to_regprocedure(e ->> 'function'))
          IS DISTINCT FROM
-         CASE WHEN e ->> 'public_execute' = 'true'
+         CASE WHEN e -> 'public_execute' = 'true'::jsonb
               THEN (SELECT coalesce(jsonb_agg(x ORDER BY o), '[]'::jsonb)
                       FROM jsonb_array_elements(e -> 'acl') WITH ORDINALITY q(x, o) WHERE x ->> 'grantee' <> 'PUBLIC')
               ELSE e -> 'acl' END),
@@ -166,17 +164,22 @@ facts AS (
          (SELECT ok FROM payload_ok) AS payload_ok,
          EXISTS (SELECT 1 FROM last_apply) AND NOT EXISTS (
            SELECT 1 FROM ev WHERE event_type = 'large_object_write.public_restored'
-              AND event_payload ->> 'restores_event' = (SELECT id::text FROM last_apply)) AS unrestored_apply,
+              AND event_payload ->> 'restores_event' = (SELECT id::text FROM last_apply)
+              AND tx > (SELECT tx FROM last_apply)) AS unrestored_apply,
          EXISTS (SELECT 1 FROM ev WHERE event_type = 'large_object_write.public_confirmed'
-                    AND event_payload ->> 'confirms_event' = (SELECT id::text FROM last_apply)) AS confirmed)
+                    AND event_payload ->> 'confirms_event' = (SELECT id::text FROM last_apply)
+                    AND tx > (SELECT tx FROM last_apply)) AS confirmed,
+         -- The apply's transaction must be committed and verifiable (below the snapshot's xmax), as confirmation requires.
+         coalesce((SELECT CASE WHEN la.tx < pg_snapshot_xmax(pg_current_snapshot())::text::bigint
+                               THEN pg_catalog.txid_status(la.tx) END = 'committed' FROM last_apply la), false) AS apply_tx_ok)
 SELECT jsonb_build_object(
   'database', current_database(),
   'server_version', current_setting('server_version'),
   'status', CASE WHEN db_ok AND inventory_complete AND public_n = 0 AND reach_n = 0 AND lo_n = 0 AND scan_n = 0 AND NOT ambiguous
-                      AND payload_ok AND drift_n = 0 AND unrestored_apply AND confirmed THEN 'applied'
+                      AND payload_ok AND drift_n = 0 AND apply_tx_ok AND unrestored_apply AND confirmed THEN 'applied'
                  -- An unconfirmed apply is pending whatever the scan or large objects show: fix06_confirm.sql decides
                  -- (confirm or safe restore); the conditions are listed in 'failed'.
-                 WHEN db_ok AND inventory_complete AND NOT ambiguous AND payload_ok AND drift_n = 0
+                 WHEN db_ok AND inventory_complete AND NOT ambiguous AND payload_ok AND drift_n = 0 AND apply_tx_ok
                       AND unrestored_apply AND NOT confirmed THEN 'pending_confirmation'
                  WHEN db_ok AND inventory_complete AND public_write_n = 8 AND NOT unrestored_apply AND NOT ambiguous THEN 'not_applied'
                  ELSE 'inconsistent' END,
@@ -188,6 +191,7 @@ SELECT jsonb_build_object(
                (CASE WHEN lo_n > 0 THEN 'large objects present: ' || lo_n END),
                (CASE WHEN ambiguous THEN 'ambiguous latest FIX-06 apply (duplicate txid)' END),
                (CASE WHEN unrestored_apply AND NOT payload_ok THEN 'latest apply payload invalid (not the fixed, restorable contract)' END),
+               (CASE WHEN unrestored_apply AND NOT apply_tx_ok THEN 'latest apply transaction is not committed or not verifiable (confirmation cannot run)' END),
                (CASE WHEN drift_n > 0 THEN 'ACL drift since the latest apply on ' || drift_n || ' candidate(s)' END),
                (CASE WHEN NOT unrestored_apply THEN 'no unrestored FIX-06 apply recorded' END),
                (CASE WHEN unrestored_apply AND NOT confirmed THEN 'latest apply not confirmed (run fix06_confirm.sql)' END)) v(x)
