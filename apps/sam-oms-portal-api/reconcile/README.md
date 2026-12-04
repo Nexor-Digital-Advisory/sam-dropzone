@@ -10,16 +10,21 @@ restore. Since the live registry moved past 008, the service already reports `er
 
 | File | Purpose |
 |---|---|
-| `oms010_portal_profile.py` | Pure delta profile for what OMS-010/010a add: 5 functions (owner, SECURITY DEFINER, STABLE, fixed `search_path`, body sha256, exact ACL), the two reader roles and their flags/config, the single inherit-only membership, schema USAGE and no table grants. Error texts start with `Portal`. |
+| `oms010_portal_profile.py` | Pure delta profile for what OMS-010/010a add: 5 functions (owners per the pinned convention — 4 public → `sam_oms_api`, guard → `sam_oms_owner` —, SECURITY DEFINER, STABLE, fixed `search_path`, body sha256, exact ACL with grantors), the two reader roles and their flags/config, the single inherit-only membership, reader schema USAGE, no table grants, and no CREATE left with `sam_oms_api`. Error texts start with `Portal`. |
 | `capture_oms010_portal.sql` | Read-only, one-line JSON capture for that delta (same field shapes as `capture_oms008_catalog.sql`), run as `sam_verify`. |
 | `oms_reconcile_entrypoint_oms010.py` | The installed entrypoint with the minimal change below. |
 | `entrypoint-oms010.patch` | Unified diff against the installed entrypoint. |
 
 The change keeps 007/008 behaviour unchanged and adds:
 
-- `VERSIONS_010 = 001..010` → profile `oms010` = the **reviewed OMS-009 profile** on the core capture (with the
-  OMS-010 guard `oms_private.portal_assert_reader()` removed, because the core capture includes every
-  `oms_private` function) **plus** this delta profile on its own pinned capture.
+- `VERSIONS_010 = 001..010` → profile `oms010` = the **reviewed OMS-009 profile** on a normalized core view
+  **plus** this delta profile on its own pinned capture.
+- **Normalization (serialization only, documented in `_core_without_portal`)**: the core view handed to the OMS-009
+  profile drops exactly the OMS-010 objects — functions `oms.portal_*` (now visible to the pinned 008 capture because
+  they are owned by `sam_oms_api`) and `oms_private.portal_assert_reader()` (every `oms_private` function is
+  captured), the four `function oms.portal_*` entries of `api_owned_objects`, and memberships of the portal roles.
+  Each dropped item is asserted exactly by the delta profile. Nothing deployed is changed: the guard keeps its body,
+  its call from every public function and its grants.
 - Optional inputs pinned in `OPTIONAL_PINS`; they are loaded only when present and matching their pins.
 - Fail-closed: without an installed OMS-009 profile a 001..010 registry reports
   `OMS-009 reference profile not installed; a 001..010 registry cannot be verified` (category `registry`), never a

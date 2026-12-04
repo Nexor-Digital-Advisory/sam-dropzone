@@ -33,6 +33,9 @@ SELECT jsonb_build_object(
      'oms', CASE WHEN to_regrole('sam_portal_reader') IS NULL THEN NULL ELSE has_schema_privilege('sam_portal_reader', 'oms', 'USAGE') END,
      'oms_private', CASE WHEN to_regrole('sam_portal_reader') IS NULL THEN NULL ELSE has_schema_privilege('sam_portal_reader', 'oms_private', 'USAGE') END),
  'reader_table_grants', (SELECT count(*) FROM information_schema.role_table_grants
-     WHERE grantee IN ('sam_portal_reader', 'sam_login_portal_reader'))
+     WHERE grantee IN ('sam_portal_reader', 'sam_login_portal_reader')),
+ 'api_owner_create', jsonb_build_object(
+     'oms', has_schema_privilege('sam_oms_api', 'oms', 'CREATE'),
+     'oms_private', has_schema_privilege('sam_oms_api', 'oms_private', 'CREATE'))
 );
 COMMIT;

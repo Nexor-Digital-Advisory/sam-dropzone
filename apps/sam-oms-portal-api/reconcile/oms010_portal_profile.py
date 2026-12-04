@@ -12,7 +12,8 @@ PROFILE = "oms010_portal_delta"
 PROFILE_VERSION = 1
 VERSIONS_010 = ["001", "002", "003", "004", "005", "006", "007", "008", "009", "010"]
 SEARCH_PATH = ["search_path=pg_catalog, pg_temp"]
-OWNER = "sam_oms_owner"
+PRIVATE_OWNER = "sam_oms_owner"   # oms_private helpers (pinned OMS-008 convention)
+API_OWNER = "sam_oms_api"        # public service functions (pinned OMS-008 convention)
 GROUP = "sam_portal_reader"
 LOGIN = "sam_login_portal_reader"
 
@@ -55,14 +56,16 @@ def _errors(snapshot: dict) -> list[str]:
         f = by_sig.get(sig)
         if f is None:
             continue
-        if f.get("owner") != OWNER or f.get("definer") is not True or f.get("volatility") != "s" \
+        owner = PRIVATE_OWNER if sig == GUARD else API_OWNER
+        if f.get("owner") != owner or f.get("definer") is not True or f.get("volatility") != "s" \
                 or f.get("config") != SEARCH_PATH:
             errors.append(f"Portal function attributes differ: {sig}")
         if f.get("body_sha256") != body:
             errors.append(f"Portal function body differs: {sig}")
-        expected_acl = {(OWNER, "EXECUTE", OWNER, False)}
-        if sig != GUARD:
-            expected_acl.add((GROUP, "EXECUTE", OWNER, False))
+        if sig == GUARD:   # owner + the API owner (the public functions run as sam_oms_api and call it)
+            expected_acl = {(PRIVATE_OWNER, "EXECUTE", PRIVATE_OWNER, False), (API_OWNER, "EXECUTE", PRIVATE_OWNER, False)}
+        else:              # owner + the reader group, granted by the API owner
+            expected_acl = {(API_OWNER, "EXECUTE", API_OWNER, False), (GROUP, "EXECUTE", API_OWNER, False)}
         if _acl(f) != expected_acl:
             errors.append(f"Portal function ACL differs: {sig}")
 
@@ -87,6 +90,8 @@ def _errors(snapshot: dict) -> list[str]:
         errors.append("Portal reader schema privileges differ (USAGE on oms only)")
     if snapshot.get("reader_table_grants") != 0:
         errors.append("Portal reader has table privileges")
+    if snapshot.get("api_owner_create") != {"oms": False, "oms_private": False}:
+        errors.append("Portal migration left CREATE with the API owner")
     return errors
 
 

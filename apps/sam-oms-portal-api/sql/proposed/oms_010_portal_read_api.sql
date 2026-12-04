@@ -8,17 +8,32 @@
 --   2. oms_010a_portal_roles.sql run by an administrator (roles are created
 --      there, never here: this file needs no CREATEROLE).
 --
--- Run as a login that can SET ROLE sam_oms_owner (live: sam_admin), e.g.
+-- Run by a SUPERUSER session (live: sam_admin), per the OMS-009 runbook:
 --   psql -X -v ON_ERROR_STOP=1 -v migration_sha256=<64 hex> -f oms_010_portal_read_api.sql
+-- The file switches roles explicitly: SET LOCAL ROLE sam_oms_owner for DDL,
+-- RESET ROLE only for the ownership transfer, SET LOCAL ROLE sam_oms_api to
+-- issue the API grants (grantor sam_oms_api), back to sam_oms_owner for the
+-- postflight and the ledger. A superuser is required because sam_oms_api has
+-- no CREATE on oms (pinned in the OMS-008 reference), and PostgreSQL only lets
+-- a superuser give a function to an owner without CREATE on its schema.
 -- The file manages its own transaction (BEGIN ... COMMIT). If migration_sha256
 -- is unset, psql leaves the literal :'migration_sha256' and the ledger INSERT
 -- fails with a syntax error, so nothing is committed (verified in the
 -- disposable run, R05).
 --
--- Contents: preflight; one caller guard in oms_private and four SECURITY
--- DEFINER read functions in oms, all created directly by sam_oms_owner with a
--- fixed search_path (pg_catalog, pg_temp); REVOKE ALL FROM PUBLIC; EXECUTE-only
--- grants to sam_portal_reader; postflight; ledger row '010'.
+-- Ownership follows the convention pinned by the reconcile verifier (OMS-008
+-- reference): the four public service functions oms.portal_* are owned by the
+-- API owner sam_oms_api (like the 14 public ADR-006 functions); the private
+-- guard oms_private.portal_assert_reader stays with sam_oms_owner (like every
+-- oms_private helper) and gets EXECUTE for sam_oms_api only. OMS-009 gives its
+-- controller functions to sam_oms_owner; that divergence is documented, not
+-- copied. sam_oms_api already holds SELECT on the six read tables and USAGE on
+-- oms_private (verified in the preflight); no table grant is added.
+--
+-- Contents: preflight; the guard and four SECURITY DEFINER read functions, all
+-- with search_path fixed to pg_catalog, pg_temp and every public function
+-- calling the guard; REVOKE ALL FROM PUBLIC; EXECUTE-only grants to
+-- sam_portal_reader; postflight; ledger row '010'.
 -- Preserves OMS 001–009: no existing table, column, row, function, role or
 -- grant is changed. Rollback: oms_010_rollback.sql (targeted, deletes the 010
 -- ledger row), then oms_010a_portal_roles_rollback.sql.
@@ -51,6 +66,26 @@ BEGIN
   END IF;
   IF NOT pg_has_role(session_user, 'sam_oms_owner', 'SET') THEN
     RAISE EXCEPTION 'SAM02: session user cannot SET ROLE sam_oms_owner' USING ERRCODE = 'SAM02';
+  END IF;
+  IF NOT (SELECT rolsuper FROM pg_roles WHERE rolname = session_user) THEN
+    RAISE EXCEPTION 'SAM02: 010 must run in a superuser session (live: sam_admin) to give the public functions to sam_oms_api' USING ERRCODE = 'SAM02';
+  END IF;
+  -- The API owner must exist as pinned: NOLOGIN, no CREATE, SELECT on the six read
+  -- tables, USAGE on oms and oms_private.
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sam_oms_api' AND NOT rolcanlogin AND NOT rolsuper) THEN
+    RAISE EXCEPTION 'SAM02: sam_oms_api missing or not NOLOGIN/NOSUPERUSER' USING ERRCODE = 'SAM02';
+  END IF;
+  IF has_schema_privilege('sam_oms_api', 'oms', 'CREATE') OR has_schema_privilege('sam_oms_api', 'oms_private', 'CREATE')
+     OR NOT has_schema_privilege('sam_oms_api', 'oms', 'USAGE') OR NOT has_schema_privilege('sam_oms_api', 'oms_private', 'USAGE') THEN
+    RAISE EXCEPTION 'SAM02: sam_oms_api schema privileges not as pinned (USAGE on oms/oms_private, no CREATE)' USING ERRCODE = 'SAM02';
+  END IF;
+  IF NOT (has_table_privilege('sam_oms_api', 'oms.workspace', 'SELECT')
+          AND has_table_privilege('sam_oms_api', 'oms.workspace_membership', 'SELECT')
+          AND has_table_privilege('sam_oms_api', 'oms.principal', 'SELECT')
+          AND has_table_privilege('sam_oms_api', 'oms.role_definition', 'SELECT')
+          AND has_table_privilege('sam_oms_api', 'oms.project', 'SELECT')
+          AND has_table_privilege('sam_oms_api', 'oms.work_item', 'SELECT')) THEN
+    RAISE EXCEPTION 'SAM02: sam_oms_api lacks SELECT on the six read tables' USING ERRCODE = 'SAM02';
   END IF;
   IF current_setting('server_version_num')::int < 160000 THEN
     RAISE EXCEPTION 'SAM02: PostgreSQL 16 or later required' USING ERRCODE = 'SAM02';
@@ -91,7 +126,8 @@ END
 $pre$;
 
 -- -----------------------------------------------------------------------------
--- 1. Functions (created by sam_oms_owner; bodies reviewed in the disposable run)
+-- 1. Functions (created by sam_oms_owner; bodies unchanged since the first
+--    disposable validation; public ones change owner in section 2)
 -- -----------------------------------------------------------------------------
 -- Caller guard -----------------------------------------------------------------
 CREATE FUNCTION oms_private.portal_assert_reader() RETURNS void
@@ -209,53 +245,94 @@ END;
 $$;
 
 -- -----------------------------------------------------------------------------
--- 2. Privileges: no PUBLIC, EXECUTE only for the reader group
+-- 2. Ownership and privileges
 -- -----------------------------------------------------------------------------
+-- 2a. Guard (stays with sam_oms_owner): no PUBLIC; EXECUTE for the API owner only,
+--     because the public functions run as sam_oms_api and call it.
 REVOKE ALL ON FUNCTION oms_private.portal_assert_reader() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION oms_private.portal_assert_reader() TO sam_oms_api;
+-- 2b. Schema USAGE for the reader group (schema owner grants).
+GRANT USAGE ON SCHEMA oms TO sam_portal_reader;
+
+-- 2c. Ownership transfer of the four public functions to the API owner.
+--     Superuser step (checked in the preflight); back to sam_oms_owner right after.
+RESET ROLE;
+ALTER FUNCTION oms.portal_authorized_workspaces(uuid) OWNER TO sam_oms_api;
+ALTER FUNCTION oms.portal_list_projects(uuid, timestamptz, uuid, integer) OWNER TO sam_oms_api;
+ALTER FUNCTION oms.portal_project_in_scope(uuid, uuid) OWNER TO sam_oms_api;
+ALTER FUNCTION oms.portal_list_tasks(uuid, uuid, timestamptz, uuid, integer) OWNER TO sam_oms_api;
+
+-- 2d. API grants issued by the API owner (grantor sam_oms_api, as in the reference).
+SET LOCAL ROLE sam_oms_api;
 REVOKE ALL ON FUNCTION oms.portal_authorized_workspaces(uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION oms.portal_list_projects(uuid, timestamptz, uuid, integer) FROM PUBLIC;
 REVOKE ALL ON FUNCTION oms.portal_project_in_scope(uuid, uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION oms.portal_list_tasks(uuid, uuid, timestamptz, uuid, integer) FROM PUBLIC;
-
-GRANT USAGE ON SCHEMA oms TO sam_portal_reader;
 GRANT EXECUTE ON FUNCTION oms.portal_authorized_workspaces(uuid) TO sam_portal_reader;
 GRANT EXECUTE ON FUNCTION oms.portal_list_projects(uuid, timestamptz, uuid, integer) TO sam_portal_reader;
 GRANT EXECUTE ON FUNCTION oms.portal_project_in_scope(uuid, uuid) TO sam_portal_reader;
 GRANT EXECUTE ON FUNCTION oms.portal_list_tasks(uuid, uuid, timestamptz, uuid, integer) TO sam_portal_reader;
 -- No table privileges, no oms_private USAGE, no write function is granted.
 
+SET LOCAL ROLE sam_oms_owner;
+
 -- -----------------------------------------------------------------------------
 -- 3. Postflight
 -- -----------------------------------------------------------------------------
 DO $post$
-DECLARE v_fn int; v_bad int;
+DECLARE v_fn int; v_bad int; v_acl text[];
 BEGIN
   IF current_user <> 'sam_oms_owner' THEN
-    RAISE EXCEPTION 'SAM02: role changed during migration' USING ERRCODE = 'SAM02';
+    RAISE EXCEPTION 'SAM02: role not restored to sam_oms_owner' USING ERRCODE = 'SAM02';
   END IF;
   SELECT count(*) INTO v_fn FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname IN ('oms', 'oms_private') AND p.proname LIKE 'portal\_%';
   IF v_fn <> 5 THEN
     RAISE EXCEPTION 'SAM02: expected 5 portal functions, found %', v_fn USING ERRCODE = 'SAM02';
   END IF;
+  -- Attributes and owners: guard -> sam_oms_owner, public -> sam_oms_api.
   SELECT count(*) INTO v_bad FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname IN ('oms', 'oms_private') AND p.proname LIKE 'portal\_%'
      AND NOT (p.prosecdef AND p.provolatile = 's'
               AND p.proconfig = ARRAY['search_path=pg_catalog, pg_temp']
-              AND pg_get_userbyid(p.proowner) = 'sam_oms_owner'
+              AND pg_get_userbyid(p.proowner) = CASE n.nspname WHEN 'oms_private' THEN 'sam_oms_owner' ELSE 'sam_oms_api' END
               AND NOT has_function_privilege('public', p.oid, 'EXECUTE'));
   IF v_bad <> 0 THEN
-    RAISE EXCEPTION 'SAM02: % portal function(s) not definer/stable/fixed search_path/owned by sam_oms_owner or executable by PUBLIC', v_bad USING ERRCODE = 'SAM02';
+    RAISE EXCEPTION 'SAM02: % portal function(s) not definer/stable/fixed search_path/expected owner or executable by PUBLIC', v_bad USING ERRCODE = 'SAM02';
   END IF;
-  IF NOT (has_function_privilege('sam_portal_reader', 'oms.portal_authorized_workspaces(uuid)', 'EXECUTE')
-          AND has_function_privilege('sam_portal_reader', 'oms.portal_list_projects(uuid,timestamptz,uuid,integer)', 'EXECUTE')
-          AND has_function_privilege('sam_portal_reader', 'oms.portal_project_in_scope(uuid,uuid)', 'EXECUTE')
-          AND has_function_privilege('sam_portal_reader', 'oms.portal_list_tasks(uuid,uuid,timestamptz,uuid,integer)', 'EXECUTE'))
-     OR has_function_privilege('sam_portal_reader', 'oms_private.portal_assert_reader()', 'EXECUTE')
+  -- Exact ACLs (grantee=privilege/grantor), as pinned in the delta profile.
+  SELECT array_agg(e ORDER BY e) INTO v_acl FROM (
+    SELECT format('%s=%s/%s', CASE WHEN a.grantee = 0 THEN 'PUBLIC' ELSE a.grantee::regrole::text END,
+                  a.privilege_type || CASE WHEN a.is_grantable THEN '*' ELSE '' END, a.grantor::regrole::text) AS e
+      FROM aclexplode((SELECT proacl FROM pg_proc WHERE oid = 'oms_private.portal_assert_reader()'::regprocedure)) a) s;
+  IF v_acl IS DISTINCT FROM ARRAY['sam_oms_api=EXECUTE/sam_oms_owner', 'sam_oms_owner=EXECUTE/sam_oms_owner'] THEN
+    RAISE EXCEPTION 'SAM02: guard ACL not as intended: %', v_acl USING ERRCODE = 'SAM02';
+  END IF;
+  SELECT count(*) INTO v_bad FROM pg_proc p
+   WHERE p.oid IN ('oms.portal_authorized_workspaces(uuid)'::regprocedure,
+                   'oms.portal_list_projects(uuid,timestamptz,uuid,integer)'::regprocedure,
+                   'oms.portal_project_in_scope(uuid,uuid)'::regprocedure,
+                   'oms.portal_list_tasks(uuid,uuid,timestamptz,uuid,integer)'::regprocedure)
+     AND (SELECT array_agg(e ORDER BY e) FROM (
+            SELECT format('%s=%s/%s', CASE WHEN a.grantee = 0 THEN 'PUBLIC' ELSE a.grantee::regrole::text END,
+                          a.privilege_type || CASE WHEN a.is_grantable THEN '*' ELSE '' END, a.grantor::regrole::text) AS e
+              FROM aclexplode(p.proacl) a) s)
+         IS DISTINCT FROM ARRAY['sam_oms_api=EXECUTE/sam_oms_api', 'sam_portal_reader=EXECUTE/sam_oms_api'];
+  IF v_bad <> 0 THEN
+    RAISE EXCEPTION 'SAM02: % public portal function ACL(s) not as intended', v_bad USING ERRCODE = 'SAM02';
+  END IF;
+  -- Reader: EXECUTE on the four public functions and USAGE on oms; nothing else.
+  IF has_function_privilege('sam_portal_reader', 'oms_private.portal_assert_reader()', 'EXECUTE')
      OR has_schema_privilege('sam_portal_reader', 'oms_private', 'USAGE')
+     OR NOT has_schema_privilege('sam_portal_reader', 'oms', 'USAGE')
+     OR has_schema_privilege('sam_portal_reader', 'oms', 'CREATE')
      OR EXISTS (SELECT 1 FROM information_schema.role_table_grants
                 WHERE grantee IN ('sam_portal_reader', 'sam_login_portal_reader')) THEN
     RAISE EXCEPTION 'SAM02: reader privileges not as intended' USING ERRCODE = 'SAM02';
+  END IF;
+  -- The API owner stays as pinned: still no CREATE, and it now owns exactly 4 more functions.
+  IF has_schema_privilege('sam_oms_api', 'oms', 'CREATE') OR has_schema_privilege('sam_oms_api', 'oms_private', 'CREATE') THEN
+    RAISE EXCEPTION 'SAM02: sam_oms_api gained CREATE' USING ERRCODE = 'SAM02';
   END IF;
 END
 $post$;

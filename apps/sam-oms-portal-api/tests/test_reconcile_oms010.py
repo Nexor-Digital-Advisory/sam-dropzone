@@ -24,16 +24,21 @@ def _load(name, path):
 delta = _load("oms010_portal_profile", RECON / "oms010_portal_profile.py")
 entry = _load("oms_reconcile_entrypoint_oms010", RECON / "oms_reconcile_entrypoint_oms010.py")
 
-OWNER, GROUP, LOGIN = "sam_oms_owner", "sam_portal_reader", "sam_login_portal_reader"
+OWNER, API, GROUP, LOGIN = "sam_oms_owner", "sam_oms_api", "sam_portal_reader", "sam_login_portal_reader"
 
 
 def good_portal():
     functions = []
     for sig, body in delta.EXPECTED_FUNCTIONS.items():
-        acl = [{"grantee": OWNER, "grantor": OWNER, "privilege": "EXECUTE", "grantable": False}]
-        if sig != delta.GUARD:
-            acl.append({"grantee": GROUP, "grantor": OWNER, "privilege": "EXECUTE", "grantable": False})
-        functions.append({"signature": sig, "schema": sig.split(".")[0], "owner": OWNER, "definer": True,
+        if sig == delta.GUARD:
+            owner = OWNER
+            acl = [{"grantee": OWNER, "grantor": OWNER, "privilege": "EXECUTE", "grantable": False},
+                   {"grantee": API, "grantor": OWNER, "privilege": "EXECUTE", "grantable": False}]
+        else:
+            owner = API
+            acl = [{"grantee": API, "grantor": API, "privilege": "EXECUTE", "grantable": False},
+                   {"grantee": GROUP, "grantor": API, "privilege": "EXECUTE", "grantable": False}]
+        functions.append({"signature": sig, "schema": sig.split(".")[0], "owner": owner, "definer": True,
                           "volatility": "s", "config": ["search_path=pg_catalog, pg_temp"], "body_sha256": body,
                           "acl": acl})
     flags = {"super": False, "createdb": False, "createrole": False, "replication": False, "bypassrls": False}
@@ -41,7 +46,8 @@ def good_portal():
             "portal_roles": [dict(name=LOGIN, login=True, inherit=True, config=list(delta.EXPECTED_LOGIN_CONFIG), **flags),
                              dict(name=GROUP, login=False, inherit=True, config=[], **flags)],
             "portal_memberships": [{"role": GROUP, "member": LOGIN, "inherit": True, "set": False, "admin": False}],
-            "reader_schema_usage": {"oms": True, "oms_private": False}, "reader_table_grants": 0}
+            "reader_schema_usage": {"oms": True, "oms_private": False}, "reader_table_grants": 0,
+            "api_owner_create": {"oms": False, "oms_private": False}}
 
 
 def test_body_pins_match_the_migration_sql():
@@ -72,7 +78,11 @@ def _mutate(path, value):
 
 @pytest.mark.parametrize("path,value,prefix", [
     (("versions",), delta.VERSIONS_010[:-1], "Portal delta requires the exact registry"),
-    (("portal_functions", 1, "owner"), "sam_oms_api", "Portal function attributes differ"),
+    (("portal_functions", 1, "owner"), "sam_oms_owner", "Portal function attributes differ"),   # public must be sam_oms_api
+    (("portal_functions", 0, "owner"), "sam_oms_api", "Portal function attributes differ"),     # guard must stay sam_oms_owner
+    (("portal_functions", 0, "acl"), [{"grantee": "sam_oms_owner", "grantor": "sam_oms_owner", "privilege": "EXECUTE", "grantable": False}],
+     "Portal function ACL differs"),                                                             # guard lost its API grant
+    (("api_owner_create", "oms"), True, "Portal migration left CREATE with the API owner"),
     (("portal_functions", 1, "definer"), False, "Portal function attributes differ"),
     (("portal_functions", 1, "config"), ["search_path=pg_catalog, public"], "Portal function attributes differ"),
     (("portal_functions", 2, "body_sha256"), "0" * 64, "Portal function body differs"),
@@ -148,13 +158,20 @@ def test_010_without_portal_capture_fails_closed():
     assert result["errors"] == ["Migration 010 present but the OMS-010 portal delta was not captured"]
 
 
-def test_010_passes_with_009_profile_and_good_delta_and_hides_guard_from_core():
+def test_010_passes_and_core_view_drops_only_oms010_objects():
     p009 = FakeProfile()
     modules = {"profile008": FakeProfile(), "profile009": p009, "portal010": delta}
     snap = dict(core_snapshot(entry.VERSIONS_010), portal010=good_portal())
+    snap["functions"] += [{"signature": "oms.portal_list_tasks(p_human_id uuid)"}, {"signature": "oms.get_task_status(x uuid)"}]
+    snap["api_owned_objects"] = ["function oms.get_task_status(uuid)", "function oms.portal_list_tasks(uuid,uuid,timestamptz,uuid,integer)"]
+    snap["memberships"] = [{"role": GROUP, "member": LOGIN}, {"role": "sam_agent_codex", "member": "sam_login_codex"}]
     result = entry.evaluate_snapshot(snap, modules)
     assert result["passed"] is True and result["profile"] == "oms010"
-    assert [f["signature"] for f in p009.seen["functions"]] == ["oms_private.other()"]
+    assert [f["signature"] for f in p009.seen["functions"]] == ["oms_private.other()", "oms.get_task_status(x uuid)"]
+    assert p009.seen["api_owned_objects"] == ["function oms.get_task_status(uuid)"]
+    assert p009.seen["memberships"] == [{"role": "sam_agent_codex", "member": "sam_login_codex"}]
+    # the original snapshot is not mutated (serialization-only normalization)
+    assert len(snap["functions"]) == 4 and len(snap["api_owned_objects"]) == 2
 
 
 def test_010_delta_failure_is_reported_in_portal_category():

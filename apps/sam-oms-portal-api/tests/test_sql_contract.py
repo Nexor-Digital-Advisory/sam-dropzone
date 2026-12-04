@@ -52,13 +52,28 @@ def test_all_proposals_are_marked_and_carry_no_password():
         assert not re.search(r"PASSWORD\s+'", text, re.I), p.name
 
 
-def test_010_has_no_role_ddl_and_runs_as_owner_in_one_transaction():
+PUBLIC_SIGS = ("oms.portal_authorized_workspaces(uuid)", "oms.portal_list_projects(uuid, timestamptz, uuid, integer)",
+               "oms.portal_project_in_scope(uuid, uuid)", "oms.portal_list_tasks(uuid, uuid, timestamptz, uuid, integer)")
+
+
+def test_010_has_no_role_ddl_and_runs_in_one_transaction():
     text = body(MIG)
     assert not re.search(r"\b(CREATE|ALTER|DROP)\s+ROLE\b", text, re.I)
-    assert "OWNER TO" not in text
     assert re.search(r"^BEGIN;", text, re.M) and re.search(r"^COMMIT;\s*$", text, re.M)
     assert text.index("SET LOCAL ROLE sam_oms_owner;") < text.index("CREATE FUNCTION")
     assert "SET LOCAL search_path TO pg_catalog, pg_temp;" in text
+
+
+def test_010_ownership_follows_pinned_convention():
+    text = body(MIG)
+    owners = re.findall(r"^ALTER FUNCTION (.*?) OWNER TO ([a-z_]+);", text, re.M)
+    assert owners == [(sig, "sam_oms_api") for sig in PUBLIC_SIGS]       # only the four public ones move
+    assert "oms_private.portal_assert_reader() OWNER" not in text          # guard stays with sam_oms_owner
+    reset, api, back = text.index("RESET ROLE;"), text.index("SET LOCAL ROLE sam_oms_api;"), text.rindex("SET LOCAL ROLE sam_oms_owner;")
+    assert text.count("RESET ROLE;") == 1 and reset < text.index("ALTER FUNCTION") < api < back < text.index("$post$")
+    for sig in PUBLIC_SIGS:  # API grants issued as sam_oms_api
+        assert api < text.index(f"GRANT EXECUTE ON FUNCTION {sig} TO sam_portal_reader;") < back
+    assert "GRANT EXECUTE ON FUNCTION oms_private.portal_assert_reader() TO sam_oms_api;" in text
 
 
 def test_010_preflight_guards():
@@ -67,7 +82,8 @@ def test_010_preflight_guards():
     for needle in ("010 must run with current_user sam_oms_owner", "pg_has_role(session_user, 'sam_oms_owner', 'SET')",
                    "010 requires OMS 009", "010 already applied", "010 objects already present",
                    "not owned by sam_oms_owner", "run oms_010a_portal_roles.sql first",
-                   "reader roles already hold OMS privileges"):
+                   "reader roles already hold OMS privileges", "superuser session",
+                   "sam_oms_api schema privileges not as pinned", "sam_oms_api lacks SELECT on the six read tables"):
         assert needle in pre, needle
 
 
@@ -97,8 +113,10 @@ def test_functions_are_definer_with_fixed_search_path_and_revoked():
 def test_grants_are_execute_only():
     text = body(MIG)
     grants = re.findall(r"^GRANT .*?;", text, re.M)
-    assert grants and all(g.startswith(("GRANT EXECUTE ON FUNCTION oms.portal_", "GRANT USAGE ON SCHEMA oms "))
+    assert grants and all(g.startswith(("GRANT EXECUTE ON FUNCTION oms.portal_", "GRANT USAGE ON SCHEMA oms ",
+                                        "GRANT EXECUTE ON FUNCTION oms_private.portal_assert_reader() TO sam_oms_api;"))
                           for g in grants)
+    assert "GRANT USAGE ON SCHEMA oms_private" not in text
     assert not re.search(r"GRANT\s+(SELECT|INSERT|UPDATE|DELETE|ALL)\b", text, re.I)
 
 
@@ -113,12 +131,21 @@ def test_010a_is_idempotent_and_sets_login_defaults():
     assert "schema_migrations" not in text  # 010a writes no ledger row
 
 
-def test_rollback_is_targeted_and_deletes_ledger_row():
+def test_rollback_records_reversal_before_deleting_ledger_row():
     text = body(ROLLBACK)
     assert "SET LOCAL ROLE sam_oms_owner;" in text and "010 is not registered" in text
+    for var in ("expected_migration_sha256", "rollback_evidence_ref", "rollback_actor_principal_id"):
+        assert f":'{var}'" in text
+    for needle in ("applied 010 sha256 differs", "rollback_evidence_ref is required", "active human principal"):
+        assert needle in text
     drops = set(re.findall(r"DROP FUNCTION ([a-z_]+\.[a-z_]+)\(", text))
     assert drops == FUNCTIONS
-    assert "DELETE FROM oms.schema_migrations WHERE version = '010';" in text
+    audit = text.index("oms_private.append_audit(")
+    delete = text.index("DELETE FROM oms.schema_migrations WHERE version = '010';")
+    assert audit < text.index("DROP FUNCTION") < delete
+    assert "'schema_migration.reverted'" in text and "reversal audit event missing" in text
+    assert text.index("SET LOCAL ROLE sam_oms_api;") < text.index("DROP FUNCTION oms.portal_list_tasks")
+    assert not re.search(r"ALTER TABLE|ADD COLUMN", text, re.I)   # no invented ledger columns
     assert not re.search(r"\b(DROP|TRUNCATE|ALTER)\s+TABLE\b|\bDROP\s+ROLE\b|DELETE FROM oms\.(?!schema_migrations)", text)
 
 

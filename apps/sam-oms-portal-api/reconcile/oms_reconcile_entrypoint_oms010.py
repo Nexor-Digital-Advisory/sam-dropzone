@@ -16,7 +16,8 @@ Behaviour, all fixed (no arguments are accepted):
      as an argument list (no shell), bounded to 35s.
   3. Select the profile ONLY from an exact migration registry: 001..007 -> closed core-007 merge-bot overlay,
      001..008 -> strict OMS-008 profile, 001..010 -> reviewed OMS-009 profile on the core catalog (with the OMS-010
-     guard removed) PLUS the OMS-010 portal delta on its own pinned capture. Anything else -> no profile, failure.
+     objects removed from the core serialization only) PLUS the OMS-010 portal delta on its own pinned capture.
+     Anything else -> no profile, failure.
      No fallback if the selected profile fails, and no 001..010 verdict while the OMS-009 profile is not installed.
      [P6-01 OMS-010 PROPOSAL: not installed, not reviewed.]
   4. Add shared hard checks in both modes (identity, required fields, timeouts via the reviewed profile parser,
@@ -50,7 +51,11 @@ OPTIONAL_PINS = {
     "oms010_portal_profile.py": "<pin: sha256 of apps/sam-oms-portal-api/reconcile/oms010_portal_profile.py>",
     "capture_oms010_portal.sql": "<pin: sha256 of apps/sam-oms-portal-api/reconcile/capture_oms010_portal.sql>",
 }
-PORTAL_GUARD_SIGNATURE = "oms_private.portal_assert_reader()"
+# Serialization-only normalization of the CORE snapshot for 001..010 (the deployed objects are not changed): every
+# OMS-010 object is removed from the core view because the portal delta verifies it exactly (owner, body, ACL).
+PORTAL_FUNCTION_PREFIXES = ("oms.portal_", "oms_private.portal_")
+PORTAL_API_OWNED_PREFIX = "function oms.portal_"
+PORTAL_ROLES = ("sam_portal_reader", "sam_login_portal_reader")
 # F4-INF-04F: core-007 capture = the pinned 008 capture with exactly ONE line changed, to reproduce the historical
 # 007 deparse context (pg_catalog first, the protected oms schema, pg_temp explicitly last). It is accepted only when
 # its bytes equal this deterministic derivation of the pinned 008 bytes, which binds it to the 008 pin.
@@ -246,11 +251,22 @@ def select_profile(versions):
     return None
 
 
-def _without_portal_guard(snapshot):
-    """The core capture includes every oms_private function; the OMS-010 guard is checked by the delta, not by 009."""
+def _core_without_portal(snapshot):
+    """Core view for the OMS-009 profile. Removes ONLY OMS-010 objects from the serialization:
+    - functions oms.portal_* (owned by sam_oms_api, so the pinned 008 capture sees them) and the
+      oms_private.portal_assert_reader guard (every oms_private function is captured);
+    - the four 'function oms.portal_*' entries of api_owned_objects;
+    - memberships whose role or member is a portal role.
+    Everything removed here is asserted exactly by the portal delta profile on its own capture."""
     core = dict(snapshot)
     core["functions"] = [f for f in snapshot.get("functions") or []
-                         if not (isinstance(f, dict) and f.get("signature") == PORTAL_GUARD_SIGNATURE)]
+                         if not (isinstance(f, dict) and str(f.get("signature", "")).startswith(PORTAL_FUNCTION_PREFIXES))]
+    if isinstance(snapshot.get("api_owned_objects"), list):
+        core["api_owned_objects"] = [o for o in snapshot["api_owned_objects"]
+                                     if not (isinstance(o, str) and o.startswith(PORTAL_API_OWNED_PREFIX))]
+    if isinstance(snapshot.get("memberships"), list):
+        core["memberships"] = [m for m in snapshot["memberships"]
+                               if not (isinstance(m, dict) and (m.get("role") in PORTAL_ROLES or m.get("member") in PORTAL_ROLES))]
     return core
 
 
@@ -259,7 +275,7 @@ def _evaluate_010(snapshot, modules):
         return None, ["OMS-009 reference profile not installed; a 001..010 registry cannot be verified"]
     if "portal010" not in modules or not isinstance(snapshot.get("portal010"), dict):
         return None, ["Migration 010 present but the OMS-010 portal delta was not captured"]
-    core = modules["profile009"].evaluate(_without_portal_guard(snapshot))
+    core = modules["profile009"].evaluate(_core_without_portal(snapshot))
     delta = modules["portal010"].evaluate(snapshot["portal010"])
     combined = {"profile": "oms010", "profile_version": 1, "reference_sha256": core.get("reference_sha256")}
     return combined, list(core["errors"]) + list(delta["errors"])
