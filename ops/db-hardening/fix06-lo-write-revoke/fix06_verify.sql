@@ -105,7 +105,12 @@ reach AS (
    WHERE NOT r.rolsuper AND cand.f IS NOT NULL AND has_function_privilege(r.oid, cand.f, 'EXECUTE')),
 ev AS (
   SELECT id, event_type, occurred_at, evidence_ref, policy_ref, event_payload,
-         CASE WHEN event_payload ->> 'txid' ~ '^[1-9][0-9]{0,17}$' THEN (event_payload ->> 'txid')::bigint END AS tx
+         CASE WHEN event_payload ->> 'txid' ~ '^[1-9][0-9]{0,17}$' THEN (event_payload ->> 'txid')::bigint END AS tx,
+         -- a lifecycle marker's own transaction must be real and committed (not in the future, not aborted)
+         CASE WHEN event_payload ->> 'txid' ~ '^[1-9][0-9]{0,17}$'
+                   AND (event_payload ->> 'txid')::bigint < pg_snapshot_xmax(pg_current_snapshot())::text::bigint
+              THEN coalesce(pg_catalog.txid_status((event_payload ->> 'txid')::bigint), 'committed') = 'committed'
+              ELSE false END AS marker_tx_ok
     FROM oms.audit_event
    WHERE object_type = 'database_acl' AND event_payload ->> 'database' = current_database()
      AND event_payload ->> 'session_user' = 'sam_admin' AND event_payload ->> 'txid' ~ '^[1-9][0-9]{0,17}$'
@@ -165,10 +170,10 @@ facts AS (
          EXISTS (SELECT 1 FROM last_apply) AND NOT EXISTS (
            SELECT 1 FROM ev WHERE event_type = 'large_object_write.public_restored'
               AND event_payload ->> 'restores_event' = (SELECT id::text FROM last_apply)
-              AND tx > (SELECT tx FROM last_apply)) AS unrestored_apply,
+              AND tx > (SELECT tx FROM last_apply) AND marker_tx_ok) AS unrestored_apply,
          EXISTS (SELECT 1 FROM ev WHERE event_type = 'large_object_write.public_confirmed'
                     AND event_payload ->> 'confirms_event' = (SELECT id::text FROM last_apply)
-                    AND tx > (SELECT tx FROM last_apply)) AS confirmed,
+                    AND tx > (SELECT tx FROM last_apply) AND marker_tx_ok) AS confirmed,
          -- The apply's transaction must be committed and verifiable (below the snapshot's xmax), as confirmation requires.
          coalesce((SELECT CASE WHEN la.tx < pg_snapshot_xmax(pg_current_snapshot())::text::bigint
                                THEN pg_catalog.txid_status(la.tx) END = 'committed' FROM last_apply la), false) AS apply_tx_ok)
@@ -176,7 +181,9 @@ SELECT jsonb_build_object(
   'database', current_database(),
   'server_version', current_setting('server_version'),
   'status', CASE WHEN db_ok AND inventory_complete AND public_n = 0 AND reach_n = 0 AND lo_n = 0 AND scan_n = 0 AND NOT ambiguous
-                      AND payload_ok AND drift_n = 0 AND apply_tx_ok AND unrestored_apply AND confirmed THEN 'applied'
+                      AND payload_ok AND drift_n = 0 AND unrestored_apply AND confirmed THEN 'applied'
+                 -- applied rests on the recorded confirmation (whose own txid was checked); the apply's transaction
+                 -- status may be discarded by PostgreSQL over time and is only required while confirmation is pending.
                  -- An unconfirmed apply is pending whatever the scan or large objects show: fix06_confirm.sql decides
                  -- (confirm or safe restore); the conditions are listed in 'failed'.
                  WHEN db_ok AND inventory_complete AND NOT ambiguous AND payload_ok AND drift_n = 0 AND apply_tx_ok
@@ -191,10 +198,10 @@ SELECT jsonb_build_object(
                (CASE WHEN lo_n > 0 THEN 'large objects present: ' || lo_n END),
                (CASE WHEN ambiguous THEN 'ambiguous latest FIX-06 apply (duplicate txid)' END),
                (CASE WHEN unrestored_apply AND NOT payload_ok THEN 'latest apply payload invalid (not the fixed, restorable contract)' END),
-               (CASE WHEN unrestored_apply AND NOT apply_tx_ok THEN 'latest apply transaction is not committed or not verifiable (confirmation cannot run)' END),
+               (CASE WHEN unrestored_apply AND NOT confirmed AND NOT apply_tx_ok THEN 'latest apply transaction is not committed or not verifiable (confirmation cannot run; human decision needed)' END),
                (CASE WHEN drift_n > 0 THEN 'ACL drift since the latest apply on ' || drift_n || ' candidate(s)' END),
                (CASE WHEN NOT unrestored_apply THEN 'no unrestored FIX-06 apply recorded' END),
-               (CASE WHEN unrestored_apply AND NOT confirmed THEN 'latest apply not confirmed (run fix06_confirm.sql)' END)) v(x)
+               (CASE WHEN unrestored_apply AND NOT confirmed AND apply_tx_ok THEN 'latest apply not confirmed (run fix06_confirm.sql)' END)) v(x)
              WHERE x IS NOT NULL) || current_setting('sam.fix06_reasons')::jsonb,
   'candidates', (SELECT jsonb_agg(jsonb_build_object(
                    'function', c, 'exists', f IS NOT NULL,

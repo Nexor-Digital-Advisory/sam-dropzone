@@ -20,7 +20,7 @@ DEFAULT_ACL = [{"grantee": "PUBLIC", "grantor": "sam_admin", "grantable": False,
                {"grantee": "sam_admin", "grantor": "sam_admin", "grantable": False, "privilege": "EXECUTE"}]
 READ = ["lo_open", "loread", "lo_get", "lo_lseek", "lo_tell", "lo_close", "lo_export"]
 LOCK = "pg_advisory_xact_lock(pg_catalog.hashtext('sam.fix06.lo_write_public'))"
-PINNED = "0793868732c96958776d80d39e90d17db1e6392127eab1007d34777ffec9a9d6"
+PINNED = "bdadd8f6d53601e72b44c16ecb5ea6d812071b9995676c46900c0deaab95d63f"
 TXRE = "'^[1-9][0-9]{0,17}$'"
 NODE_TREE_COLUMNS = ["pg_proc.proargdefaults", "pg_proc.prosqlbody", "pg_type.typdefaultbin", "pg_class.relpartbound", "pg_attrdef",
                      "pg_constraint", "pg_index", "pg_statistic_ext", "pg_rewrite", "pg_trigger", "pg_policy", "pg_partitioned_table",
@@ -86,12 +86,12 @@ def test_each_mutating_script_audits_and_changes_acls_in_one_block():
         blk = block(path, tag)
         assert "oms_private.append_audit(" in blk and "ON FUNCTION %s" in blk, path.name
         assert blk.index("IS DISTINCT FROM '" + PINNED + "'") < blk.index("oms_private.append_audit(") < blk.index("ON FUNCTION %s"), path.name
-        assert "EXECUTE 'SET LOCAL ROLE sam_oms_owner'" in blk and "EXECUTE 'RESET ROLE'" in blk, path.name
+        assert "SET LOCAL ROLE" not in blk and "EXECUTE 'RESET ROLE'" in blk, path.name     # helper runs as sam_admin
         assert "identity changed during the audit call" in blk, path.name
         # nothing after the audit call is read from session settings
         after = blk[blk.index("oms_private.append_audit("):]
         assert "current_setting('sam.fix06_" not in after.replace("current_setting('sam.fix06_waited_ms', true)", ""), path.name
-    assert "SET LOCAL ROLE sam_oms_owner;" not in body(APPLY) + body(ROLLBACK) + body(CONFIRM)   # never at top level
+    assert "SET LOCAL ROLE" not in raw(APPLY) + raw(ROLLBACK) + raw(CONFIRM)                     # no role switch at all
 
 
 def test_apply_event_loaded_once_and_locked():
@@ -106,6 +106,8 @@ def test_apply_event_loaded_once_and_locked():
     for marker in ("restores_event' = latest::text", "confirms_event' = latest::text"):
         assert marker in load
     assert load.count("(event_payload ->> 'txid')::bigint END > apply_tx") == 2     # markers strictly after the apply
+    assert load.count("coalesce(pg_catalog.txid_status((event_payload ->> 'txid')::bigint), 'committed') END = 'committed'") == 2
+    assert load.count("< pg_snapshot_xmax(pg_current_snapshot())::text::bigint") == 2   # never a future txid
 
 
 # ---------------------------------------------------------------- audit path pin
@@ -116,7 +118,7 @@ def test_audit_path_pin_identical_and_complete():
     for item in ("('oms_private', 'append_audit')", "('oms_private', 'check_text')", "('oms_private', 'assert_redacted_json')",
                  "('oms', 'reject_immutable_mutation')", "pg_get_functiondef(p.oid)", "FROM pg_trigger t",
                  "t.tgrelid = 'oms.audit_event'::regclass", "'rules'", "'defaults'", "'columns'", "'constraints'", "'rls'",
-                 "'owner'", "'secdef'", "'config'"):
+                 "'owner'", "'secdef'", "'config'", "'indexes'", "pg_get_indexdef(i.indexrelid)"):
         assert item in pin, item
     after = fragment(APPLY, "AFTER AUDIT CALL")
     assert after == fragment(CONFIRM, "AFTER AUDIT CALL") == fragment(ROLLBACK, "AFTER AUDIT CALL")
@@ -206,8 +208,8 @@ def test_confirmation_requires_a_committed_apply_and_waits():
     assert text.count("apply_tx = pg_catalog.txid_current() OR pg_catalog.txid_status(apply_tx) IS DISTINCT FROM 'committed'") == 2
     wait = block(CONFIRM, "wait")
     assert wait.index("txid_status") < wait.index("CREATE TEMP TABLE fix06_older")
-    assert "pg_stat_clear_snapshot()" in wait and "a.xact_start IS NOT NULL" in wait
-    assert "a.pid = o.pid AND a.backend_start = o.backend_start AND a.xact_start = o.xact_start" in wait
+    assert "l.locktype = 'virtualxid' AND l.granted" in wait and "a.backend_type = 'client backend'" in wait
+    assert "l.pid = o.pid AND l.virtualxid = o.virtualxid" in wait and "xact_start" not in wait
     assert "nothing changed, re-run the confirmation" in wait and "BETWEEN 1 AND 600" in text
     raw_text = raw(CONFIRM)
     assert raw_text.index("$wait$;") < raw_text.index("-- BEGIN CATALOG LOCKS") < raw_text.index("DO $decide$")
@@ -252,8 +254,11 @@ def test_verify_contract():
     assert "\nSELECT pg_catalog.set_config" not in text and "PERFORM set_config('sam.fix06_reasons'" in text
     applied = text[text.index("'status', CASE WHEN"):text.index("THEN 'applied'")]
     for cond in ("public_n = 0", "reach_n = 0", "lo_n = 0", "scan_n = 0", "NOT ambiguous", "payload_ok", "drift_n = 0",
-                 "apply_tx_ok", "unrestored_apply", "confirmed"):
+                 "unrestored_apply", "confirmed"):
         assert cond in applied, cond
+    assert "apply_tx_ok" not in applied            # applied rests on the confirmation; txid status may be discarded later
+    assert text.count("AND marker_tx_ok)") == 2 and "AS marker_tx_ok" in text
+    assert "'latest apply not confirmed (run fix06_confirm.sql)'" in text and "AND NOT confirmed AND apply_tx_ok THEN 'latest apply not confirmed" in text
     pending = text[text.index("THEN 'applied'"):text.index("THEN 'pending_confirmation'")]
     assert "apply_tx_ok" in pending and "scan_n" not in pending and "lo_n" not in pending
     assert "jsonb_typeof(x -> 'public_execute') IS DISTINCT FROM 'boolean'" in text
@@ -283,3 +288,11 @@ def test_independent_of_oms010_and_the_ledger(path):
 @pytest.mark.parametrize("path", ALL)
 def test_no_secrets(path):
     assert not re.search(r"(?i)password|BEGIN [A-Z ]*PRIVATE KEY|postgres(ql)?://", raw(path))
+
+
+def test_restore_events_record_the_prestate_acls():
+    rb = block(ROLLBACK, "rollback")
+    assert "'pre', ev -> 'pre'" in rb
+    decide = block(CONFIRM, "decide")
+    assert "'pre', CASE outcome WHEN 'confirmed' THEN NULL ELSE ev -> 'pre' END" in decide
+    assert decide.index("'pre', CASE outcome") < decide.index("p_full := p_min ||")   # also in the minimal fallback payload

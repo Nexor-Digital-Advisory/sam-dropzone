@@ -148,12 +148,20 @@ BEGIN
                   AND object_type = 'database_acl' AND event_payload ->> 'restores_event' = latest::text
                   AND event_payload ->> 'database' = current_database() AND event_payload ->> 'session_user' = 'sam_admin'
                   AND policy_ref IN ('fix06_revoke_public_lo_write_rollback.sql', 'fix06_confirm.sql')
-                  AND CASE WHEN event_payload ->> 'txid' ~ '^[1-9][0-9]{0,17}$' THEN (event_payload ->> 'txid')::bigint END > apply_tx);
+                  AND CASE WHEN event_payload ->> 'txid' ~ '^[1-9][0-9]{0,17}$' THEN (event_payload ->> 'txid')::bigint END > apply_tx
+                  -- the marker's own transaction must be a real, committed one (not in the future, not aborted)
+                  AND CASE WHEN event_payload ->> 'txid' ~ '^[1-9][0-9]{0,17}$'
+                            AND (event_payload ->> 'txid')::bigint < pg_snapshot_xmax(pg_current_snapshot())::text::bigint
+                           THEN coalesce(pg_catalog.txid_status((event_payload ->> 'txid')::bigint), 'committed') END = 'committed');
   v_confirmed := EXISTS (SELECT 1 FROM oms.audit_event WHERE event_type = 'large_object_write.public_confirmed'
                   AND object_type = 'database_acl' AND event_payload ->> 'confirms_event' = latest::text
                   AND event_payload ->> 'database' = current_database() AND event_payload ->> 'session_user' = 'sam_admin'
                   AND policy_ref = 'fix06_confirm.sql'
-                  AND CASE WHEN event_payload ->> 'txid' ~ '^[1-9][0-9]{0,17}$' THEN (event_payload ->> 'txid')::bigint END > apply_tx);
+                  AND CASE WHEN event_payload ->> 'txid' ~ '^[1-9][0-9]{0,17}$' THEN (event_payload ->> 'txid')::bigint END > apply_tx
+                  -- the marker's own transaction must be a real, committed one (not in the future, not aborted)
+                  AND CASE WHEN event_payload ->> 'txid' ~ '^[1-9][0-9]{0,17}$'
+                            AND (event_payload ->> 'txid')::bigint < pg_snapshot_xmax(pg_current_snapshot())::text::bigint
+                           THEN coalesce(pg_catalog.txid_status((event_payload ->> 'txid')::bigint), 'committed') END = 'committed');
   -- END APPLY EVENT LOAD
   IF v_restored THEN
     RAISE EXCEPTION 'FIX06: that apply was already rolled back (no replay)' USING ERRCODE = 'SAM02';
@@ -209,19 +217,22 @@ BEGIN
                          FROM pg_attribute a JOIN pg_type ty ON ty.oid = a.atttypid
                         WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped),
            'constraints', (SELECT jsonb_agg(k.conname || ':' || k.contype::text || ':' || pg_get_constraintdef(k.oid) ORDER BY k.conname)
-                             FROM pg_constraint k WHERE k.conrelid = c.oid))
-         FROM pg_class c WHERE c.oid = 'oms.audit_event'::regclass)))::text, 'UTF8')), 'hex') IS DISTINCT FROM '0793868732c96958776d80d39e90d17db1e6392127eab1007d34777ffec9a9d6' THEN
+                             FROM pg_constraint k WHERE k.conrelid = c.oid),
+           -- index expressions and predicates are evaluated by the helper's INSERT
+           'indexes', (SELECT jsonb_agg(pg_get_indexdef(i.indexrelid) ORDER BY pg_get_indexdef(i.indexrelid))
+                         FROM pg_index i WHERE i.indrelid = c.oid))
+         FROM pg_class c WHERE c.oid = 'oms.audit_event'::regclass)))::text, 'UTF8')), 'hex') IS DISTINCT FROM 'bdadd8f6d53601e72b44c16ecb5ea6d812071b9995676c46900c0deaab95d63f' THEN
     RAISE EXCEPTION 'FIX06: the audit code path (oms_private.append_audit, its callees, oms.audit_event triggers or definition) differs from the pinned one; refusing'
       USING ERRCODE = 'SAM02';
   END IF;
   -- END AUDIT PATH PIN
-  -- Record the restore first (immutable audit event, pinned helper, owner role), then change the ACLs.
-  EXECUTE 'SET LOCAL ROLE sam_oms_owner';
+  -- Record the restore first (immutable audit event, pinned helper called as sam_admin, no role switch), then change the ACLs.
   PERFORM oms_private.append_audit(pg_catalog.clock_timestamp(), v_actor, 'large_object_write.public_restored', 'database_acl', NULL,
     'FIX-06 rollback: PUBLIC EXECUTE restored on the large-object write functions revoked by the referenced apply',
     'fix06_revoke_public_lo_write_rollback.sql', NULL, v_evidence,
     pg_catalog.jsonb_build_object('database', current_database(), 'executed_by', session_user,
-      'txid', pg_catalog.txid_current()::text, 'restores_event', latest::text, 'restored', v_restore));
+      'txid', pg_catalog.txid_current()::text, 'restores_event', latest::text, 'restored', v_restore,
+      'pre', ev -> 'pre'));   -- the pre-state ACLs being restored
   -- BEGIN AFTER AUDIT CALL (identical in apply, confirm and rollback)
   EXECUTE 'RESET ROLE';
   EXECUTE 'SET LOCAL search_path TO pg_catalog, pg_temp';

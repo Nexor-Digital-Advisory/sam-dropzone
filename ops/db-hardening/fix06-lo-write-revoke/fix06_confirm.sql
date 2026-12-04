@@ -139,12 +139,20 @@ BEGIN
                   AND object_type = 'database_acl' AND event_payload ->> 'restores_event' = latest::text
                   AND event_payload ->> 'database' = current_database() AND event_payload ->> 'session_user' = 'sam_admin'
                   AND policy_ref IN ('fix06_revoke_public_lo_write_rollback.sql', 'fix06_confirm.sql')
-                  AND CASE WHEN event_payload ->> 'txid' ~ '^[1-9][0-9]{0,17}$' THEN (event_payload ->> 'txid')::bigint END > apply_tx);
+                  AND CASE WHEN event_payload ->> 'txid' ~ '^[1-9][0-9]{0,17}$' THEN (event_payload ->> 'txid')::bigint END > apply_tx
+                  -- the marker's own transaction must be a real, committed one (not in the future, not aborted)
+                  AND CASE WHEN event_payload ->> 'txid' ~ '^[1-9][0-9]{0,17}$'
+                            AND (event_payload ->> 'txid')::bigint < pg_snapshot_xmax(pg_current_snapshot())::text::bigint
+                           THEN coalesce(pg_catalog.txid_status((event_payload ->> 'txid')::bigint), 'committed') END = 'committed');
   v_confirmed := EXISTS (SELECT 1 FROM oms.audit_event WHERE event_type = 'large_object_write.public_confirmed'
                   AND object_type = 'database_acl' AND event_payload ->> 'confirms_event' = latest::text
                   AND event_payload ->> 'database' = current_database() AND event_payload ->> 'session_user' = 'sam_admin'
                   AND policy_ref = 'fix06_confirm.sql'
-                  AND CASE WHEN event_payload ->> 'txid' ~ '^[1-9][0-9]{0,17}$' THEN (event_payload ->> 'txid')::bigint END > apply_tx);
+                  AND CASE WHEN event_payload ->> 'txid' ~ '^[1-9][0-9]{0,17}$' THEN (event_payload ->> 'txid')::bigint END > apply_tx
+                  -- the marker's own transaction must be a real, committed one (not in the future, not aborted)
+                  AND CASE WHEN event_payload ->> 'txid' ~ '^[1-9][0-9]{0,17}$'
+                            AND (event_payload ->> 'txid')::bigint < pg_snapshot_xmax(pg_current_snapshot())::text::bigint
+                           THEN coalesce(pg_catalog.txid_status((event_payload ->> 'txid')::bigint), 'committed') END = 'committed');
   -- END APPLY EVENT LOAD
   IF v_restored THEN
     RAISE EXCEPTION 'FIX06: that apply was already rolled back; nothing to confirm' USING ERRCODE = 'SAM02';
@@ -161,17 +169,19 @@ BEGIN
   -- confirmation, hence possibly before the apply committed). Identity = pid + backend_start + xact_start.
   t0 := clock_timestamp();
   deadline := t0 + make_interval(secs => current_setting('sam.fix06_wait')::int);
+  -- Inventory by virtual transaction lock: every open transaction holds its own virtualxid lock, whether or not
+  -- activity tracking (track_activities) is enabled for its session; only client backends of this database count.
   CREATE TEMP TABLE fix06_older ON COMMIT DROP AS
-    SELECT a.pid, a.backend_start, a.xact_start FROM pg_stat_activity a
-     WHERE a.datname = current_database() AND a.pid <> pg_backend_pid() AND a.xact_start IS NOT NULL;
+    SELECT l.pid, l.virtualxid FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid
+     WHERE l.locktype = 'virtualxid' AND l.granted AND l.pid <> pg_backend_pid()
+       AND a.datname = current_database() AND a.backend_type = 'client backend';
   LOOP
-    PERFORM pg_stat_clear_snapshot();
-    EXIT WHEN NOT EXISTS (SELECT 1 FROM fix06_older o JOIN pg_stat_activity a
-                            ON a.pid = o.pid AND a.backend_start = o.backend_start AND a.xact_start = o.xact_start);
+    EXIT WHEN NOT EXISTS (SELECT 1 FROM fix06_older o JOIN pg_locks l
+                            ON l.locktype = 'virtualxid' AND l.granted AND l.pid = o.pid AND l.virtualxid = o.virtualxid);
     IF clock_timestamp() > deadline THEN
       RAISE EXCEPTION 'FIX06: % transaction(s) older than the confirmation still open after % s; nothing changed, re-run the confirmation',
-        (SELECT count(*) FROM fix06_older o JOIN pg_stat_activity a
-            ON a.pid = o.pid AND a.backend_start = o.backend_start AND a.xact_start = o.xact_start),
+        (SELECT count(*) FROM fix06_older o JOIN pg_locks l
+            ON l.locktype = 'virtualxid' AND l.granted AND l.pid = o.pid AND l.virtualxid = o.virtualxid),
         current_setting('sam.fix06_wait') USING ERRCODE = 'SAM02';
     END IF;
     PERFORM pg_sleep(0.2);
@@ -269,12 +279,20 @@ BEGIN
                   AND object_type = 'database_acl' AND event_payload ->> 'restores_event' = latest::text
                   AND event_payload ->> 'database' = current_database() AND event_payload ->> 'session_user' = 'sam_admin'
                   AND policy_ref IN ('fix06_revoke_public_lo_write_rollback.sql', 'fix06_confirm.sql')
-                  AND CASE WHEN event_payload ->> 'txid' ~ '^[1-9][0-9]{0,17}$' THEN (event_payload ->> 'txid')::bigint END > apply_tx);
+                  AND CASE WHEN event_payload ->> 'txid' ~ '^[1-9][0-9]{0,17}$' THEN (event_payload ->> 'txid')::bigint END > apply_tx
+                  -- the marker's own transaction must be a real, committed one (not in the future, not aborted)
+                  AND CASE WHEN event_payload ->> 'txid' ~ '^[1-9][0-9]{0,17}$'
+                            AND (event_payload ->> 'txid')::bigint < pg_snapshot_xmax(pg_current_snapshot())::text::bigint
+                           THEN coalesce(pg_catalog.txid_status((event_payload ->> 'txid')::bigint), 'committed') END = 'committed');
   v_confirmed := EXISTS (SELECT 1 FROM oms.audit_event WHERE event_type = 'large_object_write.public_confirmed'
                   AND object_type = 'database_acl' AND event_payload ->> 'confirms_event' = latest::text
                   AND event_payload ->> 'database' = current_database() AND event_payload ->> 'session_user' = 'sam_admin'
                   AND policy_ref = 'fix06_confirm.sql'
-                  AND CASE WHEN event_payload ->> 'txid' ~ '^[1-9][0-9]{0,17}$' THEN (event_payload ->> 'txid')::bigint END > apply_tx);
+                  AND CASE WHEN event_payload ->> 'txid' ~ '^[1-9][0-9]{0,17}$' THEN (event_payload ->> 'txid')::bigint END > apply_tx
+                  -- the marker's own transaction must be a real, committed one (not in the future, not aborted)
+                  AND CASE WHEN event_payload ->> 'txid' ~ '^[1-9][0-9]{0,17}$'
+                            AND (event_payload ->> 'txid')::bigint < pg_snapshot_xmax(pg_current_snapshot())::text::bigint
+                           THEN coalesce(pg_catalog.txid_status((event_payload ->> 'txid')::bigint), 'committed') END = 'committed');
   -- END APPLY EVENT LOAD
   IF v_restored THEN
     RAISE EXCEPTION 'FIX06: that apply was already rolled back; nothing to confirm' USING ERRCODE = 'SAM02';
@@ -421,8 +439,11 @@ BEGIN
                          FROM pg_attribute a JOIN pg_type ty ON ty.oid = a.atttypid
                         WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped),
            'constraints', (SELECT jsonb_agg(k.conname || ':' || k.contype::text || ':' || pg_get_constraintdef(k.oid) ORDER BY k.conname)
-                             FROM pg_constraint k WHERE k.conrelid = c.oid))
-         FROM pg_class c WHERE c.oid = 'oms.audit_event'::regclass)))::text, 'UTF8')), 'hex') IS DISTINCT FROM '0793868732c96958776d80d39e90d17db1e6392127eab1007d34777ffec9a9d6' THEN
+                             FROM pg_constraint k WHERE k.conrelid = c.oid),
+           -- index expressions and predicates are evaluated by the helper's INSERT
+           'indexes', (SELECT jsonb_agg(pg_get_indexdef(i.indexrelid) ORDER BY pg_get_indexdef(i.indexrelid))
+                         FROM pg_index i WHERE i.indrelid = c.oid))
+         FROM pg_class c WHERE c.oid = 'oms.audit_event'::regclass)))::text, 'UTF8')), 'hex') IS DISTINCT FROM 'bdadd8f6d53601e72b44c16ecb5ea6d812071b9995676c46900c0deaab95d63f' THEN
     RAISE EXCEPTION 'FIX06: the audit code path (oms_private.append_audit, its callees, oms.audit_event triggers or definition) differs from the pinned one; refusing'
       USING ERRCODE = 'SAM02';
   END IF;
@@ -435,17 +456,16 @@ BEGIN
   p_min := jsonb_build_object('database', current_database(), 'executed_by', session_user, 'txid', pg_catalog.txid_current()::text,
              'outcome', outcome, CASE outcome WHEN 'confirmed' THEN 'confirms_event' ELSE 'restores_event' END, latest::text,
              'restored', CASE outcome WHEN 'confirmed' THEN NULL ELSE v_restore END,
+             'pre', CASE outcome WHEN 'confirmed' THEN NULL ELSE ev -> 'pre' END,   -- pre-state ACLs being restored
              'reason_count', cardinality(reasons), 'large_object_count', lo_n,
              'waited_ms', coalesce(current_setting('sam.fix06_waited_ms', true), '0')::bigint);
   p_full := p_min || jsonb_build_object(
     'reasons', (SELECT coalesce(jsonb_agg(left(r, 160) ORDER BY ord), '[]'::jsonb) FROM unnest(reasons) WITH ORDINALITY t(r, ord) WHERE ord <= 10),
     'large_objects', (SELECT coalesce(jsonb_agg(x ORDER BY ord), '[]'::jsonb) FROM jsonb_array_elements(lo) WITH ORDINALITY t(x, ord) WHERE ord <= 10));
   BEGIN
-    EXECUTE 'SET LOCAL ROLE sam_oms_owner';
     PERFORM oms_private.append_audit(pg_catalog.clock_timestamp(), v_actor, etype, 'database_acl', NULL, why, 'fix06_confirm.sql', NULL,
       v_evidence, p_full);
   EXCEPTION WHEN SQLSTATE 'SAM03' THEN   -- audit-helper rejections only; lock timeouts and other errors abort
-    EXECUTE 'SET LOCAL ROLE sam_oms_owner';
     PERFORM oms_private.append_audit(pg_catalog.clock_timestamp(), v_actor, etype, 'database_acl', NULL, why, 'fix06_confirm.sql', NULL,
       v_evidence, p_min || jsonb_build_object('diagnostics', 'truncated: full payload rejected by the audit helper'));
   END;

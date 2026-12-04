@@ -280,15 +280,17 @@ BEGIN
                          FROM pg_attribute a JOIN pg_type ty ON ty.oid = a.atttypid
                         WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped),
            'constraints', (SELECT jsonb_agg(k.conname || ':' || k.contype::text || ':' || pg_get_constraintdef(k.oid) ORDER BY k.conname)
-                             FROM pg_constraint k WHERE k.conrelid = c.oid))
-         FROM pg_class c WHERE c.oid = 'oms.audit_event'::regclass)))::text, 'UTF8')), 'hex') IS DISTINCT FROM '0793868732c96958776d80d39e90d17db1e6392127eab1007d34777ffec9a9d6' THEN
+                             FROM pg_constraint k WHERE k.conrelid = c.oid),
+           -- index expressions and predicates are evaluated by the helper's INSERT
+           'indexes', (SELECT jsonb_agg(pg_get_indexdef(i.indexrelid) ORDER BY pg_get_indexdef(i.indexrelid))
+                         FROM pg_index i WHERE i.indrelid = c.oid))
+         FROM pg_class c WHERE c.oid = 'oms.audit_event'::regclass)))::text, 'UTF8')), 'hex') IS DISTINCT FROM 'bdadd8f6d53601e72b44c16ecb5ea6d812071b9995676c46900c0deaab95d63f' THEN
     RAISE EXCEPTION 'FIX06: the audit code path (oms_private.append_audit, its callees, oms.audit_event triggers or definition) differs from the pinned one; refusing'
       USING ERRCODE = 'SAM02';
   END IF;
   -- END AUDIT PATH PIN
-  -- Record the change first (immutable audit event, pinned helper, owner role), then revoke. Everything below uses the
+  -- Record the change first (immutable audit event, pinned helper called as sam_admin, no role switch), then revoke. Everything below uses the
   -- local pre/tgt computed above and the literal policy; no session setting is trusted after the audit call.
-  EXECUTE 'SET LOCAL ROLE sam_oms_owner';
   PERFORM oms_private.append_audit(pg_catalog.clock_timestamp(), v_actor, 'large_object_write.public_revoked', 'database_acl', NULL,
     'FIX-06: EXECUTE revoked from PUBLIC on the large-object write functions PUBLIC could execute',
     'fix06_revoke_public_lo_write.sql', NULL, v_evidence,

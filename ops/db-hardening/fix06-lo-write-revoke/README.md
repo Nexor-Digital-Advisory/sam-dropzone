@@ -131,8 +131,9 @@ routines, such as a view, can also add a caller while the apply runs.
 
 0. It requires the apply to have committed in an earlier transaction: the apply's `txid` must differ from its own,
    and `txid_status` must report it as committed.
-1. It waits for every other transaction of the database that was open when the confirmation started. It identifies
-   each one by `pid`, `backend_start` and `xact_start`, and refreshes `pg_stat_activity` each time. Since the apply
+1. It waits for every other transaction of the database that was open when the confirmation started. It inventories
+   their virtual-transaction locks (`virtualxid`, client backends of this database) rather than
+   `pg_stat_activity.xact_start`, so a session with `track_activities=off` is also waited for (FIX-06g). Since the apply
    had already committed, this covers every statement that could have passed the old check. If those transactions
    do not end within `confirm_wait_seconds` (1–600), nothing changes and the confirmation fails; it can be re-run.
 2. Under the same catalog SHARE locks as the apply, it re-checks that no large object exists and re-runs the full
@@ -186,12 +187,15 @@ superuser can change that code. Even so, the scripts no longer trust anything th
   - `append_audit`, `check_text`, `assert_redacted_json` and `oms.reject_immutable_mutation`: owner, SECURITY
     DEFINER flag, configuration, language and `pg_get_functiondef`;
   - the trigger set on `oms.audit_event`;
-  - its rules, column defaults, columns, constraints, owner and RLS flags.
+  - its rules, column defaults, columns, constraints, index definitions (expressions and predicates are evaluated
+    during the INSERT), owner and RLS flags.
 
   The catalogs involved are SHARE-locked until commit, so the definitions cannot change between this check and the
-  call. Any difference refuses the run with no change. Pinned value: `0793868732c9…a9d6`, computed read-only on live.
-- **After the call:** the scripts run `RESET ROLE`, reset `search_path` and re-check that `session_user` and
-  `current_user` are `sam_admin`.
+  call. Any difference refuses the run with no change. Pinned value: `bdadd8f6d536…d63f`, computed read-only on live.
+- **No role switch (FIX-06g):** the helper is called directly as `sam_admin`, with no `SET ROLE`; the pinned
+  definition is what makes the call safe.
+- **After the call:** the scripts run `RESET ROLE` (defensively), reset `search_path` and re-check that
+  `session_user` and `current_user` are `sam_admin`.
 
 If the audit helper is changed legitimately in the future, the pinned value must be re-reviewed and updated.
 
@@ -238,7 +242,13 @@ Restore and confirmation markers are validated identically in the confirmation, 
 | M3 | event provenance and markers | **Mitigated** | Events are filtered by the helper-written `session_user` and by `policy_ref`; markers by database and txid, identically on every path. Residual: the `oms.audit_event` owner (`sam_oms_owner`), or a superuser, can still insert rows directly. With the restorable contract, such a row can at worst block or trigger a restore to the PostgreSQL default ACL; it can never grant anything else. |
 | M4 | txid ordering after a cross-cluster logical restore | Documented | The old txids are not comparable with new ones. Recovery is a manual, human-approved decision based on `fix06_verify.sql`. |
 | M5 | txid validation, ties, leading zeros | **Closed** | `^[1-9][0-9]{0,17}$` everywhere, and a tie is refused (confirmation, rollback) or reported (verifier). |
-| M6 | verifier: snapshot, payload, pending status | **Closed** (snapshot: Mitigated) | One REPEATABLE READ snapshot for all catalog queries. `has_function_privilege` and name resolution still go through the catalog caches, so a concurrent ACL or role change can make reachability disagree with the reported ACLs within one run; re-run the verifier. The payload is validated against the same contract as the confirmation and the rollback, and malformed values give `inconsistent`, never an error. Any unconfirmed apply is `pending_confirmation`, with its conditions listed. |
+| M11 | expression/partial indexes of `oms.audit_event` outside the pin | **Closed** | The index definitions are part of the pinned document. |
+| M12 | helper executed under `SET LOCAL ROLE sam_oms_owner` | **Closed** | No role switch; the helper runs as `sam_admin` after the pin check. |
+| M13 | forged lifecycle markers with a newer txid | **Mitigated** | A marker counts only if its own txid is canonical, after the apply's, below the snapshot's xmax (not in the future) and committed (or older than the retained transaction status). Residual: `sam_oms_owner` (0 members) or a superuser can still insert a marker that names a real, committed, later txid. That can make the verifier report `applied` without a real confirmation, or make the confirmation refuse as already done; it can never change an ACL. |
+| M14 | transactions invisible to `pg_stat_activity` (`track_activities=off`) | **Closed** | The confirmation waits on `virtualxid` locks. |
+| M15 | `applied` depending on the apply's transaction status | **Closed** | `applied` rests on the recorded, txid-checked confirmation. The apply's transaction status is required only while confirmation is pending. |
+| M16 | restore events without the pre-state ACLs | **Closed** | `public_restored` events from the rollback and from a failed confirmation record the `pre` ACLs, including in the minimal fallback payload. |
+| M6 | verifier: snapshot, payload, pending status | **Closed** (snapshot: Mitigated) | One REPEATABLE READ snapshot for all catalog queries. `has_function_privilege` and name resolution still go through the catalog caches, so a concurrent ACL or role change can make reachability disagree with the reported ACLs within one run; re-run the verifier. The payload is validated against the same contract as the confirmation and the rollback, and malformed values give `inconsistent`, never an error. `pending_confirmation` is reported only for a valid, drift-free apply whose transaction is committed and verifiable. Otherwise the result is `inconsistent`, with the reason and no advice to run the confirmation. |
 | — | scan exclusion by schema name | **Closed** | Exclusion by bootstrap OID. |
 | L1 | `DROP OWNED` | Accepted | Only affects existing objects. The apply refuses when one exists, and the confirmation restores if one appears. |
 | L2 | verifier after a rollback to a partial baseline | Accepted | Reports `inconsistent`. Live has the full baseline (8/8). |
@@ -253,23 +263,22 @@ function.
 ## Validation on a clone of live
 
 The clone runs with `--network none`, on tmpfs, with `sam_admin` as the bootstrap superuser, as on live. Result:
-`fix06f-clone.log`, 119 PASS / 0 FAIL.
+`fix06g-clone.log`, 127 PASS / 0 FAIL.
 
-New in FIX-06f:
+New in FIX-06g:
 
-- **PIN1–PIN4:** the apply refuses when the audit helper is altered (a body that tries to change the policy
-  setting), when a callee is altered, when a trigger is added on `oms.audit_event`, or when a column default changes.
-  **PIN5:** after those refusals there is no ACL change and no event.
-- **K10:** with a callee altered, the pin also stops the confirmation and the rollback. Once the definition is back,
-  the confirmation succeeds.
-- **M5:** a restore marker older than the apply is ignored.
-- **M6:** a non-boolean `public_execute` is refused by the rollback and by the confirmation, and the verifier
-  rejects the same payload.
-- **M7:** an apply event with a txid that cannot be confirmed makes the verifier report `inconsistent`, not
-  `pending_confirmation`, and the confirmation refuses it.
+- **PIN6:** an expression index added on `oms.audit_event` is refused by the pin.
+- **RB4b, K2e:** both restore events, from the rollback and from a failed confirmation, record the 10 pre-state ACL
+  entries.
+- **RB4c:** events are written by the helper in the `sam_admin` session, with no role switch.
+- **K11:** this case checks the waiting and the markers.
+  - A confirmation marker with a future txid is ignored, so the status stays `pending_confirmation`.
+  - An open transaction in a session with `track_activities=off` does not appear in `pg_stat_activity` (0 visible),
+    yet the confirmation waits for it, times out with no change, and confirms once it ends.
+- **M7:** for an apply that cannot be confirmed, the verifier no longer advises running the confirmation.
 
-Every earlier check (N1–N24, R1, A0a–A11, K0–K9, L1, V1–V3, P1–P2, H1–H2, M3–M4, F1–F5, concurrency, dump/restore)
-still passes.
+Every earlier check still passes: PIN1–PIN5, N1–N24, R1, A0a–A11, K0–K10, L1, V1–V3, P1–P2, H1–H2, M3–M7, F1–F5,
+concurrency and dump/restore.
 
-Static contract tests: `test_fix06_sql_contract.py`, 32 tests, rewritten for the FIX-06f contract. They detect 10
-targeted mutations of the FIX-06f changes.
+Static contract tests: `test_fix06_sql_contract.py`, 33 tests. They detect 7 targeted mutations of the FIX-06g
+changes.
