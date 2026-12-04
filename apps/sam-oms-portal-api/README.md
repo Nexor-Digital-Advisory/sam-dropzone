@@ -1,44 +1,56 @@
-# sam-oms-portal-api (P6-01, increment 1: read-only)
+# sam-oms-portal-api — P6-01 increment 2 (read API, review proposal)
 
-Server-side, read-only API for the SAM OMS portal. Status: **review candidate,
-not deployed**. No HTTP listener, DB driver, connection string or systemd unit
-is included yet.
+Status: **proposal for review. Not deployed. No migration applied. No package
+installed globally. No live OMS used.** All tests use fakes.
 
-## Endpoints (GET only)
+## What this increment adds
 
-| Path | Query (closed allowlist) | Returns |
+| Area | Module | Behaviour |
 |---|---|---|
-| `/api/v1/session` | none | `authenticated`, `authorized_workspace_count`, `provenance` |
-| `/api/v1/projects` | `limit` (1-200, default 50), `cursor` | `items[]` (id, workspace_id, code, name, status, priority, target_date, updated_at), `next_cursor`, `provenance` |
-| `/api/v1/tasks` | `limit`, `cursor`, `project_id` | `items[]` (id, workspace_id, project_id, code, title, status, priority, work_type, target_at, updated_at), `next_cursor`, `provenance` |
+| PostgreSQL driver | `pg.py` | psycopg 3 behind an injected connect factory (lazy import, project `.venv` only). The connection user must equal the expected `sam_login_*` login. Errors become `RepositoryUnavailable(sqlstate)`; driver text, hosts and passwords are never chained. |
+| Read-only transaction | `pg.py` | Per request: `BEGIN` → `SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY` → `set_config(statement_timeout 3000ms, lock_timeout 1000ms, idle_in_transaction_session_timeout 5000ms, local)` → queries → `ROLLBACK` (always) → close. Never `COMMIT`. |
+| OMS reads | `repository.py`, `sql/*.sql` | Only through the proposed SECURITY DEFINER functions `oms.portal_*`; scope recomputed in OMS from the session's human id. |
+| Migration proposal | `sql/proposed/oms_010_portal_read_api.sql` | Draft fragment after OMS-009: `sam_portal_reader` (NOLOGIN) + `sam_login_portal_reader` (read-only defaults and the three timeouts), 4 read functions + caller guard, owner `sam_oms_owner`, `REVOKE ALL FROM PUBLIC`, EXECUTE-only grants. **Do not apply.** |
+| API | `api.py` | One transaction per authenticated request; anonymous/expired/forged sessions and bad inputs never touch OMS. portal.v1 `provenance`, `pagination` (`updated_at_desc_id_asc`) and `errorResponse`. |
+| Listener | `http_server.py` | stdlib `ThreadingHTTPServer`; Unix socket (0660) or literal loopback IP only; GET only (405 + `Allow: GET`); any body → 413; outside `/api/v1/` → 404; bounded concurrency → 503; security headers; access log without query, cookies or headers. |
+| Cookies | `http_server.py` | `sam_portal_session=…; Path=/api; Max-Age=<ttl>; HttpOnly; Secure; SameSite=Strict`, set only by the single-use activation exchange. |
+| Sessions | `session_store.py` | `SqliteSessionStore`: file 0600 (refuses group/other bits), digests only, survives restarts, expiry, revoke, revoke-by-principal, purge; single-use activation codes (5 min). `MemorySessionStore` for tests. |
+| Operator issuer | `issue_session.py` | Host-only CLI, not exposed over HTTP. Prints the code only to a TTY; appends a JSON audit line (0600) without the code. |
+| Config | `config.py` | Environment, no secrets. Refuses non-loopback binds, socket+port together, non-`sam_login_*` users, out-of-range timeouts. `SAM_PORTAL_DB_PASSWORD` is read once and removed from `os.environ`. |
+| Deploy drafts | `deploy/*.example*` | BSM policy `portal-api` (service staging pattern, placeholders only) and a hardened systemd unit. **Not installed.** |
 
-Errors: `{"error":{"code","message"}}` with fixed text only.
-400 bad_request · 401 unauthenticated · 404 not_found (also used for
-out-of-scope objects) · 405 method_not_allowed · 503 oms_unavailable.
-Empty scope returns 200 with `items: []`; unreadable OMS returns 503.
+## HTTP contract
 
-## Security properties implemented
+| Method/path | Query | Result |
+|---|---|---|
+| `GET /api/v1/session` | none | `authenticated`, `authorized_workspace_count`, `provenance` |
+| `GET /api/v1/projects` | `limit` 1–200 (default 50), `cursor` ≤512 | `items[]`, `pagination`, `provenance` |
+| `GET /api/v1/tasks` | `limit`, `cursor`, `project_id` | same; out-of-scope project = 404 like a missing one |
+| `GET /api/v1/session/activate` | `code` only | sets the session cookie once; invalid/used/expired → 401 |
 
-- Identity only from an opaque server-side session cookie (`sam_portal_session`);
-  the store keeps only SHA-256 digests; expired sessions are rejected before OMS
-  is touched.
-- Workspace scope derived server-side from `oms.workspace_membership` (same
-  rule as `apps/sam-oms-portal-adapter/snapshot.sql`). `workspace_id`,
-  `human_id`, `role`, `approval` and other unknown params are rejected (400).
-- Every object query is filtered by the server-computed workspace list.
-- SQL is SELECT-only and parameterized (static test).
-- Driver errors are mapped to 503 without echoing messages.
+Errors (portal.v1 `errorResponse`): 400/405/413 `invalid_request`, 401 `unauthenticated`, 404 `not_found`, 503 `unavailable` (retryable).
 
-## OMS objects used (verified against reference/oms/baseline_schema.sql, not live)
-
-Tables: `oms.workspace`, `oms.workspace_membership`, `oms.principal`,
-`oms.role_definition`, `oms.project`, `oms.work_item`. No OMS function exposes
-scoped project/task listings, so reads are direct SELECTs.
+Provenance of every read: `source=postgresql:oms`, `mode=live`, `authorization=server_authorized_scope`, `observed_at=statement_timestamp()`, `read_only=true`.
 
 ## Tests
 
     .venv/bin/pytest -q apps/sam-oms-portal-api
 
+No database, network or driver is needed; the listener tests bind an ephemeral loopback port and a temporary Unix socket.
+
+## Deployment blockers (not resolved here)
+
+1. **`localhost:5432` does not exist on the host.** `sam-postgres` publishes no host port; the host reaches it only at `172.18.0.2:5432` via the `sam-private` bridge. `sam-controller.service` uses `localhost:5432` and cannot connect as configured. This blocks real connections (portal and controller), not development. Do not change DNS/hosts as a shortcut.
+2. OMS 010 proposal: review, disposable-cluster test and approval before any apply.
+3. BSM: create the `sam_login_portal_reader` secret; install `portal-api` policy; add `portal-api` to `secrets-manifest.json` and to `sam-stage-service-secrets.py` SPECS.
+4. Service user `sam-portal-api`, code under `/opt/sam/portal-api`, `.venv` with `requirements.txt`.
+5. Tailscale: a tailnet-only `tailscale serve` route to the socket or loopback port (confirm the socket target is supported; otherwise use loopback TCP).
+6. Operator snapshot test of PR5: first real OMS use, after 1–5.
+
+## Not yet aligned with portal.v1 (increment 3)
+
+`counts`, `truncated`, `resource`, `generated_at` and the project/task item schemas are not yet produced in the contract's exact shape; responses must be validated with `contracts/portal/v1/validate_contract.py` once the API branch includes the pinned contract (`d5492fd`).
+
 ## Rollback
 
-Code-only, not deployed: delete `apps/sam-oms-portal-api/` or revert the commit.
+Code-only and not deployed: revert the commit or delete the branch.

@@ -1,0 +1,12 @@
+{
+  "_comment": "DRAFT, NOT INSTALLED. Target: /etc/sam/secret-policies/portal-api.json (root 0600). Same pattern as opencode.json: the launcher stages secrets into /run/sam-secrets/portal-api.env (tmpfs) for the service. Requires: a BSM secret holding the sam_login_portal_reader password, an entry 'portal-api' in /etc/sam/secrets-manifest.json and in the SPECS of /usr/local/libexec/sam-stage-service-secrets.py (uid/gid of the sam-portal-api user). Placeholders must be replaced by the human operator; this file carries no secret value.",
+  "project_id": "<BSM project id approved for portal-api>",
+  "secrets": {
+    "SAM_PORTAL_DB_PASSWORD": "<BSM secret UUID for the sam_login_portal_reader password>"
+  },
+  "command": [
+    "/usr/bin/python3",
+    "/usr/local/libexec/sam-stage-service-secrets.py",
+    "portal-api"
+  ]
+}
