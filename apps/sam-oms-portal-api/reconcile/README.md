@@ -51,3 +51,18 @@ The change keeps 007/008 behaviour unchanged and adds:
 The delta profile and capture were exercised in the disposable PostgreSQL 16.16 run documented in Notion
 (R08: pass on applied 010, detects an EXECUTE grant to PUBLIC, passes again after revert; R11b after a full
 rollback and re-apply). Unit tests: `tests/test_reconcile_oms010.py`.
+
+## Delta v2 (after the Codex CHANGES review of 8064c49)
+
+- **Function attributes:** each portal function's capture record must have exactly the expected keys. Every
+  semantic attribute is pinned per function: strict, leakproof, volatility, parallel, kind, language, cost,
+  rows, retset, result, arguments with defaults, config, owner, schema and definer. A STRICT
+  `portal_list_projects` (which would answer empty first pages) is now a failure, not a pass.
+- **Role settings:** `pg_db_role_setting` rows of both portal roles are captured. Only the four cluster-wide
+  login defaults are allowed: no per-database override for the login and no settings on the group.
+  `ALTER ROLE ALL IN DATABASE` (setrole=0) is out of scope, because role-specific settings take precedence;
+  the round-5 probe T10 proves it.
+- **Database CONNECT:** the live database grants CONNECT to named groups only, so 010a grants CONNECT on the
+  current database to `sam_portal_reader`, as the database owner `sam_oms_owner`. The delta requires exactly that
+  ACL entry, login CONNECT, and no CREATE. The core captures do not include `datacl`, so the core view is unaffected.
+- **Missing capture keys:** any missing capture key fails closed.

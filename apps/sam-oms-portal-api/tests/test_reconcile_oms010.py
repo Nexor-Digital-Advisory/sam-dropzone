@@ -38,13 +38,14 @@ def good_portal():
             owner = API
             acl = [{"grantee": API, "grantor": API, "privilege": "EXECUTE", "grantable": False},
                    {"grantee": GROUP, "grantor": API, "privilege": "EXECUTE", "grantable": False}]
-        functions.append({"signature": sig, "schema": sig.split(".")[0], "owner": owner, "definer": True,
-                          "volatility": "s", "config": ["search_path=pg_catalog, pg_temp"], "body_sha256": body,
-                          "acl": acl})
+        functions.append(dict(delta.EXPECTED_ATTRIBUTES[sig], signature=sig, body_sha256=body, acl=acl))
     flags = {"super": False, "createdb": False, "createrole": False, "replication": False, "bypassrls": False}
     return {"session_user": "sam_verify", "versions": list(delta.VERSIONS_010), "portal_functions": functions,
             "portal_roles": [dict(name=LOGIN, login=True, inherit=True, config=list(delta.EXPECTED_LOGIN_CONFIG), **flags),
                              dict(name=GROUP, login=False, inherit=True, config=[], **flags)],
+            "portal_role_settings": [{"role": LOGIN, "database": None, "settings": list(delta.EXPECTED_LOGIN_CONFIG)}],
+            "reader_database": {"login_connect": True, "create": False,
+                                "acl": [{"grantee": GROUP, "grantor": OWNER, "privilege": "CONNECT", "grantable": False}]},
             "portal_memberships": [{"role": GROUP, "member": LOGIN, "inherit": True, "set": False, "admin": False}],
             "reader_schema_usage": {"oms": True, "oms_private": False}, "reader_table_grants": 0,
             "api_owner_create": {"oms": False, "oms_private": False}}
@@ -60,7 +61,7 @@ def test_body_pins_match_the_migration_sql():
 
 def test_good_snapshot_passes():
     result = delta.evaluate(good_portal())
-    assert result == {"profile": "oms010_portal_delta", "profile_version": 1, "reference_sha256": None,
+    assert result == {"profile": "oms010_portal_delta", "profile_version": 2, "reference_sha256": None,
                       "passed": True, "errors": []}
 
 
@@ -107,6 +108,99 @@ def test_each_deviation_is_reported(path, value, prefix):
     assert not result["passed"]
     assert any(e.startswith(prefix) for e in result["errors"]), result["errors"]
     assert all(e.startswith("Portal") for e in result["errors"])
+
+
+LIST_PROJECTS = 2   # index of oms.portal_list_projects in EXPECTED_FUNCTIONS order
+
+
+@pytest.mark.parametrize("key,value", [
+    ("strict", True), ("volatility", "v"), ("volatility", "i"), ("leakproof", True), ("parallel", "s"),
+    ("cost", 1), ("cost", "100"), ("rows", 5), ("retset", "TOGGLE"), ("kind", "p"), ("language", "sql"),
+    ("result", "SETOF record"), ("arguments", "p_human_id uuid, p_after_ts timestamp with time zone DEFAULT NULL, "
+                                              "p_after_id uuid, p_limit integer"),
+    ("config", ["search_path=pg_catalog, pg_temp", "work_mem=64MB"]), ("definer", 1), ("schema", "TOGGLE"),
+])
+def test_every_function_attribute_drift_fails(key, value):
+    for index in range(5):
+        snap = good_portal()
+        current = snap["portal_functions"][index][key]
+        new = value
+        if value == "TOGGLE":   # always a real change relative to this function's pinned value
+            new = (not current) if isinstance(current, bool) else ("oms" if current == "oms_private" else "oms_private")
+        snap["portal_functions"][index][key] = new
+        errors = delta.evaluate(snap)["errors"]
+        assert any(e.startswith("Portal function attributes differ") for e in errors), (key, new, index)
+
+
+@pytest.mark.parametrize("key", sorted(delta.FUNCTION_KEYS - {"signature"}))
+def test_missing_function_key_fails_closed(key):
+    snap = good_portal()
+    del snap["portal_functions"][LIST_PROJECTS][key]
+    assert not delta.evaluate(snap)["passed"]
+
+
+def test_extra_function_key_fails_closed():
+    snap = good_portal()
+    snap["portal_functions"][LIST_PROJECTS]["new_attribute"] = 1
+    assert not delta.evaluate(snap)["passed"]
+
+
+def test_strict_list_projects_is_not_a_false_pass():
+    """Codex finding reconcile_false_pass: a STRICT portal_list_projects would answer NULL-cursor first pages empty."""
+    snap = good_portal()
+    snap["portal_functions"][LIST_PROJECTS]["strict"] = True
+    result = delta.evaluate(snap)
+    assert result["passed"] is False and len(result["errors"]) == 1
+
+
+@pytest.mark.parametrize("settings,prefix", [
+    ([], "Portal reader login config differs"),
+    (None, "Portal capture lacks portal_role_settings"),
+    ([{"role": LOGIN, "database": None, "settings": list(delta.EXPECTED_LOGIN_CONFIG)},
+      {"role": LOGIN, "database": "sam_operational", "settings": ["statement_timeout=0"]}], "Portal reader login config differs"),
+    ([{"role": LOGIN, "database": None, "settings": list(delta.EXPECTED_LOGIN_CONFIG)},
+      {"role": GROUP, "database": None, "settings": ["statement_timeout=0"]}], "Portal reader group missing or not as intended"),
+    ([{"role": LOGIN, "database": None, "settings": list(delta.EXPECTED_LOGIN_CONFIG) + ["work_mem=1GB"]}],
+     "Portal reader login config differs"),
+])
+def test_role_settings_including_per_database_overrides(settings, prefix):
+    snap = good_portal()
+    if settings is None:
+        del snap["portal_role_settings"]
+    else:
+        snap["portal_role_settings"] = settings
+    errors = delta.evaluate(snap)["errors"]
+    assert any(e.startswith(prefix) for e in errors), errors
+
+
+@pytest.mark.parametrize("database", [
+    None, {"login_connect": False, "create": False, "acl": good_portal()["reader_database"]["acl"]},
+    {"login_connect": True, "create": True, "acl": good_portal()["reader_database"]["acl"]},
+    {"login_connect": True, "create": False, "acl": []},
+    {"login_connect": True, "create": False, "acl": good_portal()["reader_database"]["acl"] +
+     [{"grantee": LOGIN, "grantor": "sam_admin", "privilege": "CONNECT", "grantable": False}]},
+    {"login_connect": True, "create": False,
+     "acl": [{"grantee": GROUP, "grantor": "sam_admin", "privilege": "CONNECT", "grantable": False}]},
+])
+def test_database_privileges(database):
+    snap = good_portal()
+    snap["reader_database"] = database
+    assert any(e.startswith("Portal reader database privileges differ") for e in delta.evaluate(snap)["errors"])
+
+
+def test_attributes_rederived_from_the_migration_sql():
+    sql = MIGRATION.read_text()
+    blocks = {m.group(1): m.group(2) for m in re.finditer(r"CREATE FUNCTION ([a-z_]+\.[a-z_]+)\((.*?)AS \$\$", sql, re.S)}
+    assert set(blocks) == {sig.split("(")[0] for sig in delta.EXPECTED_ATTRIBUTES}
+    for sig, attrs in delta.EXPECTED_ATTRIBUTES.items():
+        head = " ".join(blocks[sig.split("(")[0]].split())
+        assert "SECURITY DEFINER" in head and "STABLE" in head and "LANGUAGE plpgsql" in head, sig
+        assert "SET search_path TO 'pg_catalog', 'pg_temp'" in head, sig
+        for clause in ("STRICT", "RETURNS NULL ON NULL INPUT", "LEAKPROOF", "PARALLEL", "COST", "ROWS", "IMMUTABLE",
+                       "VOLATILE", "DEFAULT"):
+            assert not re.search(r"\b" + clause + r"\b", head), (sig, clause)   # defaults: strict f, parallel u, cost 100
+        assert ("RETURNS TABLE" in head) == attrs["retset"], sig
+        assert attrs["rows"] == (1000 if attrs["retset"] else 0) and attrs["cost"] == 100, sig
 
 
 def test_extra_portal_function_is_reported():

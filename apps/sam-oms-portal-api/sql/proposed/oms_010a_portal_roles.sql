@@ -10,10 +10,55 @@
 -- password is set out of band with a client-side SCRAM verifier and stored
 -- only in BSM (policy portal-api). Roles are cluster-wide objects; OMS-010a
 -- writes no row to oms.schema_migrations (the ledger entry is OMS-010's).
+-- Preflight (before any role DDL): administrator session, ledger contains 009,
+-- and any pre-existing portal role is already exactly as intended (flags,
+-- memberships, settings, no owned objects); anything else aborts unchanged.
 -- Rollback: oms_010a_portal_roles_rollback.sql, only after oms_010_rollback.sql.
 -- =============================================================================
 
 SET LOCAL search_path TO pg_catalog, pg_temp;
+
+DO $pre$
+DECLARE v_login text := 'sam_login_portal_reader'; v_group text := 'sam_portal_reader';
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = session_user AND (rolsuper OR rolcreaterole)) THEN
+    RAISE EXCEPTION 'SAM02: 010a must run as a cluster administrator (live: sam_admin)' USING ERRCODE = 'SAM02';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = current_database() AND datdba = 'sam_oms_owner'::regrole) THEN
+    RAISE EXCEPTION 'SAM02: 010a must run in the OMS database owned by sam_oms_owner' USING ERRCODE = 'SAM02';
+  END IF;
+  IF to_regclass('oms.schema_migrations') IS NULL
+     OR NOT EXISTS (SELECT 1 FROM oms.schema_migrations WHERE version = '009') THEN
+    RAISE EXCEPTION 'SAM02: 010a requires OMS 009 in the ledger' USING ERRCODE = 'SAM02';
+  END IF;
+  -- Pre-existing group: must already be the intended NOLOGIN, unprivileged group.
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = v_group AND (rolcanlogin OR rolsuper OR rolcreatedb OR rolcreaterole
+               OR rolreplication OR rolbypassrls OR NOT rolinherit)) THEN
+    RAISE EXCEPTION 'SAM02: existing sam_portal_reader is not the intended group; refusing' USING ERRCODE = 'SAM02';
+  END IF;
+  -- Pre-existing login: must already be the intended unprivileged LOGIN.
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = v_login AND (NOT rolcanlogin OR rolsuper OR rolcreatedb OR rolcreaterole
+               OR rolreplication OR rolbypassrls OR NOT rolinherit)) THEN
+    RAISE EXCEPTION 'SAM02: existing sam_login_portal_reader is not the intended login; refusing' USING ERRCODE = 'SAM02';
+  END IF;
+  -- Memberships: only login -> group may exist; nothing else in either direction.
+  IF EXISTS (SELECT 1 FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.roleid JOIN pg_roles u ON u.oid = m.member
+              WHERE (r.rolname IN (v_group, v_login) OR u.rolname IN (v_group, v_login))
+                AND NOT (r.rolname = v_group AND u.rolname = v_login)) THEN
+    RAISE EXCEPTION 'SAM02: unexpected membership involving the portal roles; refusing' USING ERRCODE = 'SAM02';
+  END IF;
+  -- Settings: no per-database override for either role; group has none at all.
+  IF EXISTS (SELECT 1 FROM pg_db_role_setting s JOIN pg_roles r ON r.oid = s.setrole
+              WHERE r.rolname IN (v_group, v_login) AND (s.setdatabase <> 0 OR r.rolname = v_group)) THEN
+    RAISE EXCEPTION 'SAM02: unexpected settings on the portal roles; refusing' USING ERRCODE = 'SAM02';
+  END IF;
+  -- Ownership: the portal roles own nothing.
+  IF EXISTS (SELECT 1 FROM pg_shdepend d JOIN pg_roles r ON r.oid = d.refobjid
+              WHERE d.refclassid = 'pg_authid'::regclass AND d.deptype = 'o' AND r.rolname IN (v_group, v_login)) THEN
+    RAISE EXCEPTION 'SAM02: portal roles own objects; refusing' USING ERRCODE = 'SAM02';
+  END IF;
+END
+$pre$;
 
 DO $roles$
 BEGIN
@@ -40,6 +85,16 @@ ALTER ROLE sam_login_portal_reader SET idle_in_transaction_session_timeout = '5s
 -- Membership: inherit (needed for EXECUTE), no SET ROLE, no admin.
 GRANT sam_portal_reader TO sam_login_portal_reader WITH INHERIT TRUE, SET FALSE, ADMIN FALSE;
 
+-- Database CONNECT for the reader group, granted by the database owner like the other OMS groups (the live
+-- database grants CONNECT to named groups only, not to PUBLIC). No CREATE/TEMP is granted.
+SET LOCAL ROLE sam_oms_owner;
+DO $connect$
+BEGIN
+  EXECUTE format('GRANT CONNECT ON DATABASE %I TO sam_portal_reader', current_database());
+END
+$connect$;
+RESET ROLE;
+
 -- Postflight of 010a.
 DO $post$
 BEGIN
@@ -54,6 +109,21 @@ BEGIN
                  WHERE m.roleid = 'sam_portal_reader'::regrole AND m.member = 'sam_login_portal_reader'::regrole
                    AND m.inherit_option AND NOT m.set_option AND NOT m.admin_option) THEN
     RAISE EXCEPTION 'SAM02: reader membership not as intended' USING ERRCODE = 'SAM02';
+  END IF;
+  -- Settings: exactly the four login defaults cluster-wide; no per-database override; nothing on the group.
+  IF (SELECT coalesce(array_agg(c ORDER BY c), '{}') FROM pg_db_role_setting s, unnest(s.setconfig) c
+       WHERE s.setrole = 'sam_login_portal_reader'::regrole AND s.setdatabase = 0)
+     IS DISTINCT FROM ARRAY['default_transaction_read_only=on', 'idle_in_transaction_session_timeout=5s',
+                            'lock_timeout=1s', 'statement_timeout=3s']::text[]
+     OR EXISTS (SELECT 1 FROM pg_db_role_setting s WHERE s.setrole = 'sam_login_portal_reader'::regrole AND s.setdatabase <> 0)
+     OR EXISTS (SELECT 1 FROM pg_db_role_setting s WHERE s.setrole = 'sam_portal_reader'::regrole) THEN
+    RAISE EXCEPTION 'SAM02: portal role settings not as intended' USING ERRCODE = 'SAM02';
+  END IF;
+  -- Database privileges: the login connects through the group; neither role may create in the database.
+  IF NOT has_database_privilege('sam_login_portal_reader', current_database(), 'CONNECT')
+     OR has_database_privilege('sam_login_portal_reader', current_database(), 'CREATE')
+     OR has_database_privilege('sam_portal_reader', current_database(), 'CREATE') THEN
+    RAISE EXCEPTION 'SAM02: portal database privileges not as intended' USING ERRCODE = 'SAM02';
   END IF;
   -- The login must not be a member of any other role.
   IF EXISTS (SELECT 1 FROM pg_auth_members m WHERE m.member = 'sam_login_portal_reader'::regrole

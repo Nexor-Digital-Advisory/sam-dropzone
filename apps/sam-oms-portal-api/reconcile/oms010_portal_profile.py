@@ -9,7 +9,7 @@ prefixes the entrypoint maps to closed categories ("Portal ...").
 from __future__ import annotations
 
 PROFILE = "oms010_portal_delta"
-PROFILE_VERSION = 1
+PROFILE_VERSION = 2
 VERSIONS_010 = ["001", "002", "003", "004", "005", "006", "007", "008", "009", "010"]
 SEARCH_PATH = ["search_path=pg_catalog, pg_temp"]
 PRIVATE_OWNER = "sam_oms_owner"   # oms_private helpers (pinned OMS-008 convention)
@@ -32,8 +32,44 @@ EXPECTED_FUNCTIONS = {
         "283cba51338267fa4446607ae7c3c3aee9cb2ca26f46513c209439e05b0663c5",
 }
 GUARD = "oms_private.portal_assert_reader()"
+# Every pg_proc attribute that changes call semantics is pinned per function (values captured from the
+# migration applied on a disposable clone; re-derived from the SQL text by the unit tests). A STRICT, VOLATILE,
+# LEAKPROOF, PARALLEL, COST/ROWS, language, result or argument-default drift is a failure, never a pass.
+FUNCTION_KEYS = frozenset({"signature", "schema", "owner", "definer", "volatility", "config", "strict", "leakproof",
+                           "retset", "kind", "parallel", "language", "cost", "rows", "result", "arguments",
+                           "body_sha256", "acl"})
+_COMMON = {"definer": True, "volatility": "s", "config": SEARCH_PATH, "strict": False, "leakproof": False,
+           "kind": "f", "parallel": "u", "language": "plpgsql", "cost": 100}
+EXPECTED_ATTRIBUTES = {
+    GUARD: dict(_COMMON, schema="oms_private", owner=PRIVATE_OWNER, retset=False, rows=0, result="void", arguments=""),
+    "oms.portal_authorized_workspaces(p_human_id uuid)":
+        dict(_COMMON, schema="oms", owner=API_OWNER, retset=True, rows=1000, result="TABLE(workspace_id uuid)",
+             arguments="p_human_id uuid"),
+    "oms.portal_list_projects(p_human_id uuid, p_after_ts timestamp with time zone, p_after_id uuid, p_limit integer)":
+        dict(_COMMON, schema="oms", owner=API_OWNER, retset=True, rows=1000,
+             result="TABLE(id uuid, workspace_id uuid, code text, name text, status text, priority text, "
+                    "target_date date, updated_at timestamp with time zone)",
+             arguments="p_human_id uuid, p_after_ts timestamp with time zone, p_after_id uuid, p_limit integer"),
+    "oms.portal_project_in_scope(p_human_id uuid, p_project_id uuid)":
+        dict(_COMMON, schema="oms", owner=API_OWNER, retset=False, rows=0, result="boolean",
+             arguments="p_human_id uuid, p_project_id uuid"),
+    "oms.portal_list_tasks(p_human_id uuid, p_project_id uuid, p_after_ts timestamp with time zone, p_after_id uuid, p_limit integer)":
+        dict(_COMMON, schema="oms", owner=API_OWNER, retset=True, rows=1000,
+             result="TABLE(id uuid, workspace_id uuid, project_id uuid, code text, title text, status text, "
+                    "priority text, work_type text, target_at timestamp with time zone, updated_at timestamp with time zone)",
+             arguments="p_human_id uuid, p_project_id uuid, p_after_ts timestamp with time zone, p_after_id uuid, p_limit integer"),
+}
 EXPECTED_LOGIN_CONFIG = sorted(["default_transaction_read_only=on", "statement_timeout=3s",
                                 "lock_timeout=1s", "idle_in_transaction_session_timeout=5s"])
+
+
+def _same(actual, expected) -> bool:
+    """Equal value and kind: True never matches 1, "100" never matches 100; 100 matches 100.0 (float4 cost)."""
+    def num(x):
+        return isinstance(x, (int, float)) and not isinstance(x, bool)
+    if num(expected):
+        return num(actual) and actual == expected
+    return type(actual) is type(expected) and actual == expected
 
 
 def _acl(function: dict) -> set[tuple]:
@@ -56,9 +92,8 @@ def _errors(snapshot: dict) -> list[str]:
         f = by_sig.get(sig)
         if f is None:
             continue
-        owner = PRIVATE_OWNER if sig == GUARD else API_OWNER
-        if f.get("owner") != owner or f.get("definer") is not True or f.get("volatility") != "s" \
-                or f.get("config") != SEARCH_PATH:
+        expected = EXPECTED_ATTRIBUTES[sig]
+        if set(f) != FUNCTION_KEYS or not all(_same(f.get(k), v) for k, v in expected.items()):
             errors.append(f"Portal function attributes differ: {sig}")
         if f.get("body_sha256") != body:
             errors.append(f"Portal function body differs: {sig}")
@@ -80,6 +115,18 @@ def _errors(snapshot: dict) -> list[str]:
     elif sorted(login.get("config") or []) != EXPECTED_LOGIN_CONFIG:
         errors.append("Portal reader login config differs (read-only and 3s/1s/5s timeouts expected)")
 
+    # Every pg_db_role_setting row of both roles: only the four cluster-wide login defaults; no per-database
+    # override for the login; nothing at all for the group. A missing capture key fails closed.
+    settings = snapshot.get("portal_role_settings")
+    if not isinstance(settings, list):
+        errors.append("Portal capture lacks portal_role_settings")
+    else:
+        if [s for s in settings if not isinstance(s, dict) or s.get("role") != LOGIN]:
+            errors.append("Portal reader group missing or not as intended (role settings present)")
+        if [s for s in settings if isinstance(s, dict) and s.get("role") == LOGIN] != \
+                [{"role": LOGIN, "database": None, "settings": EXPECTED_LOGIN_CONFIG}]:
+            errors.append("Portal reader login config differs (per-database or cluster settings not exactly as intended)")
+
     memberships = snapshot.get("portal_memberships")
     expected_membership = [{"role": GROUP, "member": LOGIN, "inherit": True, "set": False, "admin": False}]
     if memberships != expected_membership:
@@ -88,6 +135,11 @@ def _errors(snapshot: dict) -> list[str]:
     usage = snapshot.get("reader_schema_usage") or {}
     if usage.get("oms") is not True or usage.get("oms_private") is not False:
         errors.append("Portal reader schema privileges differ (USAGE on oms only)")
+    database = snapshot.get("reader_database")
+    expected_db = {"login_connect": True, "create": False,
+                   "acl": [{"grantee": GROUP, "grantor": PRIVATE_OWNER, "privilege": "CONNECT", "grantable": False}]}
+    if database != expected_db:
+        errors.append("Portal reader database privileges differ (CONNECT via the group from sam_oms_owner only)")
     if snapshot.get("reader_table_grants") != 0:
         errors.append("Portal reader has table privileges")
     if snapshot.get("api_owner_create") != {"oms": False, "oms_private": False}:
