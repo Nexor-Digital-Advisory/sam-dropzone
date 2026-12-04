@@ -1,0 +1,12 @@
+{
+  "fixture": {
+    "resource": "task_criteria_publish",
+    "kind": "request",
+    "note": "A criteria publication with no entries is rejected; a task cannot be marked ready without criteria."
+  },
+  "document": {
+    "task_id": "90000000-0000-4000-8000-000000000201",
+    "expected_updated_at": "2026-11-26T08:45:00Z",
+    "criteria": []
+  }
+}

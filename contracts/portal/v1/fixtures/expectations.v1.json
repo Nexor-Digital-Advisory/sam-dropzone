@@ -1,0 +1,135 @@
+{
+  "contract_version": "portal.v1",
+  "fixtures": [
+    { "path": "fixtures/valid/projects.response.json", "expect": "valid" },
+    { "path": "fixtures/valid/tasks.response.json", "expect": "valid" },
+    { "path": "fixtures/synthetic/projects.response.json", "expect": "valid" },
+    { "path": "fixtures/synthetic/projects-unavailable-total.response.json", "expect": "valid" },
+    { "path": "fixtures/synthetic/tasks.response.json", "expect": "valid" },
+    { "path": "fixtures/synthetic/settings.response.json", "expect": "valid" },
+    { "path": "fixtures/synthetic/supervision.response.json", "expect": "valid" },
+    { "path": "fixtures/synthetic/usage.response.json", "expect": "valid" },
+    { "path": "fixtures/valid/settings.response.json", "expect": "valid" },
+    { "path": "fixtures/valid/supervision.response.json", "expect": "valid" },
+    { "path": "fixtures/valid/usage.response.json", "expect": "valid" },
+    { "path": "fixtures/valid/project-create.request.json", "expect": "valid" },
+    { "path": "fixtures/valid/task-update.request.json", "expect": "valid" },
+    { "path": "fixtures/valid/task-assign.request.json", "expect": "valid" },
+    { "path": "fixtures/valid/task-create.request.json", "expect": "valid" },
+    { "path": "fixtures/valid/task-criteria-publish.request.json", "expect": "valid" },
+    { "path": "fixtures/valid/task-mutation.response.json", "expect": "valid" },
+    { "path": "fixtures/valid/task-assignment.response.json", "expect": "valid" },
+    { "path": "fixtures/valid/project-mutation.response.json", "expect": "valid" },
+    { "path": "fixtures/valid/error.response.json", "expect": "valid" },
+    {
+      "path": "fixtures/invalid/project-unknown-field.response.json",
+      "expect": "invalid",
+      "contains": ["document.items[0]: unexpected field (template)"]
+    },
+    {
+      "path": "fixtures/invalid/project-client-actor.request.json",
+      "expect": "invalid",
+      "contains": ["document: unexpected field (actor_id)"]
+    },
+    {
+      "path": "fixtures/invalid/task-secret.response.json",
+      "expect": "invalid",
+      "contains": ["document.items[0]: unexpected field (secret_reference)"]
+    },
+    {
+      "path": "fixtures/invalid/task-bad-status.response.json",
+      "expect": "invalid",
+      "contains": ["document.items[0].status: unsupported value"]
+    },
+    {
+      "path": "fixtures/invalid/project-bad-uuid.response.json",
+      "expect": "invalid",
+      "contains": ["document.items[0].id: invalid uuid"]
+    },
+    {
+      "path": "fixtures/invalid/tasks-missing-provenance.response.json",
+      "expect": "invalid",
+      "contains": ["document.provenance: required field missing"]
+    },
+    {
+      "path": "fixtures/invalid/settings-secret-integration.response.json",
+      "expect": "invalid",
+      "contains": ["document.integrations: unexpected field (secret_reference)"]
+    },
+    {
+      "path": "fixtures/invalid/settings-health-claim.response.json",
+      "expect": "invalid",
+      "contains": ["document.health.status: unexpected constant"]
+    },
+    {
+      "path": "fixtures/invalid/settings-platform-unknown-type.response.json",
+      "expect": "invalid",
+      "contains": ["document.platforms[0].platform_type: unsupported value"]
+    },
+    {
+      "path": "fixtures/invalid/usage-unknown-unit.response.json",
+      "expect": "invalid",
+      "contains": ["document.observations[0].unit: unsupported value"]
+    },
+    {
+      "path": "fixtures/invalid/supervision-action-field.response.json",
+      "expect": "invalid",
+      "contains": ["document.items[0]: unexpected field (can_approve)"]
+    },
+    {
+      "path": "fixtures/invalid/task-update-empty.request.json",
+      "expect": "invalid",
+      "contains": ["document: fewer than 3 fields"]
+    },
+    {
+      "path": "fixtures/invalid/supervision-unknown-ack.response.json",
+      "expect": "invalid",
+      "contains": ["document.summary: unexpected field (unread_count)"]
+    },
+    {
+      "path": "fixtures/invalid/task-update-actor.request.json",
+      "expect": "invalid",
+      "contains": ["document: unexpected field (assigned_by)"]
+    },
+    {
+      "path": "fixtures/invalid/task-criteria-empty.request.json",
+      "expect": "invalid",
+      "contains": ["document.criteria: too few items"]
+    },
+    {
+      "path": "fixtures/invalid/task-assign-actor.request.json",
+      "expect": "invalid",
+      "contains": ["document: unexpected field (assigned_by)"]
+    },
+    {
+      "path": "fixtures/invalid/projects-synthetic-with-observed-at.response.json",
+      "expect": "invalid",
+      "contains": ["document.provenance.observed_at: unexpected constant"]
+    },
+    {
+      "path": "fixtures/invalid/tasks-synthetic-as-snapshot.response.json",
+      "expect": "invalid",
+      "contains": ["document.provenance.mode: unexpected constant"]
+    },
+    {
+      "path": "fixtures/invalid/settings-synthetic-with-observed-at.response.json",
+      "expect": "invalid",
+      "contains": ["document.provenance.observed_at: unexpected constant"]
+    },
+    {
+      "path": "fixtures/invalid/supervision-synthetic-as-snapshot.response.json",
+      "expect": "invalid",
+      "contains": ["document.provenance.mode: unexpected constant"]
+    },
+    {
+      "path": "fixtures/invalid/usage-synthetic-with-operator-authorization.response.json",
+      "expect": "invalid",
+      "contains": ["document.provenance.authorization: unexpected constant"]
+    },
+    {
+      "path": "fixtures/invalid/projects-unavailable-total-with-count.response.json",
+      "expect": "invalid",
+      "contains": ["document.counts.total: unexpected constant"]
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "fixture": {
+    "resource": "tasks",
+    "kind": "response",
+    "note": "Negative fixture: provenance is mandatory so a page can never be mistaken for an unattributed export."
+  },
+  "document": {
+    "contract_version": "portal.v1",
+    "resource": "tasks",
+    "generated_at": "2026-11-26T09:00:00Z",
+    "pagination": { "limit": 50, "returned": 0, "has_more": false, "next_cursor": null, "order": "updated_at_desc_id_asc" },
+    "counts": { "total": 0, "basis": "scoped_rows" },
+    "truncated": false,
+    "items": []
+  }
+}

@@ -49,7 +49,19 @@ export function normalizeText(value) {
   return String(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("en-GB").trim();
 }
 
-export function filterTasks(snapshot, { query = "", status = "all", projectId = "all", priority = "all" } = {}) {
+export function workTypeLabel(value) {
+  if (typeof value !== "string" || !value.trim()) return "";
+  return value.trim().replace(/_/g, " ").replace(/^[a-z]/, (letter) => letter.toUpperCase());
+}
+
+export function taskPlacement(snapshot, task, { contractSample = false } = {}) {
+  if (task.projectId) {
+    return snapshot.projects.find((project) => project.id === task.projectId)?.name ?? `Project not included (${task.projectId})`;
+  }
+  return contractSample && task.code ? `Standalone work item · ${task.code}` : "No linked project";
+}
+
+export function filterTasks(snapshot, { query = "", status = "all", projectId = "all", priority = "all", workType = "all" } = {}) {
   const terms = normalizeText(query).split(/\s+/).filter(Boolean);
   const projects = new Map(snapshot.projects.map((project) => [project.id, project.name]));
   return snapshot.tasks.filter((task) => {
@@ -57,8 +69,16 @@ export function filterTasks(snapshot, { query = "", status = "all", projectId = 
     return (status === "all" || task.status === status)
       && (projectId === "all" || task.projectId === projectId)
       && (priority === "all" || task.priority === priority)
+      && (workType === "all" || task.workType === workType)
       && terms.every((term) => text.includes(term));
   }).sort((a, b) => PRIORITY[a.priority].rank - PRIORITY[b.priority].rank || b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id));
+}
+
+/** R-UI-03: a source that declares its collections keeps an absent collection distinct from an empty one.
+ * Absent means unavailable, never a measured zero. */
+export function collectionUnavailable(snapshot, name) {
+  const collections = snapshot?.meta?.collections;
+  return Boolean(collections) && collections[name] !== "included";
 }
 
 export function projectSummary(snapshot, projectId) {
@@ -70,7 +90,9 @@ export function projectSummary(snapshot, projectId) {
     blocked: tasks.filter((task) => task.status === "blocked").length,
     completion: snapshot.meta.mode === "snapshot" && snapshot.meta.overview.truncated.tasks ? null : tasks.length ? Math.round(done / tasks.length * 100) : 0,
     partial: snapshot.meta.mode === "snapshot" && snapshot.meta.overview.truncated.tasks,
-    pendingDecisions: snapshot.approvals.filter((item) => item.projectId === projectId && isDecisionPending(item)).length,
+    pendingDecisions: collectionUnavailable(snapshot, "approvals")
+      ? null
+      : snapshot.approvals.filter((item) => item.projectId === projectId && isDecisionPending(item)).length,
   };
 }
 
@@ -80,7 +102,9 @@ export function portalSummary(snapshot) {
   return {
     projects: overview?.project_count ?? snapshot.projects.length,
     openTasks: partial ? null : snapshot.tasks.filter((task) => !["done", "cancelled", "archived"].includes(task.status)).length,
-    pendingDecisions: overview ? overview.pending_approval_count + overview.open_blocker_count : snapshot.approvals.filter(isDecisionPending).length,
+    pendingDecisions: overview
+      ? overview.pending_approval_count + overview.open_blocker_count
+      : collectionUnavailable(snapshot, "approvals") ? null : snapshot.approvals.filter(isDecisionPending).length,
     blocked: partial ? null : snapshot.tasks.filter((task) => task.status === "blocked").length,
     done: partial ? null : snapshot.tasks.filter((task) => task.status === "done").length,
     total: overview?.task_count ?? snapshot.tasks.length,

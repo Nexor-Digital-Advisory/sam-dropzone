@@ -1,0 +1,36 @@
+{
+  "fixture": {
+    "resource": "task_assignment",
+    "kind": "response",
+    "note": "Synthetic assignment result. The authority reference is server-derived and is not returned."
+  },
+  "document": {
+    "contract_version": "portal.v1",
+    "resource": "task_assignment",
+    "applied": "assigned",
+    "task": {
+      "id": "90000000-0000-4000-8000-000000000201",
+      "workspace_id": "90000000-0000-4000-8000-000000000010",
+      "project_id": "90000000-0000-4000-8000-000000000101",
+      "code": null,
+      "title": "Draft the fictional review checklist",
+      "status": "assigned",
+      "priority": "high",
+      "work_type": "task",
+      "owner_id": "90000000-0000-4000-8000-000000000301",
+      "owner_label": "Fictional agent label",
+      "target_at": null,
+      "updated_at": "2026-11-26T09:10:00Z"
+    },
+    "assignment": {
+      "id": "90000000-0000-4000-8000-000000000401",
+      "work_item_id": "90000000-0000-4000-8000-000000000201",
+      "agent_profile_id": "90000000-0000-4000-8000-000000000301",
+      "assignment_status": "active",
+      "assigned_at": "2026-11-26T09:10:00Z",
+      "due_at": null,
+      "released_at": null,
+      "updated_at": "2026-11-26T09:10:00Z"
+    }
+  }
+}

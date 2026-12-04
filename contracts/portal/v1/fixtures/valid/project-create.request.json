@@ -1,0 +1,17 @@
+{
+  "fixture": {
+    "resource": "project_create",
+    "kind": "request",
+    "note": "Synthetic request. It carries no actor, status or approval authority; those are server-derived."
+  },
+  "document": {
+    "workspace_id": "90000000-0000-4000-8000-000000000010",
+    "code": "PRJ-DEMO-C",
+    "name": "Fictional third project",
+    "objective": "",
+    "priority": "normal",
+    "owner_principal_id": null,
+    "sponsor_principal_id": null,
+    "target_date": null
+  }
+}

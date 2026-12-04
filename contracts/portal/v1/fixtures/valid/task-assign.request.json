@@ -1,0 +1,13 @@
+{
+  "fixture": {
+    "resource": "task_assign",
+    "kind": "request",
+    "note": "Proposed assignment request. The approval authority reference is server-derived, never client input."
+  },
+  "document": {
+    "task_id": "90000000-0000-4000-8000-000000000201",
+    "agent_profile_id": "90000000-0000-4000-8000-000000000301",
+    "due_at": null,
+    "expected_updated_at": "2026-11-26T08:45:00Z"
+  }
+}

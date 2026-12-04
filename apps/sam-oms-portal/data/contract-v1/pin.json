@@ -1,0 +1,64 @@
+{
+  "contract": "portal.v1",
+  "commit": "d5492fdef2ab563595fcfac0aea4eefdb22486c0",
+  "branch": "sam/freebuff/data/pv1-oms-008-note",
+  "schema": "contracts/portal/v1/portal-contract.v1.json",
+  "schema_sha256": "00ab8d0a7311becc9df20a207d11b7fa20ef50778d08d7923c6060760861a9ea",
+  "validator": "contracts/portal/v1/validate_contract.py",
+  "validator_sha256": "07c61ac065c4255e238c3e42a400e2203e16f149b14b99765437369af1659f4f",
+  "ledger": "contracts/portal/v1/validation-ledger.v1.json",
+  "ledger_sha256": "e4d2bdcf816c6381da05559dcb93502668876d13e35a4dbefacf8096a278c344",
+  "status": "provisional — published revision, not accepted; this preview reads only the synthetic pair and follows no branch",
+  "fixtures": {
+    "projects.response.json": "90641a311b3ebef37641c1250216f9cb3e68a2aacae21541593db1c089977425",
+    "tasks.response.json": "38fa9abedd39666de74485d4d5ce211f3bbb7d005e1d4c70bec553e50e93d3a4"
+  },
+  "history": [
+    {
+      "commit": "858588f16b65cde0a268ba8a38e3c56afd9816f0",
+      "branch": "sam/freebuff/data/pv1-oms-008-note",
+      "fixtures": {
+        "projects.response.json": "90641a311b3ebef37641c1250216f9cb3e68a2aacae21541593db1c089977425",
+        "tasks.response.json": "38fa9abedd39666de74485d4d5ce211f3bbb7d005e1d4c70bec553e50e93d3a4"
+      },
+      "note": "Previous pin. Contract bdf13abe… (55,337 B) mapped 44 of 80 entity properties; validator aa1ba276… ran the expectations coverage check on every invocation. d5492fd only adds the missing field_provenance declarations and fails closed on an unmapped or stale field, so the fixtures and expected responses keep their bytes."
+    },
+    {
+      "commit": "73526b7dc27d3fabf21602bbe75b9a55113338d8",
+      "branch": "sam/freebuff/data/pv1-oms-008-note",
+      "fixtures": {
+        "projects.response.json": "90641a311b3ebef37641c1250216f9cb3e68a2aacae21541593db1c089977425",
+        "tasks.response.json": "38fa9abedd39666de74485d4d5ce211f3bbb7d005e1d4c70bec553e50e93d3a4"
+      },
+      "note": "Previous pin. Same contract bytes (bdf13abe…) and same synthetic pair; validator a9cc416e… required --coverage to run the expectations check, which 858588f now runs on every invocation."
+    },
+    {
+      "commit": "d52b7b586a17c599c7301a441c3694e3844317f9",
+      "branch": "codex/recover-data-fix-01-20261127",
+      "fixtures": {
+        "projects.response.json": "90641a311b3ebef37641c1250216f9cb3e68a2aacae21541593db1c089977425",
+        "tasks.response.json": "38fa9abedd39666de74485d4d5ce211f3bbb7d005e1d4c70bec553e50e93d3a4"
+      },
+      "note": "Previous pin. Its contract was ea6c55df…; the local revision 12902c0 corrects the OMS-008 note and keeps this synthetic pair byte-identical, so nothing rendered changes."
+    },
+    {
+      "commit": "090f2a2aecf8c3a3de13149ab551accd74a65202",
+      "branch": "sam/freebuff/data/pv1-data-fix-01",
+      "fixtures": {
+        "projects.response.json": "90641a311b3ebef37641c1250216f9cb3e68a2aacae21541593db1c089977425",
+        "tasks.response.json": "38fa9abedd39666de74485d4d5ce211f3bbb7d005e1d4c70bec553e50e93d3a4"
+      },
+      "note": "Earlier preview pin. The synthetic pair is byte-identical to the current one."
+    },
+    {
+      "commit": "f1bc37e7b259f5f5e7337d0ac8e921018bf0e547",
+      "branch": "sam/freebuff/data/pv1-data-08",
+      "fixtures": {
+        "projects.response.json": "748eb94636c93fa878f12081843d65797918468e502ba3a84d59c2cdf9561b12",
+        "tasks.response.json": "f5948712bd31460e511e7a6395aced796c97068342bceca7594ee8cbcf1d99a8"
+      },
+      "note": "Historical pinned bytes retained for pre-DATA-FIX-01 consumers. This preview no longer reads them."
+    }
+  ],
+  "note": "Synthetic portal.v1 fixtures with provenance source=synthetic:fixture. Each document holds one complete page; counts.total is an integer with basis=scoped_rows, or null with basis=unavailable. Every identifier is reserved for tests and no record was read from the OMS. Every field of the twelve entities declares server_derived or a table.column source, and the validator rejects a missing or stale declaration. Commit d5492fd is published on origin/sam/freebuff/data/pv1-oms-008-note; fetch that branch before citing the pin outside this clone. Real reads remain pending accepted DATA and SVC-03."
+}

@@ -1,0 +1,40 @@
+{
+  "fixture": {
+    "resource": "tasks",
+    "kind": "response",
+    "note": "Negative fixture: 'todo' is a presentation label, not an OMS work_item status."
+  },
+  "document": {
+    "contract_version": "portal.v1",
+    "resource": "tasks",
+    "generated_at": "2026-11-26T09:00:00Z",
+    "provenance": {
+      "source": "postgresql:oms",
+      "contract_version": "portal.v1",
+      "mode": "snapshot",
+      "authorization": "trusted_operator_projection",
+      "scope": { "label": "Synthetic fixture scope; no real workspace", "workspace_id": "90000000-0000-4000-8000-000000000010" },
+      "observed_at": "2026-11-26T08:59:00Z",
+      "read_only": true
+    },
+    "pagination": { "limit": 50, "returned": 1, "has_more": false, "next_cursor": null, "order": "updated_at_desc_id_asc" },
+    "counts": { "total": 1, "basis": "scoped_rows" },
+    "truncated": false,
+    "items": [
+      {
+        "id": "90000000-0000-4000-8000-000000000201",
+        "workspace_id": "90000000-0000-4000-8000-000000000010",
+        "project_id": "90000000-0000-4000-8000-000000000101",
+        "code": null,
+        "title": "Draft the fictional review checklist",
+        "status": "todo",
+        "priority": "high",
+        "work_type": "task",
+        "owner_id": null,
+        "owner_label": null,
+        "target_at": null,
+        "updated_at": "2026-11-26T08:45:00Z"
+      }
+    ]
+  }
+}

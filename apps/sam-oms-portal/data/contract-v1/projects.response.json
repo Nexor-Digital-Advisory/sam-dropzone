@@ -1,0 +1,66 @@
+{
+  "fixture": {
+    "resource": "projects",
+    "kind": "response",
+    "note": "Synthetic portal.v1 projects response for SVC mocks. No PostgreSQL observation, workspace membership or authenticated session; every identifier is reserved for tests."
+  },
+  "document": {
+    "contract_version": "portal.v1",
+    "resource": "projects",
+    "generated_at": "2026-11-26T09:00:00Z",
+    "provenance": {
+      "source": "synthetic:fixture",
+      "contract_version": "portal.v1",
+      "mode": "synthetic",
+      "authorization": "none",
+      "scope": {
+        "label": "Synthetic fixture scope; no real workspace or session",
+        "workspace_id": "90000000-0000-4000-8000-000000000010"
+      },
+      "observed_at": null,
+      "read_only": true
+    },
+    "pagination": {
+      "limit": 50,
+      "returned": 2,
+      "has_more": false,
+      "next_cursor": null,
+      "order": "updated_at_desc_id_asc"
+    },
+    "counts": {
+      "total": 2,
+      "basis": "scoped_rows"
+    },
+    "truncated": false,
+    "items": [
+      {
+        "id": "90000000-0000-4000-8000-000000000101",
+        "workspace_id": "90000000-0000-4000-8000-000000000010",
+        "portfolio_id": null,
+        "code": "PRJ-DEMO-A",
+        "name": "Fictional portal project",
+        "objective": "Synthetic fixture text; it describes no real project.",
+        "status": "active",
+        "priority": "high",
+        "owner_principal_id": null,
+        "owner_label": "Fictional owner label",
+        "target_date": "2026-12-31",
+        "updated_at": "2026-11-26T08:40:00Z"
+      },
+      {
+        "id": "90000000-0000-4000-8000-000000000102",
+        "workspace_id": "90000000-0000-4000-8000-000000000010",
+        "portfolio_id": "90000000-0000-4000-8000-000000000020",
+        "code": "PRJ-DEMO-B",
+        "name": "Fictional blocked project",
+        "objective": "",
+        "status": "blocked",
+        "priority": "critical",
+        "owner_principal_id": "90000000-0000-4000-8000-000000000301",
+        "owner_label": "Fictional owner label",
+        "target_date": null,
+        "updated_at": "2026-11-26T08:20:00Z"
+      }
+    ]
+  }
+}
