@@ -104,3 +104,21 @@ rollback and re-apply). Unit tests: `tests/test_reconcile_oms010.py`.
 - **Concurrency:** 010a and its roles rollback take the same transaction-scoped advisory lock before any check,
   and refuse to run unless the lock is held for the whole transaction (psql -1). Concurrent rollbacks serialize,
   so the second one sees the consumed reversal and is refused.
+
+## Delta v6 (FIX-05, broad sweep after the Codex review of 70282f8)
+
+- **Effective reach.** Besides the grant lists, the delta pins what the LOGIN can actually reach by any path
+  (its group, PUBLIC, predefined roles), using `has_*_privilege`:
+  - schemas with USAGE: exactly `information_schema`, `oms` and `pg_catalog`; no schema with CREATE;
+  - no reachable relation or column outside the system catalogs;
+  - executable non-trigger functions: exactly the four `oms.portal_*`;
+  - no large object granted to the portal roles or PUBLIC, and `lo_compat_privileges=off`;
+  - no foreign server, FDW, tablespace CREATE, parameter ACL, user mapping or predefined role.
+
+  These expectations encode the hardened live posture, measured on a clone of live. A deployment where PUBLIC
+  regains EXECUTE on an API function, or USAGE on `public`, now fails.
+- **010 pre/postflight:** both read the reader roles' table and column grants from the catalogs, not from
+  `information_schema`.
+- **010a and its roles rollback:**
+  - they force and verify READ COMMITTED, so after the serialization lock every statement sees the other run's commit;
+  - the rollback requires both roles to be present and drops them without IF EXISTS.

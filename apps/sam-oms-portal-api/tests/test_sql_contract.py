@@ -146,6 +146,26 @@ def test_010a_preflight_runs_before_any_role_ddl():
         assert needle in text, needle
 
 
+def test_010_reader_checks_read_the_catalogs_not_information_schema():
+    text = body(MIG)
+    assert "information_schema" not in text
+    assert text.count("aclexplode(c.relacl)") >= 2 and text.count("aclexplode(t.attacl)") >= 2
+
+
+def test_010a_and_roles_rollback_force_and_check_read_committed():
+    for path in (ROLES, ROLES_ROLLBACK):
+        text = body(path)
+        assert text.index("SET TRANSACTION ISOLATION LEVEL READ COMMITTED;") < text.index("pg_advisory_xact_lock"), path.name
+        assert "must run at READ COMMITTED" in text, path.name
+
+
+def test_roles_rollback_requires_both_roles_and_drops_without_if_exists():
+    text = body(ROLES_ROLLBACK)
+    assert "portal roles not both present; nothing to roll back" in text
+    assert "DROP ROLE IF EXISTS" not in text
+    assert re.findall(r"DROP ROLE ([a-z_]+);", text) == ["sam_login_portal_reader", "sam_portal_reader"]
+
+
 def test_010a_and_roles_rollback_share_the_serialization_lock():
     lock = "pg_advisory_xact_lock(pg_catalog.hashtext('sam.oms010a.portal_roles'))"
     for path in (ROLES, ROLES_ROLLBACK):
@@ -199,4 +219,4 @@ def test_roles_rollback_requires_010_rollback_first():
     audit =text.index("oms_private.append_audit(")
     assert "'portal_roles.reverted'" in text and audit < text.index("DROP ROLE")
     assert text.index("REVOKE CONNECT ON DATABASE %I FROM sam_portal_reader") < text.index("DROP ROLE")
-    assert re.findall(r"DROP ROLE IF EXISTS ([a-z_]+);", text) == ["sam_login_portal_reader", "sam_portal_reader"]
+    assert re.findall(r"DROP ROLE ([a-z_]+);", text) == ["sam_login_portal_reader", "sam_portal_reader"]

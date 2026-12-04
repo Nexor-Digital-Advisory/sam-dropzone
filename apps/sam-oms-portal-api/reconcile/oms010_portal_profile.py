@@ -9,7 +9,7 @@ prefixes the entrypoint maps to closed categories ("Portal ...").
 from __future__ import annotations
 
 PROFILE = "oms010_portal_delta"
-PROFILE_VERSION = 5
+PROFILE_VERSION = 6
 VERSIONS_010 = ["001", "002", "003", "004", "005", "006", "007", "008", "009", "010"]
 SEARCH_PATH = ["search_path=pg_catalog, pg_temp"]
 PRIVATE_OWNER = "sam_oms_owner"   # oms_private helpers (pinned OMS-008 convention)
@@ -155,6 +155,13 @@ def _errors(snapshot: dict) -> list[str]:
     expected_grants = {"relations": [], "columns": [], "default_acls": [], "other_functions": [], "owned_objects": 0,
                        "schemas": [{"schema": "oms", "grantee": GROUP, "grantor": PRIVATE_OWNER, "privilege": "USAGE",
                                     "grantable": False}]}
+    # Effective reach of the login by ANY path (group, PUBLIC, predefined roles): only the portal API is reachable.
+    expected_effective = {"schemas_usage": ["information_schema", "oms", "pg_catalog"], "schemas_create": [],
+                          "relations": [], "functions": sorted(s for s in EXPECTED_FUNCTIONS if s.startswith("oms.")),
+                          "large_objects": 0, "lo_compat_privileges": "off", "servers": 0, "fdws": 0,
+                          "tablespaces_create": 0, "parameter_acl": 0, "user_mappings": 0, "predefined_roles": []}
+    if snapshot.get("effective") != expected_effective:
+        errors.append("Portal login can reach objects beyond the portal API (effective privileges differ)")
     if snapshot.get("reader_object_grants") != expected_grants:
         errors.append("Portal reader has table, column, function, schema or default privileges beyond OMS-010")
     if snapshot.get("api_owner_create") != {"oms": False, "oms_private": False}:

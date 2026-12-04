@@ -65,6 +65,39 @@ SELECT jsonb_build_object(
              FROM pg_database d, aclexplode(coalesce(d.datacl, acldefault('d', d.datdba))) a
              WHERE d.datname <> current_database()
                AND a.grantee IN (SELECT oid FROM pg_roles WHERE rolname IN ('sam_portal_reader', 'sam_login_portal_reader')))),
+ 'effective', CASE WHEN to_regrole('sam_login_portal_reader') IS NULL THEN NULL ELSE (
+   -- Effective reach of the LOGIN by any path (its group, PUBLIC, predefined roles), via has_*_privilege; system
+   -- catalogs (pg_catalog, information_schema) are readable by every role and excluded from relation/function scope.
+   WITH l AS (SELECT 'sam_login_portal_reader'::text AS r),
+   us AS (SELECT n.oid, n.nspname FROM pg_namespace n, l WHERE has_schema_privilege(l.r, n.oid, 'USAGE')
+            AND n.nspname NOT LIKE 'pg\_toast%' AND n.nspname NOT LIKE 'pg\_temp%')
+   SELECT jsonb_build_object(
+     'schemas_usage', (SELECT coalesce(jsonb_agg(nspname ORDER BY nspname), '[]'::jsonb) FROM us),
+     'schemas_create', (SELECT coalesce(jsonb_agg(n.nspname ORDER BY n.nspname), '[]'::jsonb) FROM pg_namespace n, l
+                          WHERE has_schema_privilege(l.r, n.oid, 'CREATE')),
+     'relations', (SELECT coalesce(jsonb_agg(us.nspname||'.'||c.relname ORDER BY us.nspname, c.relname), '[]'::jsonb)
+                     FROM pg_class c JOIN us ON us.oid = c.relnamespace, l
+                    WHERE c.relkind IN ('r','p','v','m','f','S') AND us.nspname NOT IN ('pg_catalog', 'information_schema')
+                      AND (has_table_privilege(l.r, c.oid, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+                           OR (c.relkind <> 'S' AND has_any_column_privilege(l.r, c.oid, 'SELECT,INSERT,UPDATE,REFERENCES')))),
+     'functions', (SELECT coalesce(jsonb_agg(us.nspname||'.'||p.proname||'('||pg_get_function_identity_arguments(p.oid)||')'
+                     ORDER BY us.nspname, p.proname), '[]'::jsonb)
+                     FROM pg_proc p JOIN us ON us.oid = p.pronamespace, l
+                    WHERE us.nspname NOT IN ('pg_catalog', 'information_schema')
+                      AND p.prorettype NOT IN ('trigger'::regtype, 'event_trigger'::regtype)
+                      AND has_function_privilege(l.r, p.oid, 'EXECUTE')),
+     'large_objects', (SELECT count(*) FROM pg_largeobject_metadata m, aclexplode(m.lomacl) a
+                        WHERE m.lomacl IS NOT NULL AND (a.grantee = 0 OR a.grantee IN (SELECT oid FROM pg_roles
+                              WHERE rolname IN ('sam_portal_reader', 'sam_login_portal_reader')))),
+     'lo_compat_privileges', current_setting('lo_compat_privileges'),
+     'servers', (SELECT count(*) FROM pg_foreign_server s, l WHERE has_server_privilege(l.r, s.oid, 'USAGE')),
+     'fdws', (SELECT count(*) FROM pg_foreign_data_wrapper w, l WHERE has_foreign_data_wrapper_privilege(l.r, w.oid, 'USAGE')),
+     'tablespaces_create', (SELECT count(*) FROM pg_tablespace t, l WHERE has_tablespace_privilege(l.r, t.oid, 'CREATE')),
+     'parameter_acl', (SELECT count(*) FROM pg_parameter_acl p, aclexplode(p.paracl) a
+                        WHERE a.grantee = 0 OR a.grantee IN (SELECT oid FROM pg_roles WHERE rolname IN ('sam_portal_reader', 'sam_login_portal_reader'))),
+     'user_mappings', (SELECT count(*) FROM pg_user_mappings m WHERE m.usename IN ('public', 'sam_portal_reader', 'sam_login_portal_reader')),
+     'predefined_roles', (SELECT coalesce(jsonb_agg(r.rolname ORDER BY r.rolname), '[]'::jsonb) FROM pg_roles r, l
+                           WHERE r.rolname LIKE 'pg\_%' AND pg_has_role(l.r, r.oid, 'USAGE')))) END,
  'reader_object_grants', (WITH pr AS (SELECT oid FROM pg_roles WHERE rolname IN ('sam_portal_reader', 'sam_login_portal_reader'))
    SELECT jsonb_build_object(
      'relations', (SELECT coalesce(jsonb_agg(jsonb_build_object('object', n.nspname||'.'||c.relname, 'grantee', pg_get_userbyid(a.grantee),

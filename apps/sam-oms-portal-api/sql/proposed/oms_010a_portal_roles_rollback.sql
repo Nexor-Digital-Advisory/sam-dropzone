@@ -21,6 +21,8 @@
 -- A missing variable leaves a literal :'name' and fails before any change.
 -- =============================================================================
 
+-- READ COMMITTED is forced and verified: after the serialization lock, every statement must see the other run's commit.
+SET TRANSACTION ISOLATION LEVEL READ COMMITTED;
 SET LOCAL search_path TO pg_catalog, pg_temp;
 -- Serialize every OMS-010a apply and roles rollback cluster-wide for this database (transaction-scoped advisory
 -- lock; requires psql -1): a concurrent run waits here and then sees the other's committed audit/roles state.
@@ -31,6 +33,12 @@ SELECT pg_catalog.set_config('sam.rollback_expected_sha256', :'expected_migratio
 
 DO $pre$
 BEGIN
+  IF (SELECT count(*) FROM pg_roles WHERE rolname IN ('sam_portal_reader', 'sam_login_portal_reader')) <> 2 THEN
+    RAISE EXCEPTION 'SAM02: portal roles not both present; nothing to roll back' USING ERRCODE = 'SAM02';
+  END IF;
+  IF current_setting('transaction_isolation') <> 'read committed' THEN
+    RAISE EXCEPTION 'SAM02: must run at READ COMMITTED (got %)', current_setting('transaction_isolation') USING ERRCODE = 'SAM02';
+  END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND pid = pg_backend_pid() AND granted
                    AND objid = (pg_catalog.hashtext('sam.oms010a.portal_roles')::bigint & 4294967295)::oid) THEN
     RAISE EXCEPTION 'SAM02: run with psql -1 (the serialization lock must be held for the whole transaction)' USING ERRCODE = 'SAM02';
@@ -119,8 +127,8 @@ END
 $connect$;
 RESET ROLE;
 
-DROP ROLE IF EXISTS sam_login_portal_reader;
-DROP ROLE IF EXISTS sam_portal_reader;
+DROP ROLE sam_login_portal_reader;
+DROP ROLE sam_portal_reader;
 
 DO $post$
 BEGIN

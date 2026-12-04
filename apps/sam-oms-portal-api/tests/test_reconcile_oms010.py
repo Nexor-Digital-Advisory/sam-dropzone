@@ -49,6 +49,10 @@ def good_portal():
                                 "acl": [{"grantee": GROUP, "grantor": OWNER, "privilege": "CONNECT", "grantable": False}]},
             "portal_memberships": [{"role": GROUP, "member": LOGIN, "inherit": True, "set": False, "admin": False}],
             "reader_schema_usage": {"oms": True, "oms_private": False},
+            "effective": {"schemas_usage": ["information_schema", "oms", "pg_catalog"], "schemas_create": [], "relations": [],
+                          "functions": sorted(s for s in delta.EXPECTED_FUNCTIONS if s.startswith("oms.")),
+                          "large_objects": 0, "lo_compat_privileges": "off", "servers": 0, "fdws": 0, "tablespaces_create": 0,
+                          "parameter_acl": 0, "user_mappings": 0, "predefined_roles": []},
             "reader_object_grants": {"relations": [], "columns": [], "default_acls": [], "other_functions": [], "owned_objects": 0,
                                      "schemas": [{"schema": "oms", "grantee": GROUP, "grantor": OWNER, "privilege": "USAGE",
                                                   "grantable": False}]},
@@ -65,7 +69,7 @@ def test_body_pins_match_the_migration_sql():
 
 def test_good_snapshot_passes():
     result = delta.evaluate(good_portal())
-    assert result == {"profile": "oms010_portal_delta", "profile_version": 5, "reference_sha256": None,
+    assert result == {"profile": "oms010_portal_delta", "profile_version": 6, "reference_sha256": None,
                       "passed": True, "errors": []}
 
 
@@ -271,6 +275,35 @@ def test_catalog_level_grants_beyond_oms010_fail(key, value):
 def test_missing_object_grants_capture_fails_closed():
     snap = good_portal()
     del snap["reader_object_grants"]
+    assert not delta.evaluate(snap)["passed"]
+
+
+EFFECTIVE = "Portal login can reach objects beyond the portal API"
+
+
+@pytest.mark.parametrize("key,value", [
+    ("schemas_usage", ["information_schema", "oms", "pg_catalog", "public"]),
+    ("schemas_usage", ["information_schema", "oms", "oms_private", "pg_catalog"]),
+    ("schemas_create", ["oms"]),
+    ("relations", ["oms.project"]),
+    ("functions", sorted([s for s in delta.EXPECTED_FUNCTIONS if s.startswith("oms.")] + ["oms.get_task_status(p_work_item_id uuid)"])),
+    ("functions", []),
+    ("large_objects", 1), ("lo_compat_privileges", "on"), ("servers", 1), ("fdws", 1), ("tablespaces_create", 1),
+    ("parameter_acl", 1), ("user_mappings", 1), ("predefined_roles", ["pg_read_all_data"]),
+])
+def test_effective_reach_beyond_the_portal_api_fails(key, value):
+    snap = good_portal()
+    snap["effective"][key] = value
+    assert EFFECTIVE in " ".join(delta.evaluate(snap)["errors"])
+
+
+@pytest.mark.parametrize("missing", [None, "functions", "relations"])
+def test_effective_capture_missing_fails_closed(missing):
+    snap = good_portal()
+    if missing is None:
+        snap["effective"] = None
+    else:
+        del snap["effective"][missing]
     assert not delta.evaluate(snap)["passed"]
 
 

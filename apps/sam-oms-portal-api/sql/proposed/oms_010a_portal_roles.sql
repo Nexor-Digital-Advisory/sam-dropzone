@@ -16,6 +16,8 @@
 -- Rollback: oms_010a_portal_roles_rollback.sql, only after oms_010_rollback.sql.
 -- =============================================================================
 
+-- READ COMMITTED is forced and verified: after the serialization lock, every statement must see the other run's commit.
+SET TRANSACTION ISOLATION LEVEL READ COMMITTED;
 SET LOCAL search_path TO pg_catalog, pg_temp;
 -- Serialize every OMS-010a apply and roles rollback cluster-wide for this database (transaction-scoped advisory
 -- lock; requires psql -1): a concurrent run waits here and then sees the other's committed audit/roles state.
@@ -24,6 +26,9 @@ SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext('sam.oms010a.portal_
 DO $pre$
 DECLARE v_login text := 'sam_login_portal_reader'; v_group text := 'sam_portal_reader';
 BEGIN
+  IF current_setting('transaction_isolation') <> 'read committed' THEN
+    RAISE EXCEPTION 'SAM02: must run at READ COMMITTED (got %)', current_setting('transaction_isolation') USING ERRCODE = 'SAM02';
+  END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND pid = pg_backend_pid() AND granted
                    AND objid = (pg_catalog.hashtext('sam.oms010a.portal_roles')::bigint & 4294967295)::oid) THEN
     RAISE EXCEPTION 'SAM02: run with psql -1 (the serialization lock must be held for the whole transaction)' USING ERRCODE = 'SAM02';

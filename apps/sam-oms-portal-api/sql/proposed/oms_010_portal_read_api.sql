@@ -118,8 +118,11 @@ BEGIN
   END IF;
   -- The reader group must not already hold anything in oms/oms_private.
   IF has_schema_privilege('sam_portal_reader', 'oms', 'USAGE') OR has_schema_privilege('sam_portal_reader', 'oms_private', 'USAGE')
-     OR EXISTS (SELECT 1 FROM information_schema.role_table_grants
-                WHERE grantee IN ('sam_portal_reader', 'sam_login_portal_reader')) THEN
+     OR EXISTS (SELECT 1 FROM pg_class c, aclexplode(c.relacl) a
+                 WHERE c.relacl IS NOT NULL AND a.grantee IN (SELECT oid FROM pg_roles WHERE rolname IN ('sam_portal_reader', 'sam_login_portal_reader'))
+                UNION ALL
+                SELECT 1 FROM pg_attribute t, aclexplode(t.attacl) a
+                 WHERE t.attacl IS NOT NULL AND a.grantee IN (SELECT oid FROM pg_roles WHERE rolname IN ('sam_portal_reader', 'sam_login_portal_reader'))) THEN
     RAISE EXCEPTION 'SAM02: reader roles already hold OMS privileges' USING ERRCODE = 'SAM02';
   END IF;
 END
@@ -326,8 +329,11 @@ BEGIN
      OR has_schema_privilege('sam_portal_reader', 'oms_private', 'USAGE')
      OR NOT has_schema_privilege('sam_portal_reader', 'oms', 'USAGE')
      OR has_schema_privilege('sam_portal_reader', 'oms', 'CREATE')
-     OR EXISTS (SELECT 1 FROM information_schema.role_table_grants
-                WHERE grantee IN ('sam_portal_reader', 'sam_login_portal_reader')) THEN
+     OR EXISTS (SELECT 1 FROM pg_class c, aclexplode(c.relacl) a
+                 WHERE c.relacl IS NOT NULL AND a.grantee IN (SELECT oid FROM pg_roles WHERE rolname IN ('sam_portal_reader', 'sam_login_portal_reader'))
+                UNION ALL
+                SELECT 1 FROM pg_attribute t, aclexplode(t.attacl) a
+                 WHERE t.attacl IS NOT NULL AND a.grantee IN (SELECT oid FROM pg_roles WHERE rolname IN ('sam_portal_reader', 'sam_login_portal_reader'))) THEN
     RAISE EXCEPTION 'SAM02: reader privileges not as intended' USING ERRCODE = 'SAM02';
   END IF;
   -- The API owner stays as pinned: still no CREATE, and it now owns exactly 4 more functions.
