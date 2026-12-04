@@ -3,13 +3,17 @@
 -- functions revoked by ONE recorded FIX-06 apply. PROPOSAL. NOT APPROVED.
 --
 -- expected_apply_event_id must be the LATEST 'large_object_write.public_revoked'
--- audit event of this database, not already consumed by a restore (no replay).
--- Every function's current ACL must still be exactly its recorded pre-state minus
--- PUBLIC (any drift, e.g. a grant added after the apply, is refused). Afterwards
--- each ACL equals the recorded pre-state ACL exactly (expanded form: a default
--- NULL ACL comes back as the equivalent explicit {owner=X, =X}). The restore is
--- recorded as the immutable audit event 'large_object_write.public_restored' in
--- the same transaction as the GRANTs (both or neither).
+-- audit event of this database (ordered by its recorded txid, not by clock), not
+-- already consumed by a restore (no replay). The event payload is validated
+-- before use: its candidate and 'pre' lists must be exactly the fixed candidate
+-- list, and 'revoked' exactly the candidates whose recorded pre-state granted
+-- PUBLIC EXECUTE. Every function's current ACL must still be exactly its recorded
+-- pre-state minus PUBLIC (any drift, e.g. a grant added after the apply, is
+-- refused); pg_proc is locked in SHARE mode so no GRANT/REVOKE can interleave.
+-- Afterwards each ACL equals the recorded pre-state ACL exactly (expanded form: a
+-- default NULL ACL comes back as the equivalent explicit {owner=X, =X}). The
+-- restore is recorded as the immutable audit event 'large_object_write.public_restored'
+-- in the same transaction as the GRANTs (both or neither).
 --   psql -X -v ON_ERROR_STOP=1 -1 -U sam_admin -d sam_operational \
 --        -v expected_apply_event_id=<uuid of the FIX-06 apply audit event> \
 --        -v rollback_evidence_ref=<ticket/Notion URL of the approval> \
@@ -20,40 +24,53 @@
 
 SET TRANSACTION ISOLATION LEVEL READ COMMITTED;
 SET LOCAL search_path TO pg_catalog, pg_temp;
-SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext('sam.fix06.lo_write_public'));
+SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext('sam.fix06.lo_write_public')),
+       pg_catalog.set_config('sam.fix06_txn', pg_catalog.txid_current()::text, true);
+LOCK TABLE pg_catalog.pg_proc IN SHARE MODE;
 SELECT pg_catalog.set_config('sam.fix06_expected_event', :'expected_apply_event_id', true),
        pg_catalog.set_config('sam.fix06_evidence_ref', :'rollback_evidence_ref', true),
-       pg_catalog.set_config('sam.fix06_actor', :'rollback_actor_principal_id', true);
+       pg_catalog.set_config('sam.fix06_actor', :'rollback_actor_principal_id', true),
+       pg_catalog.set_config('sam.fix06_candidates',
+         '["pg_catalog.lo_creat(integer)", "pg_catalog.lo_create(oid)", "pg_catalog.lo_from_bytea(oid,bytea)", "pg_catalog.lowrite(integer,bytea)", "pg_catalog.lo_put(oid,bigint,bytea)", "pg_catalog.lo_truncate(integer,integer)", "pg_catalog.lo_truncate64(integer,bigint)", "pg_catalog.lo_unlink(oid)", "pg_catalog.lo_import(text)", "pg_catalog.lo_import(text,oid)"]',
+         true);
 
 DO $pre$
-DECLARE latest uuid; e jsonb; o oid; cur jsonb; expected jsonb;
+DECLARE latest uuid; ev jsonb; e jsonb; o oid; cur jsonb; expected jsonb; k bigint; cand jsonb;
 BEGIN
   IF current_setting('transaction_isolation') <> 'read committed' THEN
     RAISE EXCEPTION 'FIX06: must run at READ COMMITTED (got %)', current_setting('transaction_isolation') USING ERRCODE = 'SAM02';
   END IF;
+  IF current_setting('sam.fix06_txn', true) IS DISTINCT FROM pg_catalog.txid_current()::text THEN
+    RAISE EXCEPTION 'FIX06: run with psql -1 (the serialization lock must be held for the whole transaction)' USING ERRCODE = 'SAM02';
+  END IF;
+  k := pg_catalog.hashtext('sam.fix06.lo_write_public')::bigint;
   IF NOT EXISTS (SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND pid = pg_backend_pid() AND granted
-                   AND objid = (pg_catalog.hashtext('sam.fix06.lo_write_public')::bigint & 4294967295)::oid) THEN
+                   AND mode = 'ExclusiveLock' AND objsubid = 1
+                   AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
+                   AND classid = ((k >> 32) & 4294967295)::oid AND objid = (k & 4294967295)::oid) THEN
     RAISE EXCEPTION 'FIX06: run with psql -1 (the serialization lock must be held for the whole transaction)' USING ERRCODE = 'SAM02';
   END IF;
   IF current_database() <> 'sam_operational' THEN
     RAISE EXCEPTION 'FIX06: only for database sam_operational (got %)', current_database() USING ERRCODE = 'SAM02';
   END IF;
-  IF session_user <> 'sam_admin' OR current_user <> session_user
-     OR NOT (SELECT rolsuper FROM pg_roles WHERE rolname = session_user) THEN
-    RAISE EXCEPTION 'FIX06: must run as sam_admin (superuser, no SET ROLE)' USING ERRCODE = 'SAM02';
+  IF session_user <> 'sam_admin' OR current_user <> 'sam_admin'
+     OR (SELECT usename FROM pg_stat_activity WHERE pid = pg_backend_pid()) IS DISTINCT FROM 'sam_admin'
+     OR NOT (SELECT rolsuper FROM pg_roles WHERE rolname = 'sam_admin') THEN
+    RAISE EXCEPTION 'FIX06: must run as sam_admin (superuser, no SET ROLE / SET SESSION AUTHORIZATION)' USING ERRCODE = 'SAM02';
   END IF;
   IF length(btrim(current_setting('sam.fix06_evidence_ref'))) < 8 THEN
     RAISE EXCEPTION 'FIX06: rollback_evidence_ref is required' USING ERRCODE = 'SAM02';
   END IF;
   IF current_setting('sam.fix06_actor') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
      OR NOT EXISTS (SELECT 1 FROM oms.principal WHERE id = current_setting('sam.fix06_actor')::uuid
-                    AND principal_type = 'human' AND status = 'active') THEN
+                    AND principal_type = 'human' AND status = 'active' FOR SHARE) THEN
     RAISE EXCEPTION 'FIX06: rollback_actor_principal_id must be an active human principal' USING ERRCODE = 'SAM02';
   END IF;
+  -- Latest apply by recorded txid (monotonic), never by wall clock.
   SELECT id INTO latest FROM oms.audit_event
    WHERE event_type = 'large_object_write.public_revoked' AND object_type = 'database_acl'
-     AND event_payload ->> 'database' = current_database()
-   ORDER BY occurred_at DESC, id DESC LIMIT 1;
+     AND event_payload ->> 'database' = current_database() AND event_payload ->> 'txid' ~ '^[0-9]+$'
+   ORDER BY (event_payload ->> 'txid')::bigint DESC LIMIT 1;
   IF latest IS NULL THEN
     RAISE EXCEPTION 'FIX06: no FIX-06 apply is recorded; nothing to roll back' USING ERRCODE = 'SAM02';
   END IF;
@@ -65,11 +82,25 @@ BEGIN
                AND object_type = 'database_acl' AND event_payload ->> 'restores_event' = latest::text) THEN
     RAISE EXCEPTION 'FIX06: that apply was already rolled back (no replay)' USING ERRCODE = 'SAM02';
   END IF;
+  -- Validate the event payload before using it.
+  SELECT event_payload INTO ev FROM oms.audit_event WHERE id = latest;
+  cand := current_setting('sam.fix06_candidates')::jsonb;
+  IF ev -> 'candidates' IS DISTINCT FROM cand
+     OR jsonb_typeof(ev -> 'pre') IS DISTINCT FROM 'array' OR jsonb_typeof(ev -> 'revoked') IS DISTINCT FROM 'array'
+     OR (SELECT coalesce(jsonb_agg(x ->> 'function' ORDER BY ord), '[]'::jsonb)
+           FROM jsonb_array_elements(ev -> 'pre') WITH ORDINALITY t(x, ord)) IS DISTINCT FROM cand
+     OR (SELECT coalesce(jsonb_agg(x ->> 'function' ORDER BY ord), '[]'::jsonb)
+           FROM jsonb_array_elements(ev -> 'pre') WITH ORDINALITY t(x, ord)
+          WHERE (x ->> 'public_execute')::boolean) IS DISTINCT FROM ev -> 'revoked'
+     OR jsonb_array_length(ev -> 'revoked') = 0
+     OR ev ->> 'executed_by' IS DISTINCT FROM 'sam_admin' THEN
+    RAISE EXCEPTION 'FIX06: apply event % payload is inconsistent with the fixed candidate list; refusing', latest USING ERRCODE = 'SAM02';
+  END IF;
   -- No drift since the apply: every recorded function is exactly at its post-apply ACL.
-  FOR e IN SELECT jsonb_array_elements(event_payload -> 'pre') FROM oms.audit_event WHERE id = latest LOOP
+  FOR e IN SELECT jsonb_array_elements(ev -> 'pre') LOOP
     o := to_regprocedure(e ->> 'function');
-    IF o IS NULL THEN
-      RAISE EXCEPTION 'FIX06: recorded function % no longer exists', e ->> 'function' USING ERRCODE = 'SAM02';
+    IF o IS NULL OR (SELECT pronamespace FROM pg_proc WHERE oid = o) <> 'pg_catalog'::regnamespace THEN
+      RAISE EXCEPTION 'FIX06: recorded function % no longer exists in pg_catalog', e ->> 'function' USING ERRCODE = 'SAM02';
     END IF;
     SELECT coalesce(jsonb_agg(jsonb_build_object(
              'grantee', CASE WHEN a.grantee = 0 THEN 'PUBLIC' ELSE pg_get_userbyid(a.grantee) END,
@@ -113,8 +144,10 @@ RESET ROLE;
 DO $grant$
 DECLARE c text;
 BEGIN
-  FOR c IN SELECT jsonb_array_elements_text(event_payload -> 'revoked') FROM oms.audit_event
-            WHERE id = current_setting('sam.fix06_event')::uuid LOOP
+  -- Only validated entries: members of the fixed candidate list recorded as PUBLIC-executable before the apply.
+  FOR c IN SELECT x ->> 'function' FROM oms.audit_event, jsonb_array_elements(event_payload -> 'pre') x
+            WHERE id = current_setting('sam.fix06_event')::uuid AND (x ->> 'public_execute')::boolean
+              AND current_setting('sam.fix06_candidates')::jsonb ? (x ->> 'function') LOOP
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO PUBLIC', to_regprocedure(c)::oid::regprocedure);
   END LOOP;
 END

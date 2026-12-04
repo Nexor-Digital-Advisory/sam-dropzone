@@ -11,32 +11,53 @@
 -- What: of the fixed candidate list below, ONLY the functions whose real ACL
 -- (aclexplode over proacl, or the default ACL when proacl is NULL) grants EXECUTE
 -- to PUBLIC are revoked. No privilege is granted to anyone (no substitute grants):
--- each function's ACL afterwards is exactly its prior ACL minus the PUBLIC entry.
+-- each function's ACL afterwards is exactly its prior ACL minus the PUBLIC entry,
+-- and afterwards no non-superuser role can execute ANY candidate. A candidate
+-- with a grant to a named role other than its owner is refused (not revoked).
 -- Read functions (lo_open, loread, lo_get, lo_lseek*, lo_tell*, lo_close) are not
 -- touched; lo_import/lo_export are already restricted to the owner.
 -- Superusers are unaffected (they bypass function ACLs).
+--
+-- Concurrency: pg_proc is locked in SHARE mode for the whole transaction (no
+-- GRANT/REVOKE/CREATE FUNCTION can interleave) and the approving principal's row
+-- FOR SHARE. lo_create releases its pg_largeobject_metadata lock right after the
+-- insert, so the apply also refuses, before the REVOKE and again right before
+-- commit, while any other client session of sam_operational holds a write
+-- transaction or waits on pg_largeobject_metadata (run in a quiet window).
+-- Residual: a statement that passed its EXECUTE check before this commit can
+-- still create a large object after it (PostgreSQL checks function ACLs at
+-- statement start); fix06_verify.sql reports any large object, and 'applied'
+-- requires none.
 --
 -- Ledger: this script writes NO row to oms.schema_migrations (the reconcile
 -- selects its profile from the exact ledger version list, and OMS-010's rollback
 -- refuses later versions). Its identity is the immutable audit event
 -- 'large_object_write.public_revoked' (object_type 'database_acl') written in the
--- same transaction as the REVOKEs, with the captured pre-state ACLs.
+-- same transaction as the REVOKEs, with the captured pre-state ACLs and the txid.
 --
 -- Run as sam_admin (bootstrap superuser, owner and grantor of the functions),
--- in one transaction, with an evidence reference and the approving human:
+-- authenticated as sam_admin (no SET ROLE / SET SESSION AUTHORIZATION), in one
+-- transaction, with an evidence reference and the approving human:
 --   psql -X -v ON_ERROR_STOP=1 -1 -U sam_admin -d sam_operational \
 --        -v evidence_ref=<ticket/Notion URL of the approval> \
 --        -v actor_principal_id=<uuid of the approving active human principal> \
 --        -f fix06_revoke_public_lo_write.sql
 -- A missing variable leaves a literal :'name' and fails before any change.
 -- Rollback: fix06_revoke_public_lo_write_rollback.sql. Read-only status: fix06_verify.sql.
+-- Persistence: a full ACL-preserving pg_dump (no --no-acl, no schema filter) restored by a superuser keeps the
+-- REVOKEs (they differ from pg_init_privs); re-run fix06_verify.sql after any restore.
 -- =============================================================================
 
 -- READ COMMITTED is forced and verified: after the serialization lock, every statement sees the other run's commit.
 SET TRANSACTION ISOLATION LEVEL READ COMMITTED;
 SET LOCAL search_path TO pg_catalog, pg_temp;
--- Serialize every FIX-06 apply and rollback (transaction-scoped advisory lock; requires psql -1).
-SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext('sam.fix06.lo_write_public'));
+-- Serialize every FIX-06 apply and rollback (transaction-scoped advisory lock), and mark this transaction: the
+-- transaction-local marker only survives to the checks below when everything runs in ONE transaction (psql -1).
+SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext('sam.fix06.lo_write_public')),
+       pg_catalog.set_config('sam.fix06_txn', pg_catalog.txid_current()::text, true);
+-- Exclude concurrent large-object creation/unlink and concurrent GRANT/REVOKE/CREATE FUNCTION until commit.
+LOCK TABLE pg_catalog.pg_largeobject_metadata IN SHARE MODE;
+LOCK TABLE pg_catalog.pg_proc IN SHARE MODE;
 SELECT pg_catalog.set_config('sam.fix06_evidence_ref', :'evidence_ref', true),
        pg_catalog.set_config('sam.fix06_actor', :'actor_principal_id', true),
        pg_catalog.set_config('sam.fix06_candidates',
@@ -45,29 +66,41 @@ SELECT pg_catalog.set_config('sam.fix06_evidence_ref', :'evidence_ref', true),
 
 DO $pre$
 DECLARE
-  c text; o oid; acl jsonb; pub boolean;
+  c text; o oid; acl jsonb; pub boolean; named boolean; k bigint;
   pre jsonb := '[]'::jsonb; tgt jsonb := '[]'::jsonb;
+  pat constant text := '\m(lo_creat|lo_create|lo_from_bytea|lowrite|lo_put|lo_truncate|lo_truncate64|lo_unlink|lo_import)\s*\(';
 BEGIN
   IF current_setting('transaction_isolation') <> 'read committed' THEN
     RAISE EXCEPTION 'FIX06: must run at READ COMMITTED (got %)', current_setting('transaction_isolation') USING ERRCODE = 'SAM02';
   END IF;
+  -- One transaction: the marker set together with the lock is still visible and names this transaction.
+  IF current_setting('sam.fix06_txn', true) IS DISTINCT FROM pg_catalog.txid_current()::text THEN
+    RAISE EXCEPTION 'FIX06: run with psql -1 (the serialization lock must be held for the whole transaction)' USING ERRCODE = 'SAM02';
+  END IF;
+  -- The exact advisory lock (database, both key halves, exclusive, granted) is held by this backend.
+  k := pg_catalog.hashtext('sam.fix06.lo_write_public')::bigint;
   IF NOT EXISTS (SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND pid = pg_backend_pid() AND granted
-                   AND objid = (pg_catalog.hashtext('sam.fix06.lo_write_public')::bigint & 4294967295)::oid) THEN
+                   AND mode = 'ExclusiveLock' AND objsubid = 1
+                   AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
+                   AND classid = ((k >> 32) & 4294967295)::oid AND objid = (k & 4294967295)::oid) THEN
     RAISE EXCEPTION 'FIX06: run with psql -1 (the serialization lock must be held for the whole transaction)' USING ERRCODE = 'SAM02';
   END IF;
   IF current_database() <> 'sam_operational' THEN
     RAISE EXCEPTION 'FIX06: only for database sam_operational (got %)', current_database() USING ERRCODE = 'SAM02';
   END IF;
-  IF session_user <> 'sam_admin' OR current_user <> session_user
-     OR NOT (SELECT rolsuper FROM pg_roles WHERE rolname = session_user) THEN
-    RAISE EXCEPTION 'FIX06: must run as sam_admin (superuser, no SET ROLE)' USING ERRCODE = 'SAM02';
+  -- Authenticated, session and current identity are all sam_admin (pg_stat_activity keeps the authenticated role).
+  IF session_user <> 'sam_admin' OR current_user <> 'sam_admin'
+     OR (SELECT usename FROM pg_stat_activity WHERE pid = pg_backend_pid()) IS DISTINCT FROM 'sam_admin'
+     OR NOT (SELECT rolsuper FROM pg_roles WHERE rolname = 'sam_admin') THEN
+    RAISE EXCEPTION 'FIX06: must run as sam_admin (superuser, no SET ROLE / SET SESSION AUTHORIZATION)' USING ERRCODE = 'SAM02';
   END IF;
   IF length(btrim(current_setting('sam.fix06_evidence_ref'))) < 8 THEN
     RAISE EXCEPTION 'FIX06: evidence_ref is required' USING ERRCODE = 'SAM02';
   END IF;
+  -- The approving principal stays active until commit (row locked FOR SHARE).
   IF current_setting('sam.fix06_actor') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
      OR NOT EXISTS (SELECT 1 FROM oms.principal WHERE id = current_setting('sam.fix06_actor')::uuid
-                    AND principal_type = 'human' AND status = 'active') THEN
+                    AND principal_type = 'human' AND status = 'active' FOR SHARE) THEN
     RAISE EXCEPTION 'FIX06: actor_principal_id must be an active human principal' USING ERRCODE = 'SAM02';
   END IF;
   -- Real ACL capture of every candidate; the revoke target is exactly the set PUBLIC can execute.
@@ -76,16 +109,20 @@ BEGIN
     IF o IS NULL OR (SELECT pronamespace FROM pg_proc WHERE oid = o) <> 'pg_catalog'::regnamespace THEN
       RAISE EXCEPTION 'FIX06: candidate % not found in pg_catalog', c USING ERRCODE = 'SAM02';
     END IF;
-    IF (SELECT proowner FROM pg_proc WHERE oid = o) <> (SELECT oid FROM pg_roles WHERE rolname = session_user) THEN
-      RAISE EXCEPTION 'FIX06: % is not owned by %; the revoke must be made by the grantor', c, session_user USING ERRCODE = 'SAM02';
+    IF (SELECT proowner FROM pg_proc WHERE oid = o) <> (SELECT oid FROM pg_roles WHERE rolname = 'sam_admin') THEN
+      RAISE EXCEPTION 'FIX06: % is not owned by sam_admin; the revoke must be made by the grantor', c USING ERRCODE = 'SAM02';
     END IF;
     SELECT coalesce(jsonb_agg(jsonb_build_object(
              'grantee', CASE WHEN a.grantee = 0 THEN 'PUBLIC' ELSE pg_get_userbyid(a.grantee) END,
              'grantor', pg_get_userbyid(a.grantor), 'privilege', a.privilege_type, 'grantable', a.is_grantable)
              ORDER BY a.grantee, a.grantor, a.privilege_type), '[]'::jsonb),
-           coalesce(bool_or(a.grantee = 0 AND a.privilege_type = 'EXECUTE'), false)
-      INTO acl, pub
+           coalesce(bool_or(a.grantee = 0 AND a.privilege_type = 'EXECUTE'), false),
+           coalesce(bool_or(a.grantee <> 0 AND a.grantee <> p.proowner), false)
+      INTO acl, pub, named
       FROM pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a WHERE p.oid = o;
+    IF named THEN
+      RAISE EXCEPTION 'FIX06: % has a grant to a named role (%); not revoked by FIX-06, refusing', c, acl USING ERRCODE = 'SAM02';
+    END IF;
     pre := pre || jsonb_build_array(jsonb_build_object('function', c, 'proacl', (SELECT proacl::text FROM pg_proc WHERE oid = o),
                                                        'acl', acl, 'public_execute', pub));
     IF pub THEN
@@ -95,15 +132,54 @@ BEGIN
   IF jsonb_array_length(tgt) = 0 THEN
     RAISE EXCEPTION 'FIX06: no candidate is executable by PUBLIC; nothing to revoke' USING ERRCODE = 'SAM02';
   END IF;
+  -- lo_create releases its pg_largeobject_metadata lock right after the insert, so an uncommitted large object is
+  -- neither visible nor excluded by the SHARE lock: refuse while any other client session of this database holds a
+  -- write transaction (assigned xid) or waits on pg_largeobject_metadata (run in a quiet window).
+  IF EXISTS (SELECT 1 FROM pg_stat_activity a WHERE a.datname = current_database() AND a.pid <> pg_backend_pid()
+               AND a.backend_type = 'client backend' AND a.backend_xid IS NOT NULL)
+     OR EXISTS (SELECT 1 FROM pg_locks l WHERE l.relation = 'pg_catalog.pg_largeobject_metadata'::regclass AND NOT l.granted) THEN
+    RAISE EXCEPTION 'FIX06: concurrent write transactions in %; run in a quiet window', current_database() USING ERRCODE = 'SAM02';
+  END IF;
   IF EXISTS (SELECT 1 FROM pg_largeobject_metadata) THEN
     RAISE EXCEPTION 'FIX06: large objects exist (%); their owners would lose the write path; refusing',
       (SELECT count(*) FROM pg_largeobject_metadata) USING ERRCODE = 'SAM02';
   END IF;
+  -- Dependencies on the write functions. Built-in functions are pinned, so pg_depend records nothing: scan every
+  -- stored definition (routine bodies incl. SQL-standard, views/matviews, rules, defaults/generated columns,
+  -- constraints, index expressions, policies, triggers) and refuse what cannot be scanned (non-system C/internal
+  -- routines), superuser-owned SECURITY DEFINER wrappers and the lo extension (lo_manage unlinks internally).
+  IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'lo')
+     OR EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+                 WHERE p.proname = 'lo_manage' AND n.nspname NOT IN ('pg_catalog', 'information_schema')) THEN
+    RAISE EXCEPTION 'FIX06: the lo extension (lo_manage) is present; refusing' USING ERRCODE = 'SAM02';
+  END IF;
   IF EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
               WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')
-                AND p.prolang NOT IN (SELECT oid FROM pg_language WHERE lanname IN ('c', 'internal'))
-                AND p.prosrc ~* '\m(lo_creat|lo_create|lo_from_bytea|lowrite|lo_put|lo_truncate|lo_truncate64|lo_unlink|lo_import)\s*\(') THEN
-    RAISE EXCEPTION 'FIX06: a non-system function calls a large-object write function; refusing' USING ERRCODE = 'SAM02';
+                AND p.prolang IN (SELECT oid FROM pg_language WHERE lanname IN ('c', 'internal'))) THEN
+    RAISE EXCEPTION 'FIX06: non-system C/internal routines exist and cannot be scanned for large-object writes; refusing'
+      USING ERRCODE = 'SAM02';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace JOIN pg_roles r ON r.oid = p.proowner
+              WHERE p.prosecdef AND r.rolsuper AND n.nspname NOT IN ('pg_catalog', 'information_schema')) THEN
+    RAISE EXCEPTION 'FIX06: superuser-owned SECURITY DEFINER routines exist (possible write wrappers); refusing' USING ERRCODE = 'SAM02';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+              WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND p.prokind IN ('f', 'p', 'w')
+                AND (p.prosrc ~* pat OR (p.prosqlbody IS NOT NULL AND pg_get_functiondef(p.oid) ~* pat)))
+     OR EXISTS (SELECT 1 FROM pg_rewrite rw JOIN pg_class c ON c.oid = rw.ev_class JOIN pg_namespace n ON n.oid = c.relnamespace
+                 WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND pg_get_ruledef(rw.oid) ~* pat)
+     OR EXISTS (SELECT 1 FROM pg_attrdef d JOIN pg_class c ON c.oid = d.adrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+                 WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND pg_get_expr(d.adbin, d.adrelid) ~* pat)
+     OR EXISTS (SELECT 1 FROM pg_constraint k2 JOIN pg_namespace n ON n.oid = k2.connamespace
+                 WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND k2.contype IN ('c', 'x')
+                   AND pg_get_constraintdef(k2.oid) ~* pat)
+     OR EXISTS (SELECT 1 FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+                 WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND (i.indexprs IS NOT NULL OR i.indpred IS NOT NULL)
+                   AND pg_get_indexdef(i.indexrelid) ~* pat)
+     OR EXISTS (SELECT 1 FROM pg_policy pl WHERE coalesce(pg_get_expr(pl.polqual, pl.polrelid), '') ~* pat
+                   OR coalesce(pg_get_expr(pl.polwithcheck, pl.polrelid), '') ~* pat)
+     OR EXISTS (SELECT 1 FROM pg_trigger t WHERE NOT t.tgisinternal AND pg_get_triggerdef(t.oid) ~* pat) THEN
+    RAISE EXCEPTION 'FIX06: a stored definition calls a large-object write function; refusing' USING ERRCODE = 'SAM02';
   END IF;
   PERFORM set_config('sam.fix06_pre', pre::text, true);
   PERFORM set_config('sam.fix06_target', tgt::text, true);
@@ -126,6 +202,7 @@ SELECT oms_private.append_audit(
     'database', current_database(),
     'executed_by', session_user,
     'txid', pg_catalog.txid_current()::text,
+    'candidates', current_setting('sam.fix06_candidates')::jsonb,
     'revoked', current_setting('sam.fix06_target')::jsonb,
     'pre', current_setting('sam.fix06_pre')::jsonb));
 RESET ROLE;
@@ -152,9 +229,6 @@ BEGIN
     IF (e ->> 'public_execute')::boolean THEN
       SELECT coalesce(jsonb_agg(x ORDER BY ord), '[]'::jsonb) INTO expected
         FROM jsonb_array_elements(e -> 'acl') WITH ORDINALITY t(x, ord) WHERE x ->> 'grantee' <> 'PUBLIC';
-      IF has_function_privilege('public', o, 'EXECUTE') THEN
-        RAISE EXCEPTION 'FIX06: % is still executable by PUBLIC', e ->> 'function' USING ERRCODE = 'SAM02';
-      END IF;
     ELSE
       expected := e -> 'acl';
     END IF;
@@ -162,11 +236,27 @@ BEGIN
       RAISE EXCEPTION 'FIX06: ACL of % is not exactly its prior ACL minus PUBLIC (got %, expected %)',
         e ->> 'function', post, expected USING ERRCODE = 'SAM02';
     END IF;
+    IF has_function_privilege('public', o, 'EXECUTE') THEN
+      RAISE EXCEPTION 'FIX06: % is still executable by PUBLIC', e ->> 'function' USING ERRCODE = 'SAM02';
+    END IF;
   END LOOP;
-  IF EXISTS (SELECT 1 FROM pg_roles r, jsonb_array_elements_text(current_setting('sam.fix06_target')::jsonb) f
+  -- No non-superuser role can execute ANY candidate (revoked or not).
+  IF EXISTS (SELECT 1 FROM pg_roles r, jsonb_array_elements_text(current_setting('sam.fix06_candidates')::jsonb) f
               WHERE NOT r.rolsuper AND has_function_privilege(r.oid, to_regprocedure(f), 'EXECUTE')) THEN
-    RAISE EXCEPTION 'FIX06: a non-superuser role can still execute a revoked function' USING ERRCODE = 'SAM02';
+    RAISE EXCEPTION 'FIX06: a non-superuser role can still execute a large-object write function' USING ERRCODE = 'SAM02';
   END IF;
+  IF EXISTS (SELECT 1 FROM pg_largeobject_metadata) THEN
+    RAISE EXCEPTION 'FIX06: large objects appeared during the apply' USING ERRCODE = 'SAM02';
+  END IF;
+  -- Again right before commit: lo_create releases its pg_largeobject_metadata lock right after the insert, so an uncommitted large object is
+  -- neither visible nor excluded by the SHARE lock: refuse while any other client session of this database holds a
+  -- write transaction (assigned xid) or waits on pg_largeobject_metadata (run in a quiet window).
+  IF EXISTS (SELECT 1 FROM pg_stat_activity a WHERE a.datname = current_database() AND a.pid <> pg_backend_pid()
+               AND a.backend_type = 'client backend' AND a.backend_xid IS NOT NULL)
+     OR EXISTS (SELECT 1 FROM pg_locks l WHERE l.relation = 'pg_catalog.pg_largeobject_metadata'::regclass AND NOT l.granted) THEN
+    RAISE EXCEPTION 'FIX06: concurrent write transactions in %; run in a quiet window', current_database() USING ERRCODE = 'SAM02';
+  END IF;
+
   IF NOT EXISTS (SELECT 1 FROM oms.audit_event WHERE event_type = 'large_object_write.public_revoked'
                    AND object_type = 'database_acl' AND event_payload ->> 'txid' = pg_catalog.txid_current()::text
                    AND evidence_ref = current_setting('sam.fix06_evidence_ref')
