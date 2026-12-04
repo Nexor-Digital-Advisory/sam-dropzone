@@ -3,12 +3,13 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="color-scheme" content="light">
+    <meta name="color-scheme" content="light dark">
     <meta name="description" content="Local read-only SAM OMS portal preview. All default data is simulated.">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
     <title>SAM OMS · Preview</title>
     <link rel="icon" href="data:,">
     <link rel="stylesheet" href="styles.css">
+    <script src="src/theme.js"></script>
     <script type="module" src="src/app.mjs"></script>
   </head>
   <body>
@@ -16,18 +17,21 @@
     <div class="app-shell">
       <aside class="sidebar" aria-label="Main navigation">
         <a class="brand" href="#overview" aria-label="SAM OMS overview">
-          <span class="brand-mark" aria-hidden="true">S<span>·</span></span>
+          <span class="brand-mark" aria-hidden="true"><img src="assets/sam-logo-original.png" alt="" width="43" height="43" decoding="async"></span>
           <span>SAM<span class="brand-subtitle">Operations workspace</span></span>
         </a>
         <p class="nav-caption">WORKSPACE</p>
         <nav id="navigation" aria-label="Portal views">
           <a href="#overview" data-view="overview"><span aria-hidden="true">◫</span>Overview</a>
           <a href="#projects" data-view="projects"><span aria-hidden="true">▱</span>Projects</a>
-          <a href="#tasks" data-view="tasks"><span aria-hidden="true">☷</span>Tasks & backlog</a>
+          <a href="#tasks" data-view="tasks"><span aria-hidden="true">☷</span>Work items</a>
           <a href="#agents" data-view="agents"><span aria-hidden="true">◇</span>Agents</a>
           <a href="#approvals" data-view="approvals"><span aria-hidden="true">⊡</span>Approvals & blockers</a>
           <a href="#communications" data-view="communications"><span aria-hidden="true">◌</span>Communications</a>
           <a href="#changes" data-view="changes"><span aria-hidden="true">↳</span>Change log</a>
+          <span class="nav-divider" aria-hidden="true"></span>
+          <a href="https://app.notion.com/p/41ed2390f50881a7bc52f55967d80d29" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">↗</span>Knowledge Hub<span class="sr-only"> (opens the Notion Knowledge Library in a new tab)</span></a>
+          <a href="#settings" data-view="settings"><span aria-hidden="true">⚙</span>Settings</a>
         </nav>
         <div class="sidebar-note">
           <span class="eyebrow">PORTAL SCOPE</span>
@@ -45,7 +49,10 @@
         </div>
         <header class="topbar">
           <span class="breadcrumb">SAM <span aria-hidden="true">/</span> Operations</span>
-          <span class="source-label"><span class="source-dot" aria-hidden="true"></span><span id="source-label">Source: local fixture</span></span>
+          <div class="topbar-actions">
+            <span class="source-label"><span class="source-dot" aria-hidden="true"></span><span id="source-label">Source: local fixture</span></span>
+            <button class="theme-toggle" id="theme-toggle" type="button" aria-pressed="false"><span class="theme-toggle-icon" aria-hidden="true">◐</span><span class="theme-toggle-label">Dark theme</span></button>
+          </div>
         </header>
         <main id="main" tabindex="-1">
           <div class="page-heading">
@@ -53,8 +60,8 @@
             <div class="scenario-stamp"><span class="badge badge-preview" id="data-mode-badge">Sample data</span><span id="scenario-time">Loading local sample…</span></div>
           </div>
           <section class="source-picker" aria-labelledby="source-picker-title">
-            <div><h2 id="source-picker-title">Local data source</h2><p id="source-description">Sample data by default. Choose an authorized JSON snapshot; the file is read only in this browser.</p></div>
-            <div class="source-controls"><label class="button button-secondary file-label" for="snapshot-file">Open local JSON snapshot<input id="snapshot-file" type="file" accept=".json,application/json"></label><button class="button button-quiet" id="use-mock" type="button" hidden>Return to sample data</button></div>
+            <div><h2 id="source-picker-title">Local data source</h2><p id="source-description">Sample data by default. Load the pinned portal.v1 contract fixture, or choose an authorized JSON snapshot; every file is read only in this browser.</p></div>
+            <div class="source-controls"><button class="button button-secondary" id="use-contract" type="button">Load contract sample</button><label class="button button-secondary file-label" for="snapshot-file">Open local JSON snapshot<input id="snapshot-file" type="file" accept=".json,application/json"></label><button class="button button-quiet" id="use-mock" type="button" hidden>Return to sample data</button></div>
             <p id="import-status" class="import-status" role="status" aria-live="polite"></p>
           </section>
           <aside id="snapshot-provenance" class="snapshot-provenance" aria-label="Snapshot provenance and scope" hidden></aside>
@@ -67,7 +74,42 @@
         </main>
         <footer class="page-footer"><span>SAM OMS · Local preview</span><span id="footer-source">Sample view · no OMS connection</span></footer>
       </div>
+
+      <aside class="quick-rail" aria-labelledby="quick-rail-title">
+        <div class="rail-section">
+          <h2 class="rail-title" id="quick-rail-title">Quick actions</h2>
+          <p class="rail-subtitle">Local navigation only. Nothing is executed.</p>
+          <nav class="rail-nav" aria-label="Quick views">
+            <a href="#overview">Command center</a>
+            <a href="#projects">Projects</a>
+            <a href="#tasks">Work items</a>
+            <a href="#approvals">Needs your attention</a>
+            <a href="#settings">Settings</a>
+          </nav>
+        </div>
+        <div class="rail-section">
+          <h2 class="rail-title">Knowledge</h2>
+          <a class="rail-external" href="https://app.notion.com/p/41ed2390f50881a7bc52f55967d80d29" target="_blank" rel="noopener noreferrer">Knowledge Hub<span aria-hidden="true"> ↗</span><span class="sr-only"> (opens the Notion Knowledge Library in a new tab)</span></a>
+          <p class="rail-note">Opens the SAM Knowledge Library in Notion. This portal does not copy or index it.</p>
+        </div>
+        <div class="rail-section">
+          <h2 class="rail-title">Pending in V1</h2>
+          <ul class="rail-pending">
+            <li><span>Calendar</span><span class="badge badge-neutral">Pending</span></li>
+            <li><span>Skills library</span><span class="badge badge-neutral">Pending</span></li>
+            <li><span>Governance</span><span class="badge badge-neutral">Pending</span></li>
+            <li><span>Configuration</span><span class="badge badge-neutral">Pending</span></li>
+          </ul>
+          <p class="rail-note">Listed for scope clarity: no route, data or control exists in this preview.</p>
+        </div>
+        <p class="rail-footnote">Read only · no OMS connection</p>
+      </aside>
     </div>
+    <dialog id="project-dialog" aria-labelledby="project-dialog-title">
+      <div class="dialog-header"><span class="eyebrow" id="project-detail-source-label">PROJECT · PORTAL.V1 FIXTURE</span><button id="close-project-dialog" class="icon-button" type="button" aria-label="Close project details">×</button></div>
+      <div id="project-detail"></div>
+      <div class="dialog-footer"><span>Synthetic fixture. No OMS connection; nothing is modified.</span><button id="close-project-dialog-bottom" class="button button-secondary" type="button">Close project</button></div>
+    </dialog>
     <dialog id="task-dialog" aria-labelledby="task-dialog-title">
       <div class="dialog-header"><span class="eyebrow" id="detail-source-label">DETAIL · SAMPLE DATA</span><button id="close-dialog" class="icon-button" type="button" aria-label="Close task details">×</button></div>
       <div id="task-detail"></div>
