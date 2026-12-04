@@ -594,5 +594,115 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual(policy["command"], ["/usr/bin/python3", "-I", "-B", "/usr/local/libexec/sam-oms-control-client.py"])
 
 
+
+# ---- controller_assign_reviewer (OMS-009 controller path) ----------------------------------------------------------
+OMS009 = (HERE / "inputs" / "009_controller_control.sql").read_text(encoding="utf-8")
+BASELINE_SHA256 = {  # the installed client's templates before this operation was added
+    "AUTH_GUARD": "a67c07693c0c4b024d1c4c0b20b9baf517a6c3331a387d63983d7823097b7433",
+    "PROBE_SQL": "ef399939bbe68c595d418c12696739dde3fd402fc6ffd6ea2815bc16c6f77949",
+    "CREATE_SQL": "23e0180b1e61bcd02b7157cccb048adf79e19a0c341b19c195c199e4f45546b6",
+    "ASSIGN_SQL": "a017df9c4413bd51fb718170f30d99c8827b62fa9648007333d18fb34d8d3d97",
+    "_DECODE": "3e47207824687b16f869893c33383bcfc5f3b581a3faac9d193ebd1c8a36f341"}
+GOOD_CTL = {"contract": "v1", "review_assignment_id": HEXID2, "work_item_id": WI, "attempt_id": AT,
+            "reviewer_deployment_id": REV, "reviewer_principal_id": HEXID, "criteria_version": 1, "due_at": None,
+            "status": "pending"}
+BAD_CTL = dict(
+    BAD_ASSIGN,
+    contract=("v2", "V1", "", None, True, 1, ["v1"]),
+    reviewer_deployment_id=BAD_UUIDS + (EXE, HEXID),                     # valid UUID but not the scoped reviewer
+    due_at=("2026-12-04T00:00:00+00:00", 0, False, ["x"]))               # request had no due_at
+
+
+def ctl_req(**over):
+    return assign_req(operation="controller_assign_reviewer", **over)
+
+
+def sql009_signature(name):
+    m = re.search(r"CREATE FUNCTION oms\." + name + r"\((.*?)\)\s+RETURNS", OMS009, re.S)
+    params = []
+    for p in re.split(r",\s*(?=p_)", " ".join(m.group(1).split())):
+        dm = re.match(r"(p_\w+) (.+?)(?: DEFAULT (.+))?$", p)
+        typ = {"timestamp with time zone": "timestamptz", "integer": "int4"}.get(dm.group(2), dm.group(2))
+        params.append((dm.group(1), typ, dm.group(3)))
+    return params
+
+
+class ControllerAssignReviewerTests(unittest.TestCase):
+    ARGS = c.validate_request(ctl_req(), SCOPE)[1]
+
+    def test_existing_operations_unchanged(self):
+        import hashlib
+        for name, digest in BASELINE_SHA256.items():
+            self.assertEqual(hashlib.sha256(getattr(c, name).encode()).hexdigest(), digest, name)
+        self.assertEqual(c.SQL_BY_OP["create_pipeline_task"], c.CREATE_SQL)
+        self.assertEqual(c.SQL_BY_OP["assign_reviewer"], c.ASSIGN_SQL)
+        for op, req in (("create_pipeline_task", create_req()), ("assign_reviewer", assign_req())):
+            self.assertIn("oms." + op + "(", c.build_sql(*c.validate_request(req, SCOPE)))
+
+    def test_signature_matches_deployed_oms009(self):
+        sig = sql009_signature("controller_assign_reviewer")
+        self.assertEqual(client_call(c.CONTROLLER_ASSIGN_SQL), [(n, t) for n, t, _ in sig])
+        self.assertEqual(",".join(t for _, t, _ in sig), "text,uuid,uuid,uuid,int4,timestamptz")
+        self.assertEqual(sig[-1][2], "NULL")
+        self.assertEqual(len(re.findall(r"\boms\.\w+\(", c.CONTROLLER_ASSIGN_SQL)), 1)
+        self.assertIn("REVOKE ALL ON FUNCTION oms.controller_assign_reviewer(text, uuid, uuid, uuid, integer, "
+                      "timestamp with time zone) FROM PUBLIC;", OMS009)
+        self.assertIsNone(self.ARGS["due_at"])
+
+    def test_validation_and_scope_same_as_assign(self):
+        op, args = c.validate_request(ctl_req(), SCOPE)
+        self.assertEqual((op, args), ("controller_assign_reviewer", c.validate_request(assign_req(), SCOPE)[1]))
+        for bad, cls in ((ctl_req(reviewer_deployment_id=EXE), "scope_mismatch"),
+                         (ctl_req(reviewer_deployment_id=HEXID), "scope_mismatch"),
+                         (ctl_req(extra=1), "unexpected_or_missing_keys"),
+                         (ctl_req(criteria_version=0), "invalid_int"),
+                         (ctl_req(idempotency_key="short"), "invalid_idempotency_key")):
+            with self.assertRaises(c.Reject) as ctx:
+                c.validate_request(bad, SCOPE)
+            if cls != "invalid_int":
+                self.assertEqual(ctx.exception.error_class, cls)
+        with self.assertRaises(c.Reject) as ctx:
+            c.validate_request(ctl_req(), None)
+        self.assertEqual(ctx.exception.error_class, "scope_unavailable")
+        r = FakeRunner(out=enc(GOOD_CTL))
+        rep = run(ctl_req(), r, scope=None)
+        self.assertEqual((rep["outcome"], rep["error_class"], r.calls), ("rejected", "scope_unavailable", []))
+        rep = run(ctl_req(reviewer_deployment_id=EXE), r)
+        self.assertEqual((rep["outcome"], rep["error_class"], r.calls), ("rejected", "scope_mismatch", []))
+        with self.assertRaises(c.Reject):
+            c.validate_request({"operation": "oms.controller_assign_reviewer"}, SCOPE)
+
+    def test_sql_is_guarded_single_call(self):
+        sql = c.build_sql("controller_assign_reviewer", self.ARGS)
+        self.assertTrue(sql.startswith(c.AUTH_GUARD))
+        self.assertLess(sql.index("END\n$sam_guard$;"), sql.index("oms.controller_assign_reviewer("))
+        self.assertEqual(re.findall(r"\boms\.\w+\(", sql), ["oms.controller_assign_reviewer("])
+        self.assertNotIn("oms.assign_reviewer(", sql)
+        self.assertNotIn("\\", sql)
+        payload = json.loads(base64.b64decode(re.search(r"decode\('([A-Za-z0-9+/=]+)'", sql).group(1)))
+        self.assertEqual(payload, self.ARGS)
+
+    def test_result_validation(self):
+        self.assertEqual(c.parse_result("controller_assign_reviewer", self.ARGS, enc(GOOD_CTL)), GOOD_CTL)
+        due = c.validate_request(ctl_req(due_at="2030-01-01T00:00:00Z"), SCOPE)[1]
+        self.assertEqual(c.parse_result("controller_assign_reviewer", due,
+                                        enc(dict(GOOD_CTL, due_at="2030-01-01T00:00:00+00:00")))["status"], "pending")
+        with self.assertRaises(c.Reject):
+            c.parse_result("controller_assign_reviewer", due, enc(GOOD_CTL))         # due_at requested, null returned
+        with self.assertRaises(c.Reject):                                             # old-shape result is not accepted
+            c.parse_result("controller_assign_reviewer", self.ARGS, enc(GOOD_ASSIGN))
+        ResultValidationTests._each_bad_field(self, "controller_assign_reviewer", GOOD_CTL, BAD_CTL, self.ARGS, ctl_req())
+
+    def test_execute_success_and_failure_classes(self):
+        r = FakeRunner(out=enc(GOOD_CTL))
+        rep = run(ctl_req(), r)
+        self.assertEqual((rep["ok"], rep["operation"], rep["outcome"], rep["result"]), (True, "controller_assign_reviewer", "succeeded", GOOD_CTL))
+        self.assertEqual(r.calls[0][0], c.build_argv())
+        self.assertNotIn(SECRET, json.dumps(rep))
+        rep = run(ctl_req(), FakeRunner(rc=3, err=b"psql:<stdin>:20: ERROR:  42501\n"))
+        self.assertEqual((rep["outcome"], rep["sqlstate"], rep["uncertain"]), ("failed", "42501", False))
+        rep = run(ctl_req(), FakeRunner(timed_out=True))
+        self.assertEqual((rep["outcome"], rep["uncertain"]), ("outcome_unknown", True))
+
 if __name__ == "__main__":
     unittest.main()

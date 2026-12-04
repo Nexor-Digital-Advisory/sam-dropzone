@@ -4,7 +4,9 @@
 ROOT-ONLY, ONE-SHOT, MANUAL. Reads exactly one JSON request on stdin, runs exactly one fixed psql session
 (docker exec sam-postgres /usr/bin/psql over TCP as sam_login_orchestrator) and prints one JSON report.
 No loop, queue, daemon, model, gh or external network. Allowed operations: probe, create_pipeline_task,
-assign_reviewer (signatures exactly as inputs/migration_008.sql). No approval/merge/register_attempt/review/admin API.
+assign_reviewer (signatures exactly as inputs/migration_008.sql), controller_assign_reviewer (signature exactly as the
+deployed OMS-009 inputs/009_controller_control.sql; OMS-009 revoked the controller's direct oms.assign_reviewer).
+No approval/merge/register_attempt/review/admin API.
 The only secret is PGPASSWORD, received from the root secret launcher; it reaches docker through the
 environment (`-e PGPASSWORD`, name only) and never appears in argv, output or errors.
 Boundary: root/Docker maintenance access is accepted risk SAM-RISK-001; this is NOT hostile-OS isolation.
@@ -187,7 +189,7 @@ def validate_request(obj, scope):
     if op == "probe":
         _keys(obj, ("operation",))
         return op, {}
-    if op not in ("create_pipeline_task", "assign_reviewer"):
+    if op not in ("create_pipeline_task", "assign_reviewer", "controller_assign_reviewer"):
         raise Reject("operation_not_allowed")
     if scope is None:
         raise Reject("scope_unavailable")
@@ -314,6 +316,13 @@ ASSIGN_SQL = _DECODE + """SELECT oms.assign_reviewer(
 )::pg_catalog.text FROM p;
 """
 
+CONTROLLER_ASSIGN_SQL = _DECODE + """SELECT oms.controller_assign_reviewer(
+  (p.j->>'idempotency_key')::pg_catalog.text, (p.j->>'work_item_id')::pg_catalog.uuid, (p.j->>'attempt_id')::pg_catalog.uuid,
+  (p.j->>'reviewer_deployment_id')::pg_catalog.uuid, (p.j->>'criteria_version')::pg_catalog.int4,
+  (p.j->>'due_at')::pg_catalog.timestamptz
+)::pg_catalog.text FROM p;
+"""
+
 RESULT_KEYS = {
     "probe": ("session_user", "current_user", "database", "statement_timeout", "lock_timeout",
               "idle_in_transaction_session_timeout", "application_name", "server_version_num"),
@@ -321,7 +330,12 @@ RESULT_KEYS = {
                              "criteria_version", "criterion_count", "status"),
     "assign_reviewer": ("review_assignment_id", "work_item_id", "attempt_id", "reviewer_principal_id",
                         "criteria_version", "status"),
+    "controller_assign_reviewer": ("contract", "review_assignment_id", "work_item_id", "attempt_id",
+                                   "reviewer_deployment_id", "reviewer_principal_id", "criteria_version", "due_at",
+                                   "status"),
 }
+SQL_BY_OP = {"create_pipeline_task": CREATE_SQL, "assign_reviewer": ASSIGN_SQL,
+             "controller_assign_reviewer": CONTROLLER_ASSIGN_SQL}
 
 
 def build_sql(op, args):
@@ -331,7 +345,7 @@ def build_sql(op, args):
     b64 = base64.b64encode(payload.encode("ascii")).decode("ascii")
     if not B64_RE.match(b64):
         raise Reject("encoding_failed")
-    return AUTH_GUARD + (CREATE_SQL if op == "create_pipeline_task" else ASSIGN_SQL).replace("{b64}", b64)
+    return AUTH_GUARD + SQL_BY_OP[op].replace("{b64}", b64)
 
 
 def build_argv():
@@ -415,6 +429,16 @@ def parse_result(op, args, stdout):
               and _is_int(obj["criteria_version"]) and obj["criteria_version"] == 1
               and _is_int(obj["criterion_count"]) and obj["criterion_count"] == len(args["criteria"])
               and type(obj["status"]) is str and obj["status"] == "assigned")
+    elif op == "controller_assign_reviewer":
+        ok = (type(obj["contract"]) is str and obj["contract"] == "v1"
+              and all(_is_uuid(obj[k]) for k in ("review_assignment_id", "work_item_id", "attempt_id",
+                                                 "reviewer_deployment_id", "reviewer_principal_id"))
+              and obj["work_item_id"] == args["work_item_id"] and obj["attempt_id"] == args["attempt_id"]
+              and obj["reviewer_deployment_id"] == args["reviewer_deployment_id"]
+              and _is_int(obj["criteria_version"]) and obj["criteria_version"] >= 1
+              and obj["criteria_version"] == args["criteria_version"]
+              and (obj["due_at"] is None if args["due_at"] is None else type(obj["due_at"]) is str)
+              and type(obj["status"]) is str and obj["status"] == "pending")
     else:
         ok = (all(_is_uuid(obj[k]) for k in ("review_assignment_id", "work_item_id", "attempt_id", "reviewer_principal_id"))
               and obj["work_item_id"] == args["work_item_id"] and obj["attempt_id"] == args["attempt_id"]

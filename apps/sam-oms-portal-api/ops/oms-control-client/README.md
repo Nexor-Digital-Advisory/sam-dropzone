@@ -10,3 +10,13 @@ bundle `e5f093b4…`) are the signature sources the tests check against.
 The launcher policy file is not published here. `PolicyTests` checks it only when a host copy is placed next to the tests.
 
 Run: `python3 -I -m unittest discover -s . -t . -p 'test_oms_control_client.py'`
+
+## controller_assign_reviewer
+
+- **Why:** OMS-009 revoked the controller's EXECUTE on `oms.assign_reviewer`. The only reviewer path left for
+  `sam_login_orchestrator` is `oms.controller_assign_reviewer`.
+- **Signature:** `(text, uuid, uuid, uuid, integer, timestamptz DEFAULT NULL)`, exactly as in `inputs/009_controller_control.sql`.
+- **Request:** same keys, validation and scope check as `assign_reviewer`. `reviewer_deployment_id` must equal the scope
+  file's `reviewer_deployment_id`, otherwise the client returns `scope_mismatch` before contacting the database.
+- **Result:** the v1 contract keys, each strictly validated.
+- **Other operations:** the SQL templates, the auth guard and `assign_reviewer` are byte-identical to the baseline; a test pins their hashes.
