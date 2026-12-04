@@ -27,7 +27,8 @@ ROLES = {"cc": ("PG_CONNSTRING_CLAUDE_CODE", "sam_login_claude_code"),
          "codex": ("PG_CONNSTRING_CODEX", "sam_login_codex"),
          "merge": ("PG_CONNSTRING_MERGE_BOT", "sam_login_merge_bot")}
 ROLE_OPS = {
-    "cc": {"register_attempt", "attach_evidence", "record_tool_call", "record_native_usage", "request_handoff", "get_task_status", "hash_manifest"},
+    "cc": {"register_attempt", "attach_evidence", "record_tool_call", "record_native_usage", "request_handoff", "get_task_status", "hash_manifest",
+           "job_claim_start", "job_checkpoint"},
     "codex": {"get_task_status", "record_review_result", "attach_evidence", "record_tool_call", "hash_manifest"},
     "merge": {"verify_merge_authorization", "get_merge_dispatch_state", "dispatch", "reconcile", "hash_manifest"},
 }

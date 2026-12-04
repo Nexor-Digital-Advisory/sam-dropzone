@@ -19,6 +19,8 @@ API = "https://api.github.com"
 REQ = object()
 UUID_RE = re.compile(r"\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\Z")
 KEY_RE = re.compile(r"\A[A-Za-z0-9][A-Za-z0-9._:~-]{15,127}\Z")
+HEX64_RE = re.compile(r"\A[0-9a-f]{64}\Z")
+INSTANCE_RE = re.compile(r"\A[A-Za-z0-9._:-]{16,200}\Z")
 TS_RE = re.compile(r"\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})\Z")
 
 # op -> (SQL, [(param, kind, default)], returns_rows). Positional order and casts follow the exact signatures.
@@ -70,11 +72,22 @@ OPS = {
     "get_merge_dispatch_state": ("SELECT oms.get_merge_dispatch_state(%s::uuid)", [("authorization_id", "uuid", REQ)], False),
     # READ ONLY: exactly the 008 expression encode(sha256(convert_to(p_manifest::text,'UTF8')),'hex'); built-ins only.
     "hash_manifest": ("SELECT encode(sha256(convert_to(%s::jsonb::text, 'UTF8')), 'hex')", [("manifest", "jobj", REQ)], False),
+    # OMS-009 lease runner calls (CC only): signatures exactly as the deployed 009_controller_runner.sql.
+    "job_claim_start": ("SELECT oms.job_claim_start(%s::text, %s::uuid, %s::bigint, %s::text, %s::text)",
+                        [("idempotency_key", "key", REQ), ("lease_id", "uuid", REQ), ("fence", "int", REQ),
+                         ("start_token", "hex64", REQ), ("host_instance_id", "instance", REQ)], False),
+    "job_checkpoint": ("SELECT oms.job_checkpoint(%s::text, %s::uuid, %s::bigint, %s::integer, %s::uuid, %s::text, %s::text, "
+                       "%s::text, %s::uuid[], %s::text)",
+                       [("idempotency_key", "key", REQ), ("lease_id", "uuid", REQ), ("fence", "int", REQ),
+                        ("generation", "int", REQ), ("attempt_id", "uuid", REQ), ("phase", "text", REQ),
+                        ("last_safe_step", "text", REQ), ("native_session_ref", "text", None),
+                        ("evidence_ids", "uuidarr", REQ), ("summary", "text", "")], False),
     "dispatch": (None, [("authorization_id", "uuid", REQ), ("key_prefix", "key", REQ)], False),
     "reconcile": (None, [("authorization_id", "uuid", REQ), ("idempotency_key", "key", REQ)], False),
 }
 ROLE_OPS = {
-    "cc": {"register_attempt", "attach_evidence", "record_tool_call", "record_native_usage", "request_handoff", "get_task_status", "hash_manifest"},
+    "cc": {"register_attempt", "attach_evidence", "record_tool_call", "record_native_usage", "request_handoff", "get_task_status", "hash_manifest",
+           "job_claim_start", "job_checkpoint"},
     "codex": {"get_task_status", "record_review_result", "attach_evidence", "record_tool_call", "hash_manifest"},
     "merge": {"verify_merge_authorization", "get_merge_dispatch_state", "dispatch", "reconcile", "hash_manifest"},
 }
@@ -99,6 +112,13 @@ def _value(kind, v, nullable):
         ok = type(v) is int and -2**63 <= v < 2**63
     elif kind == "ts":
         ok = isinstance(v, str) and TS_RE.match(v)
+    elif kind == "hex64":
+        ok = isinstance(v, str) and HEX64_RE.match(v)
+    elif kind == "instance":
+        ok = isinstance(v, str) and INSTANCE_RE.match(v)
+    elif kind == "uuidarr":
+        ok = (isinstance(v, list) and len(v) <= 50 and len(set(v)) == len(v)
+              and all(isinstance(x, str) and UUID_RE.match(x) for x in v))
     elif kind == "jarr":
         ok = isinstance(v, list)
     elif kind == "jobj":
