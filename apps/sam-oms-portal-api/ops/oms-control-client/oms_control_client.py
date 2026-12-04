@@ -5,8 +5,9 @@ ROOT-ONLY, ONE-SHOT, MANUAL. Reads exactly one JSON request on stdin, runs exact
 (docker exec sam-postgres /usr/bin/psql over TCP as sam_login_orchestrator) and prints one JSON report.
 No loop, queue, daemon, model, gh or external network. Allowed operations: probe, create_pipeline_task,
 assign_reviewer (signatures exactly as inputs/migration_008.sql), controller_assign_reviewer (signature exactly as the
-deployed OMS-009 inputs/009_controller_control.sql; OMS-009 revoked the controller's direct oms.assign_reviewer).
-No approval/merge/register_attempt/review/admin API.
+deployed OMS-009 inputs/009_controller_control.sql; OMS-009 revoked the controller's direct oms.assign_reviewer),
+controller_reserve_slot (operation_kind 'execute' only, scoped executor deployment) and controller_release_slot
+(same source). No approval/merge/register_attempt/review/admin API.
 The only secret is PGPASSWORD, received from the root secret launcher; it reaches docker through the
 environment (`-e PGPASSWORD`, name only) and never appears in argv, output or errors.
 Boundary: root/Docker maintenance access is accepted risk SAM-RISK-001; this is NOT hostile-OS isolation.
@@ -52,6 +53,7 @@ WORK_TYPES = ("epic", "feature", "story", "task", "incident", "research", "decis
 PRIORITIES = ("critical", "high", "normal", "low")
 COMPLEXITIES = ("unknown", "small", "medium", "large", "very_large")
 METHODS = ("review", "automated", "demonstration", "measurement", "other")
+RELEASE_OUTCOMES = ("not_started", "aborted_before_attempt", "completed", "paused", "cancelled", "failed")
 SCOPE_KEYS = ("workspace_id", "project_id", "executor_deployment_id", "reviewer_deployment_id", "authority_ref")
 INT4_MAX = 2147483647
 
@@ -189,10 +191,30 @@ def validate_request(obj, scope):
     if op == "probe":
         _keys(obj, ("operation",))
         return op, {}
-    if op not in ("create_pipeline_task", "assign_reviewer", "controller_assign_reviewer"):
+    if op not in ("create_pipeline_task", "assign_reviewer", "controller_assign_reviewer", "controller_reserve_slot",
+                  "controller_release_slot"):
         raise Reject("operation_not_allowed")
     if scope is None:
         raise Reject("scope_unavailable")
+    if op == "controller_reserve_slot":
+        _keys(obj, ("operation", "idempotency_key", "work_item_id", "operation_kind", "deployment_id", "model_route_id",
+                    "lease_seconds", "candidate_id"))
+        if obj["operation_kind"] != "execute":
+            raise Reject("operation_kind_not_allowed")
+        a = {"idempotency_key": _idem(obj["idempotency_key"]), "work_item_id": _uuid(obj["work_item_id"]),
+             "operation_kind": "execute", "deployment_id": _uuid(obj["deployment_id"]),
+             "model_route_id": _uuid(obj["model_route_id"]), "lease_seconds": _pos_int(obj["lease_seconds"], 3600),
+             "candidate_id": _uuid(obj["candidate_id"])}
+        if a["lease_seconds"] < 60:
+            raise Reject("invalid_integer")
+        if a["deployment_id"] != scope["executor_deployment_id"]:
+            raise Reject("scope_mismatch")
+        return op, a
+    if op == "controller_release_slot":
+        _keys(obj, ("operation", "idempotency_key", "lease_id", "fence", "outcome"))
+        a = {"idempotency_key": _idem(obj["idempotency_key"]), "lease_id": _uuid(obj["lease_id"]),
+             "fence": _pos_int(obj["fence"], 2**63 - 1), "outcome": _enum(obj["outcome"], RELEASE_OUTCOMES)}
+        return op, a
     if op == "create_pipeline_task":
         _keys(obj, ("operation", "idempotency_key", "workspace_id", "project_id", "external_ref", "title",
                     "executor_deployment_id", "authority_ref", "criteria"),
@@ -323,6 +345,19 @@ CONTROLLER_ASSIGN_SQL = _DECODE + """SELECT oms.controller_assign_reviewer(
 )::pg_catalog.text FROM p;
 """
 
+RESERVE_SQL = _DECODE + """SELECT oms.controller_reserve_slot(
+  (p.j->>'idempotency_key')::pg_catalog.text, (p.j->>'work_item_id')::pg_catalog.uuid, (p.j->>'operation_kind')::pg_catalog.text,
+  (p.j->>'deployment_id')::pg_catalog.uuid, (p.j->>'model_route_id')::pg_catalog.uuid, (p.j->>'lease_seconds')::pg_catalog.int4,
+  (p.j->>'candidate_id')::pg_catalog.uuid
+)::pg_catalog.text FROM p;
+"""
+
+RELEASE_SQL = _DECODE + """SELECT oms.controller_release_slot(
+  (p.j->>'idempotency_key')::pg_catalog.text, (p.j->>'lease_id')::pg_catalog.uuid, (p.j->>'fence')::pg_catalog.int8,
+  (p.j->>'outcome')::pg_catalog.text
+)::pg_catalog.text FROM p;
+"""
+
 RESULT_KEYS = {
     "probe": ("session_user", "current_user", "database", "statement_timeout", "lock_timeout",
               "idle_in_transaction_session_timeout", "application_name", "server_version_num"),
@@ -333,9 +368,15 @@ RESULT_KEYS = {
     "controller_assign_reviewer": ("contract", "review_assignment_id", "work_item_id", "attempt_id",
                                    "reviewer_deployment_id", "reviewer_principal_id", "criteria_version", "due_at",
                                    "status"),
+    "controller_reserve_slot": ("contract", "outcome", "lease_id", "fence", "lease_expires_at", "work_item_id",
+                                "operation_kind", "assignment_id", "review_assignment_id", "agent_deployment_id",
+                                "attempt_id", "subject_hash", "prior_attempt_number", "resume_of_lease_id",
+                                "resume_checkpoint_id"),
+    "controller_release_slot": ("contract", "lease_id", "fence", "outcome", "attempt_id", "released_at"),
 }
 SQL_BY_OP = {"create_pipeline_task": CREATE_SQL, "assign_reviewer": ASSIGN_SQL,
-             "controller_assign_reviewer": CONTROLLER_ASSIGN_SQL}
+             "controller_assign_reviewer": CONTROLLER_ASSIGN_SQL, "controller_reserve_slot": RESERVE_SQL,
+             "controller_release_slot": RELEASE_SQL}
 
 
 def build_sql(op, args):
@@ -413,6 +454,11 @@ def parse_result(op, args, stdout):
     if len(lines) != 2 or lines[1] != "":
         raise Reject("malformed_response")
     obj = parse_json_object(lines[0].encode("utf-8"))
+    if op == "controller_reserve_slot":
+        if obj == {"outcome": "busy"}:                      # single slot occupied: normal answer, key not consumed
+            return obj
+        if obj.get("replayed") is True:                     # idempotent replay of the same reservation
+            obj = {k: v for k, v in obj.items() if k != "replayed"}
     if set(obj) != set(RESULT_KEYS[op]):
         raise Reject("malformed_response")
     if op == "probe":
@@ -429,6 +475,20 @@ def parse_result(op, args, stdout):
               and _is_int(obj["criteria_version"]) and obj["criteria_version"] == 1
               and _is_int(obj["criterion_count"]) and obj["criterion_count"] == len(args["criteria"])
               and type(obj["status"]) is str and obj["status"] == "assigned")
+    elif op == "controller_reserve_slot":
+        ok = (obj["contract"] == "v1" and obj["outcome"] == "reserved"
+              and _is_uuid(obj["lease_id"]) and _is_int(obj["fence"]) and obj["fence"] >= 1
+              and type(obj["lease_expires_at"]) is str
+              and obj["work_item_id"] == args["work_item_id"] and obj["operation_kind"] == "execute"
+              and obj["assignment_id"] == args["candidate_id"] and obj["agent_deployment_id"] == args["deployment_id"]
+              and obj["review_assignment_id"] is None and obj["attempt_id"] is None and obj["subject_hash"] is None
+              and obj["resume_of_lease_id"] is None and obj["resume_checkpoint_id"] is None
+              and _is_int(obj["prior_attempt_number"]) and obj["prior_attempt_number"] == 0)
+    elif op == "controller_release_slot":
+        ok = (obj["contract"] == "v1" and obj["lease_id"] == args["lease_id"] and obj["fence"] == args["fence"]
+              and _is_int(obj["fence"]) and obj["outcome"] == args["outcome"] and type(obj["released_at"]) is str
+              and (obj["attempt_id"] is None or _is_uuid(obj["attempt_id"]))
+              and (obj["attempt_id"] is not None) == (args["outcome"] not in ("not_started", "aborted_before_attempt")))
     elif op == "controller_assign_reviewer":
         ok = (type(obj["contract"]) is str and obj["contract"] == "v1"
               and all(_is_uuid(obj[k]) for k in ("review_assignment_id", "work_item_id", "attempt_id",

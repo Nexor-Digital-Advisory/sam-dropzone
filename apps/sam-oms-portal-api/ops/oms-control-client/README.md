@@ -20,3 +20,13 @@ Run: `python3 -I -m unittest discover -s . -t . -p 'test_oms_control_client.py'`
   file's `reviewer_deployment_id`, otherwise the client returns `scope_mismatch` before contacting the database.
 - **Result:** the v1 contract keys, each strictly validated.
 - **Other operations:** the SQL templates, the auth guard and `assign_reviewer` are byte-identical to the baseline; a test pins their hashes.
+
+## controller_reserve_slot / controller_release_slot
+
+- **Reserve:** `controller_reserve_slot(text, uuid, text, uuid, uuid, integer, uuid)` with `operation_kind` fixed to
+  `execute`. `deployment_id` must equal the scope's `executor_deployment_id` (`scope_mismatch` otherwise) and
+  `lease_seconds` must be 60–3600.
+- **Reserve results:** `{"outcome":"busy"}` or the full v1 `reserved` contract, checked as a fresh execute lease
+  (candidate echoed, no attempt, no resume). A replay flag is accepted.
+- **Release:** `controller_release_slot(text, uuid, bigint, text)` with the six deployed outcomes. The result must echo
+  the lease, fence and outcome, and carries an attempt exactly when the outcome implies one.

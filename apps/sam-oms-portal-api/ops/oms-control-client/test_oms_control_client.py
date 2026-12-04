@@ -704,5 +704,112 @@ class ControllerAssignReviewerTests(unittest.TestCase):
         rep = run(ctl_req(), FakeRunner(timed_out=True))
         self.assertEqual((rep["outcome"], rep["uncertain"]), ("outcome_unknown", True))
 
+
+# ---- controller_reserve_slot / controller_release_slot (OMS-009 lease path) ------------------------------------------
+ROUTE, LEASE, ASG = "77777777-7777-4777-8777-777777777777", "88888888-8888-4888-8888-888888888888", "99999999-9999-4999-8999-999999999999"
+
+
+def reserve_req(**over):
+    r = {"operation": "controller_reserve_slot", "idempotency_key": "ctl-reserve-0000000001", "work_item_id": WI,
+         "operation_kind": "execute", "deployment_id": EXE, "model_route_id": ROUTE, "lease_seconds": 900, "candidate_id": ASG}
+    r.update(over)
+    return r
+
+
+def release_req(**over):
+    r = {"operation": "controller_release_slot", "idempotency_key": "ctl-release-0000000001", "lease_id": LEASE,
+         "fence": 1, "outcome": "completed"}
+    r.update(over)
+    return r
+
+
+GOOD_RESERVE = {"contract": "v1", "outcome": "reserved", "lease_id": LEASE, "fence": 1,
+                "lease_expires_at": "2026-12-04T12:00:00+00:00", "work_item_id": WI, "operation_kind": "execute",
+                "assignment_id": ASG, "review_assignment_id": None, "agent_deployment_id": EXE, "attempt_id": None,
+                "subject_hash": None, "prior_attempt_number": 0, "resume_of_lease_id": None, "resume_checkpoint_id": None}
+GOOD_RELEASE = {"contract": "v1", "lease_id": LEASE, "fence": 1, "outcome": "completed", "attempt_id": AT,
+                "released_at": "2026-12-04T12:00:00+00:00"}
+
+
+class ControllerLeaseTests(unittest.TestCase):
+    RES = c.validate_request(reserve_req(), SCOPE)[1]
+    REL = c.validate_request(release_req(), SCOPE)[1]
+
+    def test_signatures_match_deployed_oms009(self):
+        for name, tmpl, types in (("controller_reserve_slot", c.RESERVE_SQL, "text,uuid,text,uuid,uuid,int4,uuid"),
+                                  ("controller_release_slot", c.RELEASE_SQL, "text,uuid,int8,text")):
+            sig = sql009_signature(name)
+            norm = [(n, {"bigint": "int8"}.get(t, t)) for n, t, _ in sig]
+            self.assertEqual(client_call(tmpl), norm, name)
+            self.assertEqual(",".join(t for _, t in norm), types)
+            self.assertEqual(re.findall(r"\boms\.\w+\(", tmpl), ["oms." + name + "("])
+        self.assertIn("p_outcome NOT IN ('not_started', 'aborted_before_attempt', 'completed', 'paused',", OMS009)
+        for o in c.RELEASE_OUTCOMES:
+            self.assertIn("'" + o + "'", OMS009)
+
+    def test_reserve_scope_and_validation(self):
+        self.assertEqual(self.RES["deployment_id"], EXE)
+        for bad, cls in ((reserve_req(deployment_id=REV), "scope_mismatch"),            # reviewer cannot be leased to execute
+                         (reserve_req(deployment_id=HEXID), "scope_mismatch"),
+                         (reserve_req(operation_kind="review"), "operation_kind_not_allowed"),
+                         (reserve_req(lease_seconds=59), "invalid_integer"),
+                         (reserve_req(lease_seconds=3601), "invalid_integer"),
+                         (reserve_req(lease_seconds=True), "invalid_integer"),
+                         (reserve_req(candidate_id="x"), "invalid_uuid"),
+                         (reserve_req(extra=1), "unexpected_or_missing_keys")):
+            with self.assertRaises(c.Reject) as ctx:
+                c.validate_request(bad, SCOPE)
+            if cls != "invalid_uuid":
+                self.assertEqual(ctx.exception.error_class, cls, bad)
+        r = FakeRunner(out=enc(GOOD_RESERVE))
+        self.assertEqual(run(reserve_req(deployment_id=REV), r)["error_class"], "scope_mismatch"); self.assertEqual(r.calls, [])
+        self.assertEqual(run(reserve_req(), r, scope=None)["error_class"], "scope_unavailable"); self.assertEqual(r.calls, [])
+
+    def test_release_validation(self):
+        for o in c.RELEASE_OUTCOMES:
+            self.assertEqual(c.validate_request(release_req(outcome=o), SCOPE)[1]["outcome"], o)
+        for bad in (release_req(outcome="done"), release_req(fence=0), release_req(fence=True), release_req(lease_id="x"),
+                    release_req(extra=1)):
+            with self.assertRaises(c.Reject):
+                c.validate_request(bad, SCOPE)
+
+    def test_guarded_single_call(self):
+        for op, args in (("controller_reserve_slot", self.RES), ("controller_release_slot", self.REL)):
+            sql = c.build_sql(op, args)
+            self.assertTrue(sql.startswith(c.AUTH_GUARD))
+            self.assertEqual(re.findall(r"\boms\.\w+\(", sql), ["oms." + op + "("])
+            payload = json.loads(base64.b64decode(re.search(r"decode\('([A-Za-z0-9+/=]+)'", sql).group(1)))
+            self.assertEqual(payload, args)
+
+    def test_reserve_results(self):
+        self.assertEqual(c.parse_result("controller_reserve_slot", self.RES, enc(GOOD_RESERVE)), GOOD_RESERVE)
+        self.assertEqual(c.parse_result("controller_reserve_slot", self.RES, enc({"outcome": "busy"})), {"outcome": "busy"})
+        self.assertEqual(c.parse_result("controller_reserve_slot", self.RES, enc(dict(GOOD_RESERVE, replayed=True))), GOOD_RESERVE)
+        bad_map = {"lease_id": BAD_UUIDS, "fence": (0, -1, True, "1", None),
+                   "outcome": ("busy", "RESERVED", None), "contract": ("v2", None),
+                   "work_item_id": (HEXID,), "assignment_id": (HEXID,), "agent_deployment_id": (REV,),
+                   "operation_kind": ("review",), "attempt_id": (AT,), "review_assignment_id": (HEXID,),
+                   "subject_hash": ("a" * 64,), "prior_attempt_number": (1, True, None), "resume_of_lease_id": (HEXID,),
+                   "lease_expires_at": (None, 1)}
+        ResultValidationTests._each_bad_field(self, "controller_reserve_slot", GOOD_RESERVE, bad_map, self.RES, reserve_req())
+        for weird in ({"outcome": "busy", "x": 1}, dict(GOOD_RESERVE, replayed=False), dict(GOOD_RESERVE, extra=1)):
+            with self.assertRaises(c.Reject):
+                c.parse_result("controller_reserve_slot", self.RES, enc(weird))
+
+    def test_release_results(self):
+        self.assertEqual(c.parse_result("controller_release_slot", self.REL, enc(GOOD_RELEASE)), GOOD_RELEASE)
+        ns = c.validate_request(release_req(outcome="not_started"), SCOPE)[1]
+        self.assertEqual(c.parse_result("controller_release_slot", ns,
+                                        enc(dict(GOOD_RELEASE, outcome="not_started", attempt_id=None)))["outcome"], "not_started")
+        bad_map = {"lease_id": (HEXID,), "fence": (2, True), "outcome": ("failed", "not_started"),
+                   "attempt_id": (None, "x"), "released_at": (None, 5), "contract": ("v2",)}
+        ResultValidationTests._each_bad_field(self, "controller_release_slot", GOOD_RELEASE, bad_map, self.REL, release_req())
+
+    def test_execute_end_to_end_fake(self):
+        rep = run(reserve_req(), FakeRunner(out=enc(GOOD_RESERVE)))
+        self.assertEqual((rep["ok"], rep["outcome"], rep["result"]["lease_id"]), (True, "succeeded", LEASE))
+        rep = run(release_req(), FakeRunner(rc=3, err=b"psql:<stdin>:20: ERROR:  SAM02\n"))
+        self.assertEqual((rep["outcome"], rep["sqlstate"], rep["uncertain"]), ("failed", "SAM02", False))
+
 if __name__ == "__main__":
     unittest.main()
