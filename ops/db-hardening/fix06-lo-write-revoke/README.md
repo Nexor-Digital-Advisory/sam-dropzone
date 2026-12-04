@@ -188,11 +188,11 @@ superuser can change that code. Even so, the scripts no longer trust anything th
   - `append_audit`, `check_text`, `assert_redacted_json` and `oms.reject_immutable_mutation`: owner, SECURITY
     DEFINER flag, configuration, language and `pg_get_functiondef`;
   - the trigger set on `oms.audit_event`;
-  - its rules, column defaults, columns, constraints, index definitions (expressions and predicates are evaluated
+  - its rules, column defaults, columns (name, type, type kind and nullability), constraints, index definitions (expressions and predicates are evaluated
     during the INSERT), table access method (`relam`; live: `heap`), owner and RLS flags.
 
   The catalogs involved are SHARE-locked until commit, so the definitions cannot change between this check and the
-  call. Any difference refuses the run with no change. Pinned value: `b2a003a4a429…bf16`, computed read-only on live.
+  call. Any difference refuses the run with no change. Pinned value: `e5be01c899c1…3033`, computed read-only on live.
 - **No role switch (FIX-06g):** the helper is called directly as `sam_admin`, with no `SET ROLE`; the pinned
   definition is what makes the call safe.
 - **After the call:** the scripts run `RESET ROLE` (defensively), reset `search_path` and re-check that
@@ -228,6 +228,23 @@ Restore and confirmation markers are validated identically in the confirmation, 
 - the same database;
 - a valid `txid`.
 
+## Same-cluster logical reload of `oms.audit_event` (FIX-06i, documented)
+
+Lifecycle markers count only when their claimed txid is the `xmin` of their own row (M13). A logical reload of
+`oms.audit_event` in the same cluster gives every row a new `xmin`. This covers a partial `pg_restore` or
+`TRUNCATE` plus `COPY`/`INSERT`, which the row-level immutability trigger does not block. After such a reload,
+every confirmation and restore marker is ignored. Apply events are not bound to `xmin` and still count. Observed on a
+clone (`fix06i-extra3.log`):
+
+| State before the reload | `fix06_verify.sql` after the reload | Next step |
+|---|---|---|
+| apply + confirmation (hardened ACLs) | `pending_confirmation` (not `inconsistent`): the ACLs match the post-apply state and the apply txid is still verifiable. If the transaction status has been truncated meanwhile, the result is `inconsistent` (apply txid not verifiable). | Running `fix06_confirm.sql` again is safe. It writes a new, bound marker and the status returns to `applied`. |
+| apply + rollback (default ACLs) | `inconsistent`: ACL drift since the latest apply on 8 candidates, and "the confirmation would refuse". | The rollback refuses (ACL drift) and nothing changes. Human decision needed. |
+
+Two reloaded copies of the same marker cannot coexist because of the primary key. If a reload were combined with
+markers re-inserted in later transactions, the duplicate check (M13) reports `inconsistent` and the confirmation and
+the rollback refuse. A reload is an administrative action outside FIX-06; re-run the verifier afterwards.
+
 ## Residual risks (reviews d4459470, 789f4234 and 25c40bf8; documented separately)
 
 | # | Finding | Status after FIX-06e | Residual |
@@ -246,10 +263,11 @@ Restore and confirmation markers are validated identically in the confirmation, 
 | M11 | expression/partial indexes of `oms.audit_event` outside the pin | **Closed** | The index definitions are part of the pinned document. |
 | M12 | helper executed under `SET LOCAL ROLE sam_oms_owner` | **Closed** | No role switch; the helper runs as `sam_admin` after the pin check. |
 | M13 | forged lifecycle markers | **Mitigated** (FIX-06h) | A marker counts only if its own txid is canonical, after the apply's, below the snapshot's xmax, committed, and the transaction that inserted the row (`txid % 2^32 = xmin`). More than one marker of a kind for the same apply is refused by the confirmation and the rollback, and reported as `inconsistent` by the verifier; it then needs a human decision. Residual: `sam_oms_owner` (0 members) or a superuser can still insert one bound marker in its own transaction. After a logical restore into another cluster the binding no longer holds (see M4). |
-| M14 | transactions invisible to `pg_stat_activity`, non-client backends | **Closed** | The confirmation waits on the `virtualxid` locks of every backend of the database except autovacuum workers. |
+| M14 | transactions invisible to `pg_stat_activity`, non-client backends | **Closed** | The confirmation waits on the `virtualxid` locks of every backend of the database except autovacuum workers. The apply's concurrent-writer checks, before the REVOKE and before commit, use the same backend set (FIX-06i). |
 | M17 | rollback of an apply that has not committed in an earlier transaction | **Closed** | The rollback requires the apply's txid to precede its own and to be committed, as the confirmation does. |
-| M18 | `lo_export` already granted to PUBLIC | **Closed** | The apply refuses such a baseline, which a restore could not preserve. |
+| M18 | `lo_export` already granted to PUBLIC | **Closed** | The apply refuses such a baseline, which a restore could not preserve. A grant made after the apply is a drift signal: `fix06_verify.sql` reports `inconsistent`, and no advice to confirm, when PUBLIC can execute `lo_export` (FIX-06i). |
 | M19 | table access method of `oms.audit_event` outside the pin | **Closed** | `relam` is part of the pinned document. |
+| M21 | column nullability of `oms.audit_event` outside the pin | **Closed** | `attnotnull` is part of each pinned column (FIX-06i). |
 | M20 | DDL event triggers inside the `sam_admin` session | **Closed** | Apply, confirmation and rollback refuse when an enabled event trigger exists. `pg_event_trigger` is SHARE-locked, and the confirmation no longer runs any DDL (`CREATE TEMP TABLE` was replaced by a local array). |
 | M15 | `applied` depending on the apply's transaction status | **Closed** | `applied` rests on the recorded, txid-checked confirmation. The apply's transaction status is required only while confirmation is pending. |
 | M16 | restore events without the pre-state ACLs | **Closed** | `public_restored` events from the rollback and from a failed confirmation record the `pre` ACLs, including in the minimal fallback payload. |

@@ -168,6 +168,8 @@ facts AS (
          jsonb_array_length(current_setting('sam.fix06_reasons')::jsonb) AS scan_n,
          (SELECT count(*) FROM applies WHERE tx = (SELECT tx FROM last_apply)) > 1 AS ambiguous,
          (SELECT n FROM drift) AS drift_n,
+         -- drift signal: lo_export (server-side file write) must never be executable by PUBLIC
+         has_function_privilege('public', 'pg_catalog.lo_export(oid,text)'::regprocedure, 'EXECUTE') AS lo_export_public,
          -- more than one valid marker of a kind for the latest apply is ambiguous (confirm and rollback refuse it)
          (SELECT count(*) FROM ev WHERE event_type = 'large_object_write.public_restored' AND marker_tx_ok
              AND event_payload ->> 'restores_event' = (SELECT id::text FROM last_apply) AND tx > (SELECT tx FROM last_apply)) > 1
@@ -188,7 +190,7 @@ facts AS (
 SELECT jsonb_build_object(
   'database', current_database(),
   'server_version', current_setting('server_version'),
-  'status', CASE WHEN markers_ambiguous THEN 'inconsistent'
+  'status', CASE WHEN markers_ambiguous OR lo_export_public THEN 'inconsistent'
                  WHEN db_ok AND inventory_complete AND public_n = 0 AND reach_n = 0 AND lo_n = 0 AND scan_n = 0 AND NOT ambiguous
                       AND payload_ok AND drift_n = 0 AND unrestored_apply AND confirmed THEN 'applied'
                  -- applied rests on the recorded confirmation (whose own txid was checked); the apply's transaction
@@ -211,8 +213,9 @@ SELECT jsonb_build_object(
                (CASE WHEN drift_n > 0 THEN 'ACL drift since the latest apply on ' || drift_n || ' candidate(s)' END),
                (CASE WHEN NOT unrestored_apply THEN 'no unrestored FIX-06 apply recorded' END),
                (CASE WHEN markers_ambiguous THEN 'duplicate lifecycle markers for the latest apply (human decision needed)' END),
+               (CASE WHEN lo_export_public THEN 'pg_catalog.lo_export(oid,text) is executable by PUBLIC (drift; human decision needed)' END),
                -- advise the confirmation only when it would run (exactly the pending_confirmation conditions)
-               (CASE WHEN db_ok AND inventory_complete AND NOT ambiguous AND NOT markers_ambiguous AND payload_ok AND drift_n = 0
+               (CASE WHEN db_ok AND inventory_complete AND NOT ambiguous AND NOT markers_ambiguous AND NOT lo_export_public AND payload_ok AND drift_n = 0
                           AND apply_tx_ok AND unrestored_apply AND NOT confirmed
                      THEN 'latest apply not confirmed (run fix06_confirm.sql)'
                      WHEN unrestored_apply AND NOT confirmed
@@ -230,6 +233,7 @@ SELECT jsonb_build_object(
                                    FROM cand JOIN pg_proc p ON p.oid = cand.f, aclexplode(p.proacl) a
                                   WHERE a.grantee <> 0 AND a.grantee <> p.proowner),
   'large_objects', lo_n,
+  'lo_export_public', lo_export_public,
   'dependency_scan', current_setting('sam.fix06_reasons')::jsonb,
   'lo_compat_privileges_overrides', (SELECT coalesce(jsonb_agg(jsonb_build_object(
                                         'database', coalesce((SELECT datname FROM pg_database WHERE oid = s.setdatabase), '*'),

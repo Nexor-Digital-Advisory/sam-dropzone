@@ -20,7 +20,7 @@ DEFAULT_ACL = [{"grantee": "PUBLIC", "grantor": "sam_admin", "grantable": False,
                {"grantee": "sam_admin", "grantor": "sam_admin", "grantable": False, "privilege": "EXECUTE"}]
 READ = ["lo_open", "loread", "lo_get", "lo_lseek", "lo_tell", "lo_close", "lo_export"]
 LOCK = "pg_advisory_xact_lock(pg_catalog.hashtext('sam.fix06.lo_write_public'))"
-PINNED = "b2a003a4a429e8868276c13b4e41675616ffd8990f60460789b98be9ea86bf16"
+PINNED = "e5be01c899c1b615115fbff8d0e8447dacfe01220cba5a04abbcef48d6ab3033"
 TXRE = "'^[1-9][0-9]{0,17}$'"
 NODE_TREE_COLUMNS = ["pg_proc.proargdefaults", "pg_proc.prosqlbody", "pg_type.typdefaultbin", "pg_class.relpartbound", "pg_attrdef",
                      "pg_constraint", "pg_index", "pg_statistic_ext", "pg_rewrite", "pg_trigger", "pg_policy", "pg_partitioned_table",
@@ -131,7 +131,7 @@ def test_audit_path_pin_identical_and_complete():
     for item in ("('oms_private', 'append_audit')", "('oms_private', 'check_text')", "('oms_private', 'assert_redacted_json')",
                  "('oms', 'reject_immutable_mutation')", "pg_get_functiondef(p.oid)", "FROM pg_trigger t",
                  "t.tgrelid = 'oms.audit_event'::regclass", "'rules'", "'defaults'", "'columns'", "'constraints'", "'rls'",
-                 "'owner'", "'secdef'", "'config'", "'indexes'", "pg_get_indexdef(i.indexrelid)", "'access_method'", "c.relam"):
+                 "'owner'", "'secdef'", "'config'", "'indexes'", "pg_get_indexdef(i.indexrelid)", "'access_method'", "c.relam", "a.attnotnull::text"):
         assert item in pin, item
     after = fragment(APPLY, "AFTER AUDIT CALL")
     assert after == fragment(CONFIRM, "AFTER AUDIT CALL") == fragment(ROLLBACK, "AFTER AUDIT CALL")
@@ -280,7 +280,7 @@ def test_verify_contract():
         assert cond in advice, cond                                        # advise only when the confirmation would run
     assert "the confirmation would refuse" in text
     assert "% 4294967296 = xmin::text::bigint" in text and "AS markers_ambiguous" in text
-    assert "'status', CASE WHEN markers_ambiguous THEN 'inconsistent'" in text
+    assert "'status', CASE WHEN markers_ambiguous OR lo_export_public THEN 'inconsistent'" in text
     pending = text[text.index("THEN 'applied'"):text.index("THEN 'pending_confirmation'")]
     assert "apply_tx_ok" in pending and "scan_n" not in pending and "lo_n" not in pending
     assert "jsonb_typeof(x -> 'public_execute') IS DISTINCT FROM 'boolean'" in text
@@ -331,3 +331,22 @@ def test_fix06h_guards():
     rb = block(ROLLBACK, "rollback")
     assert "IF apply_tx >= pg_catalog.txid_current() OR pg_catalog.txid_status(apply_tx) IS DISTINCT FROM 'committed' THEN" in rb
     assert rb.index("apply_tx >= pg_catalog.txid_current()") < rb.index("GRANT EXECUTE")
+
+
+def test_fix06i_changes():
+    apply = body(APPLY)
+    # (1) the apply's concurrent-writer window uses the confirmation's backend set
+    assert apply.count("a.backend_type IS DISTINCT FROM 'autovacuum worker' AND a.backend_xid IS NOT NULL") == 2
+    assert "a.backend_type = 'client backend'" not in apply
+    assert "a.backend_type IS DISTINCT FROM 'autovacuum worker'" in block(CONFIRM, "wait")
+    # (2) lo_export executable by PUBLIC is a verifier drift signal -> inconsistent, never advice to confirm
+    verify = body(VERIFY)
+    assert "has_function_privilege('public', 'pg_catalog.lo_export(oid,text)'::regprocedure, 'EXECUTE') AS lo_export_public" in verify
+    assert "'status', CASE WHEN markers_ambiguous OR lo_export_public THEN 'inconsistent'" in verify
+    advice = verify[verify.index("THEN 'latest apply not confirmed (run fix06_confirm.sql)'") - 300:verify.index("THEN 'latest apply not confirmed (run fix06_confirm.sql)'")]
+    assert "NOT lo_export_public" in advice
+    # ... and is not newly handled by confirm/rollback (their pre-existing postflight check is unchanged)
+    for path in (CONFIRM, ROLLBACK):
+        assert "lo_export_public" not in body(path)
+    # (3) nullability is part of each pinned column
+    assert "|| ':notnull=' || a.attnotnull::text" in fragment(APPLY, "AUDIT PATH PIN")

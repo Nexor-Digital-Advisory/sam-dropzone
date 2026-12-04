@@ -172,7 +172,7 @@ BEGIN
   -- neither visible nor excluded by the SHARE lock: refuse while any other client session of this database holds a
   -- write transaction (assigned xid) or waits on pg_largeobject_metadata (run in a quiet window).
   IF EXISTS (SELECT 1 FROM pg_stat_activity a WHERE a.datname = current_database() AND a.pid <> pg_backend_pid()
-               AND a.backend_type = 'client backend' AND a.backend_xid IS NOT NULL)
+               AND a.backend_type IS DISTINCT FROM 'autovacuum worker' AND a.backend_xid IS NOT NULL)
      OR EXISTS (SELECT 1 FROM pg_locks l WHERE l.relation = 'pg_catalog.pg_largeobject_metadata'::regclass AND NOT l.granted) THEN
     RAISE EXCEPTION 'FIX06: concurrent write transactions in %; run in a quiet window', current_database() USING ERRCODE = 'SAM02';
   END IF;
@@ -287,7 +287,8 @@ BEGIN
            'rules', (SELECT count(*) FROM pg_rewrite r WHERE r.ev_class = c.oid),
            'defaults', (SELECT jsonb_agg(a.attname || '=' || pg_get_expr(d.adbin, d.adrelid) ORDER BY a.attnum)
                           FROM pg_attrdef d JOIN pg_attribute a ON a.attrelid = d.adrelid AND a.attnum = d.adnum WHERE d.adrelid = c.oid),
-           'columns', (SELECT jsonb_agg(a.attname || ':' || format_type(a.atttypid, a.atttypmod) || ':' || ty.typtype::text ORDER BY a.attnum)
+           'columns', (SELECT jsonb_agg(a.attname || ':' || format_type(a.atttypid, a.atttypmod) || ':' || ty.typtype::text
+                                        || ':notnull=' || a.attnotnull::text ORDER BY a.attnum)
                          FROM pg_attribute a JOIN pg_type ty ON ty.oid = a.atttypid
                         WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped),
            'constraints', (SELECT jsonb_agg(k.conname || ':' || k.contype::text || ':' || pg_get_constraintdef(k.oid) ORDER BY k.conname)
@@ -295,7 +296,7 @@ BEGIN
            -- index expressions and predicates are evaluated by the helper's INSERT
            'indexes', (SELECT jsonb_agg(pg_get_indexdef(i.indexrelid) ORDER BY pg_get_indexdef(i.indexrelid))
                          FROM pg_index i WHERE i.indrelid = c.oid))
-         FROM pg_class c WHERE c.oid = 'oms.audit_event'::regclass)))::text, 'UTF8')), 'hex') IS DISTINCT FROM 'b2a003a4a429e8868276c13b4e41675616ffd8990f60460789b98be9ea86bf16' THEN
+         FROM pg_class c WHERE c.oid = 'oms.audit_event'::regclass)))::text, 'UTF8')), 'hex') IS DISTINCT FROM 'e5be01c899c1b615115fbff8d0e8447dacfe01220cba5a04abbcef48d6ab3033' THEN
     RAISE EXCEPTION 'FIX06: the audit code path (oms_private.append_audit, its callees, oms.audit_event triggers or definition) differs from the pinned one; refusing'
       USING ERRCODE = 'SAM02';
   END IF;
@@ -354,7 +355,7 @@ BEGIN
   -- Again right before commit: lo_create releases its pg_largeobject_metadata lock right after the insert, so an
   -- uncommitted large object is neither visible nor excluded by the SHARE lock (run in a quiet window).
   IF EXISTS (SELECT 1 FROM pg_stat_activity a WHERE a.datname = current_database() AND a.pid <> pg_backend_pid()
-               AND a.backend_type = 'client backend' AND a.backend_xid IS NOT NULL)
+               AND a.backend_type IS DISTINCT FROM 'autovacuum worker' AND a.backend_xid IS NOT NULL)
      OR EXISTS (SELECT 1 FROM pg_locks l WHERE l.relation = 'pg_catalog.pg_largeobject_metadata'::regclass AND NOT l.granted) THEN
     RAISE EXCEPTION 'FIX06: concurrent write transactions in %; run in a quiet window', current_database() USING ERRCODE = 'SAM02';
   END IF;

@@ -473,7 +473,8 @@ BEGIN
            'rules', (SELECT count(*) FROM pg_rewrite r WHERE r.ev_class = c.oid),
            'defaults', (SELECT jsonb_agg(a.attname || '=' || pg_get_expr(d.adbin, d.adrelid) ORDER BY a.attnum)
                           FROM pg_attrdef d JOIN pg_attribute a ON a.attrelid = d.adrelid AND a.attnum = d.adnum WHERE d.adrelid = c.oid),
-           'columns', (SELECT jsonb_agg(a.attname || ':' || format_type(a.atttypid, a.atttypmod) || ':' || ty.typtype::text ORDER BY a.attnum)
+           'columns', (SELECT jsonb_agg(a.attname || ':' || format_type(a.atttypid, a.atttypmod) || ':' || ty.typtype::text
+                                        || ':notnull=' || a.attnotnull::text ORDER BY a.attnum)
                          FROM pg_attribute a JOIN pg_type ty ON ty.oid = a.atttypid
                         WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped),
            'constraints', (SELECT jsonb_agg(k.conname || ':' || k.contype::text || ':' || pg_get_constraintdef(k.oid) ORDER BY k.conname)
@@ -481,7 +482,7 @@ BEGIN
            -- index expressions and predicates are evaluated by the helper's INSERT
            'indexes', (SELECT jsonb_agg(pg_get_indexdef(i.indexrelid) ORDER BY pg_get_indexdef(i.indexrelid))
                          FROM pg_index i WHERE i.indrelid = c.oid))
-         FROM pg_class c WHERE c.oid = 'oms.audit_event'::regclass)))::text, 'UTF8')), 'hex') IS DISTINCT FROM 'b2a003a4a429e8868276c13b4e41675616ffd8990f60460789b98be9ea86bf16' THEN
+         FROM pg_class c WHERE c.oid = 'oms.audit_event'::regclass)))::text, 'UTF8')), 'hex') IS DISTINCT FROM 'e5be01c899c1b615115fbff8d0e8447dacfe01220cba5a04abbcef48d6ab3033' THEN
     RAISE EXCEPTION 'FIX06: the audit code path (oms_private.append_audit, its callees, oms.audit_event triggers or definition) differs from the pinned one; refusing'
       USING ERRCODE = 'SAM02';
   END IF;
