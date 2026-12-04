@@ -53,13 +53,30 @@
 -- READ COMMITTED is forced and verified: after the serialization lock, every statement sees the other run's commit.
 SET TRANSACTION ISOLATION LEVEL READ COMMITTED;
 SET LOCAL search_path TO pg_catalog, pg_temp;
+-- Every lock wait (advisory, principal row, catalogs) is bounded; a timeout aborts without any change.
+SET LOCAL lock_timeout = '30s';
 -- Serialize every FIX-06 apply and rollback (transaction-scoped advisory lock), and mark this transaction: the
 -- transaction-local marker only survives to the checks below when everything runs in ONE transaction (psql -1).
 SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext('sam.fix06.lo_write_public')),
        pg_catalog.set_config('sam.fix06_txn', pg_catalog.txid_current()::text, true);
--- Exclude concurrent large-object creation/unlink and concurrent GRANT/REVOKE/CREATE FUNCTION until commit.
-LOCK TABLE pg_catalog.pg_largeobject_metadata IN SHARE MODE;
-LOCK TABLE pg_catalog.pg_proc IN SHARE MODE;
+-- BEGIN CATALOG LOCKS (identical in apply and confirm)
+-- SHARE on every catalog the dependency scan reads (all pg_catalog tables with a regproc or pg_node_tree column, the
+-- oid-typed function references, pg_extension, pg_aggregate) and on pg_largeobject_metadata: no DDL can add a stored
+-- caller, and no GRANT/REVOKE can interleave, between the scan and the commit. Bounded by lock_timeout.
+DO $catlocks$
+DECLARE t text;
+BEGIN
+  FOR t IN SELECT DISTINCT pc.relname FROM pg_class pc JOIN pg_attribute a ON a.attrelid = pc.oid
+            WHERE pc.relnamespace = 'pg_catalog'::regnamespace AND pc.relkind = 'r' AND a.attnum > 0 AND NOT a.attisdropped
+              AND a.atttypid IN ('regproc'::regtype, 'pg_node_tree'::regtype)
+           UNION SELECT unnest(ARRAY['pg_proc', 'pg_largeobject_metadata', 'pg_cast', 'pg_trigger', 'pg_event_trigger', 'pg_language',
+                                     'pg_foreign_data_wrapper', 'pg_extension', 'pg_aggregate'])
+           ORDER BY 1 LOOP
+    EXECUTE format('LOCK TABLE pg_catalog.%I IN SHARE MODE', t);
+  END LOOP;
+END
+$catlocks$;
+-- END CATALOG LOCKS
 SELECT pg_catalog.set_config('sam.fix06_evidence_ref', :'evidence_ref', true),
        pg_catalog.set_config('sam.fix06_actor', :'actor_principal_id', true),
        pg_catalog.set_config('sam.fix06_candidates',
@@ -146,25 +163,7 @@ BEGIN
     RAISE EXCEPTION 'FIX06: large objects exist (%); their owners would lose the write path; refusing',
       (SELECT count(*) FROM pg_largeobject_metadata) USING ERRCODE = 'SAM02';
   END IF;
-  -- Refuse what cannot be scanned (non-system C/internal routines), superuser-owned SECURITY DEFINER wrappers and the
-  -- lo extension (lo_manage unlinks internally); then the dependency scan below.
-  IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'lo')
-     OR EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-                 WHERE p.proname = 'lo_manage' AND n.nspname NOT IN ('pg_catalog', 'information_schema')) THEN
-    RAISE EXCEPTION 'FIX06: the lo extension (lo_manage) is present; refusing' USING ERRCODE = 'SAM02';
-  END IF;
-  IF EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-              WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')
-                AND p.prokind <> 'a'   -- aggregates are internal stubs; their support functions are checked via pg_aggregate
-                AND p.prolang IN (SELECT oid FROM pg_language WHERE lanname IN ('c', 'internal'))) THEN
-    RAISE EXCEPTION 'FIX06: non-system C/internal routines exist and cannot be scanned for large-object writes; refusing'
-      USING ERRCODE = 'SAM02';
-  END IF;
-  IF EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace JOIN pg_roles r ON r.oid = p.proowner
-              WHERE p.prosecdef AND r.rolsuper AND n.nspname NOT IN ('pg_catalog', 'information_schema')) THEN
-    RAISE EXCEPTION 'FIX06: superuser-owned SECURITY DEFINER routines exist (possible write wrappers); refusing' USING ERRCODE = 'SAM02';
-  END IF;
-  -- BEGIN DEPENDENCY SCAN (identical in apply and confirm; fills reasons)
+  -- BEGIN DEPENDENCY SCAN (identical in apply, confirm and verify; fills reasons)
   -- Built-in functions are pinned, so pg_depend records nothing about their callers. Exact OID references:
   -- (1) every parsed expression tree (pg_node_tree) for :funcid/:opfuncid/:aggfnoid/:winfnoid/:hashfuncid/:negfuncid;
   -- (2) every pg_catalog column of type regproc, plus the oid-typed function references; (3) pg_aggregate support
@@ -215,9 +214,34 @@ BEGIN
       reasons := reasons || ('catalog reference to a write function: ' || rp.relname || '.' || rp.attname || ' (' || nref || ')');
     END IF;
   END LOOP;
+  -- Unscannable or wrapping code, and prepared transactions (which outlive pg_stat_activity), are refusal reasons too.
+  IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'lo')
+     OR EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+                 WHERE p.proname = 'lo_manage' AND n.nspname NOT IN ('pg_catalog', 'information_schema')) THEN
+    reasons := reasons || 'the lo extension (lo_manage) is present'::text;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+              WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')
+                AND p.prokind <> 'a'   -- aggregates are internal stubs; their support functions are checked via pg_aggregate
+                AND p.prolang IN (SELECT oid FROM pg_language WHERE lanname IN ('c', 'internal'))) THEN
+    reasons := reasons || 'non-system C/internal routines exist and cannot be scanned for large-object writes'::text;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace JOIN pg_roles r ON r.oid = p.proowner
+              WHERE p.prosecdef AND r.rolsuper AND n.nspname NOT IN ('pg_catalog', 'information_schema')) THEN
+    reasons := reasons || 'superuser-owned SECURITY DEFINER routines exist (possible write wrappers)'::text;
+  END IF;
+  -- U& identifiers/strings are decoded at parse time, so an unparsed body using them cannot be matched textually.
+  reasons := reasons || ARRAY(
+    SELECT 'routine body uses Unicode escapes (U&) and cannot be scanned: ' || p.oid::regprocedure::text
+      FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+     WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND p.prosqlbody IS NULL AND p.prosrc ~* 'u&');
+  IF current_setting('max_prepared_transactions')::int > 0 OR EXISTS (SELECT 1 FROM pg_prepared_xacts) THEN
+    reasons := reasons || 'prepared transactions are enabled or exist (max_prepared_transactions must be 0)'::text;
+  END IF;
   -- END DEPENDENCY SCAN
   IF cardinality(reasons) > 0 THEN
-    RAISE EXCEPTION 'FIX06: a stored definition calls a large-object write function; refusing: %', array_to_string(reasons, '; ')
+    RAISE EXCEPTION 'FIX06: a stored definition calls a large-object write function, or code cannot be scanned; refusing: %',
+      array_to_string(reasons, '; ')
       USING ERRCODE = 'SAM02';
   END IF;
   PERFORM set_config('sam.fix06_pre', pre::text, true);

@@ -56,7 +56,7 @@ def test_rollback_restores_only_the_recorded_set_to_public():
                 "not restored to its recorded pre-state", "rollback audit event missing",
                 "payload is inconsistent with the fixed candidate list"):
         assert msg in text, msg
-    assert "ORDER BY (event_payload ->> 'txid')::bigint DESC LIMIT 1" in text and "occurred_at DESC" not in text
+    assert "ambiguous latest FIX-06 apply (duplicate txid)" in text and "occurred_at DESC" not in text
     assert candidates(ROLLBACK) == CANDIDATES
     assert "current_setting('sam.fix06_candidates')::jsonb ? (x ->> 'function')" in text   # GRANT list re-filtered
 
@@ -67,7 +67,9 @@ def test_verify_status_requires_every_condition():
     for cond in ("db_ok", "inventory_complete", "public_n = 0", "reach_n = 0", "lo_n = 0", "unrestored_apply"):
         assert cond in applied, cond
     assert "'inconsistent'" in text and "'failed'" in text
-    assert "ORDER BY (event_payload ->> 'txid')::bigint DESC LIMIT 1" in text
+    assert "FROM applies ORDER BY tx DESC LIMIT 1" in text and "AS ambiguous" in text
+    for cond in ("scan_n = 0", "NOT ambiguous", "drift_n = 0"):
+        assert cond in applied, cond
 
 
 @pytest.mark.parametrize("path", [APPLY, ROLLBACK, CONFIRM])
@@ -86,7 +88,11 @@ def test_guards_shared_by_apply_and_rollback(path):
     assert "session_user <> 'sam_admin' OR current_user <> 'sam_admin'" in text
     assert "(SELECT usename FROM pg_stat_activity WHERE pid = pg_backend_pid()) IS DISTINCT FROM 'sam_admin'" in text
     assert "AND principal_type = 'human' AND status = 'active' FOR SHARE" in text
-    assert "LOCK TABLE pg_catalog.pg_proc IN SHARE MODE;" in text
+    assert text.index("SET LOCAL lock_timeout = '30s';") < text.index(LOCK)     # every lock wait is bounded
+    if path is ROLLBACK:
+        assert "LOCK TABLE pg_catalog.pg_proc IN SHARE MODE;" in text
+    else:
+        assert "-- BEGIN CATALOG LOCKS" in path.read_text(encoding="utf-8")
     if path is CONFIRM:
         return
 
@@ -107,7 +113,7 @@ def test_independent_of_oms010_and_the_ledger(path):
 
 def test_apply_refuses_when_large_objects_or_code_depend_on_the_write_path():
     text = body(APPLY)
-    assert "LOCK TABLE pg_catalog.pg_largeobject_metadata IN SHARE MODE;" in text
+    assert "'pg_largeobject_metadata'" in fragment(APPLY, "CATALOG LOCKS")
     assert "FROM pg_largeobject_metadata" in text and "large objects exist" in text
     assert text.count("concurrent write transactions in %; run in a quiet window") == 2   # before REVOKE and before commit
     assert text.index("concurrent write transactions") < text.index("ON FUNCTION %s") < text.rindex("concurrent write transactions")
@@ -143,7 +149,13 @@ def scan_block(path):
 
 def test_dependency_scan_identical_in_apply_and_confirm_and_complete():
     block = scan_block(APPLY)
-    assert block == scan_block(CONFIRM)
+    assert block == scan_block(CONFIRM) == scan_block(VERIFY)
+    # guards folded into the scan (also enforced at confirmation and by verify)
+    for reason in ("the lo extension (lo_manage) is present", "C/internal routines exist and cannot be scanned",
+                   "superuser-owned SECURITY DEFINER routines exist",
+                   "routine body uses Unicode escapes (U&) and cannot be scanned", "p.prosrc ~* 'u&'",
+                   "max_prepared_transactions')::int > 0 OR EXISTS (SELECT 1 FROM pg_prepared_xacts)"):
+        assert reason in block, reason
     for column in NODE_TREE_COLUMNS:
         assert "'" + column in block, column
     assert "(:funcid|:opfuncid|:aggfnoid|:winfnoid|:hashfuncid|:negfuncid) " in block          # exact OIDs, no name regex
@@ -164,7 +176,7 @@ def test_confirmation_waits_then_confirms_or_safely_restores():
     assert "pg_stat_clear_snapshot()" in text and "a.xact_start IS NOT NULL" in text
     assert "a.pid = o.pid AND a.backend_start = o.backend_start AND a.xact_start = o.xact_start" in text
     assert "nothing changed, re-run the confirmation" in text and "BETWEEN 1 AND 600" in text
-    assert text.index("pg_stat_clear_snapshot()") < text.index("LOCK TABLE pg_catalog.pg_largeobject_metadata IN SHARE MODE;")
+    assert text.index("pg_stat_clear_snapshot()") < text.index("DO $catlocks$") < text.index("DO $decide$")
     assert "large objects exist after the apply" in text
     for msg in ("is not the latest FIX-06 apply", "already rolled back; nothing to confirm", "already confirmed (no replay)",
                 "payload is inconsistent with the fixed candidate list", "ACL drift on", "confirmation audit event missing"):
@@ -183,3 +195,58 @@ def test_apply_requires_confirmation_and_verify_knows_it():
     text = body(VERIFY)
     assert "'pending_confirmation'" in text and "AND unrestored_apply AND confirmed THEN 'applied'" in text
     assert "'large_object_write.public_confirmed'" in text
+
+
+def fragment(path, name):
+    text = path.read_text(encoding="utf-8")
+    return text[text.index("-- BEGIN " + name):text.index("-- END " + name)]
+
+
+def test_catalog_locks_cover_every_scanned_catalog_in_apply_and_confirm():
+    block = fragment(APPLY, "CATALOG LOCKS")
+    assert block == fragment(CONFIRM, "CATALOG LOCKS")
+    assert "a.atttypid IN ('regproc'::regtype, 'pg_node_tree'::regtype)" in block
+    for rel in ("pg_proc", "pg_largeobject_metadata", "pg_cast", "pg_trigger", "pg_event_trigger", "pg_language",
+                "pg_foreign_data_wrapper", "pg_extension", "pg_aggregate"):
+        assert "'" + rel + "'" in block, rel
+    assert "EXECUTE format('LOCK TABLE pg_catalog.%I IN SHARE MODE', t)" in block
+    apply = APPLY.read_text(encoding="utf-8")
+    assert apply.index("-- BEGIN CATALOG LOCKS") < apply.index("DO $pre$")       # held before the scan, until commit
+
+
+def test_confirmation_requires_a_committed_apply_from_an_earlier_transaction():
+    text = body(CONFIRM)
+    assert "(ev ->> 'txid')::bigint = pg_catalog.txid_current()" in text
+    assert "pg_catalog.txid_status((ev ->> 'txid')::bigint) IS DISTINCT FROM 'committed'" in text
+    assert text.index("txid_status") < text.index("CREATE TEMP TABLE fix06_older")
+
+
+def test_event_provenance_and_ambiguity():
+    sel = fragment(CONFIRM, "APPLY EVENT SELECTION")
+    assert sel == fragment(ROLLBACK, "APPLY EVENT SELECTION")
+    assert "policy_ref = 'fix06_revoke_public_lo_write.sql' AND event_payload ->> 'session_user' = 'sam_admin'" in sel
+    assert "'^[0-9]{1,18}$'" in sel and "ambiguous latest FIX-06 apply (duplicate txid)" in sel
+    for path in (CONFIRM, ROLLBACK):
+        text = body(path)
+        assert "policy_ref IN ('fix06_revoke_public_lo_write_rollback.sql', 'fix06_confirm.sql')" in text, path.name
+    assert "AND event_payload ->> 'session_user' = 'sam_admin' AND policy_ref = 'fix06_confirm.sql'" in body(CONFIRM)
+    verify = body(VERIFY)
+    assert "event_payload ->> 'session_user' = 'sam_admin'" in verify
+    for ref in ("'fix06_revoke_public_lo_write.sql'", "'fix06_revoke_public_lo_write_rollback.sql', 'fix06_confirm.sql'",
+                "event_type = 'large_object_write.public_confirmed' AND policy_ref = 'fix06_confirm.sql'"):
+        assert ref in verify, ref
+
+
+def test_confirmation_audit_is_bounded_with_a_minimal_fallback():
+    text = body(CONFIRM)
+    audit = text[text.index("DO $audit$"):text.index("$audit$;", text.index("DO $audit$") + 10)]
+    assert "WHERE ord <= 10" in audit and "left(r, 160)" in audit
+    assert audit.count("oms_private.append_audit(") == 2 and "EXCEPTION WHEN OTHERS THEN" in audit
+    assert "truncated: full payload rejected by the audit helper" in audit
+    assert text.index("DO $audit$") < text.index("DO $restore$")      # the audit cannot block the safe rollback
+
+
+def test_verify_reports_drift_against_the_recorded_post_apply_state():
+    text = body(VERIFY)
+    assert "drift AS (" in text and "jsonb_array_elements(la.event_payload -> 'pre')" in text
+    assert "ACL drift since the latest apply on" in text and "|| current_setting('sam.fix06_reasons')::jsonb" in text

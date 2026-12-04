@@ -31,6 +31,8 @@
 
 SET TRANSACTION ISOLATION LEVEL READ COMMITTED;
 SET LOCAL search_path TO pg_catalog, pg_temp;
+-- Every lock wait (advisory, principal row, catalogs) is bounded; a timeout aborts without any change.
+SET LOCAL lock_timeout = '30s';
 SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext('sam.fix06.lo_write_public')),
        pg_catalog.set_config('sam.fix06_txn', pg_catalog.txid_current()::text, true);
 SELECT pg_catalog.set_config('sam.fix06_expected_event', :'expected_apply_event_id', true),
@@ -76,20 +78,35 @@ BEGIN
   IF current_setting('sam.fix06_wait') !~ '^[0-9]{1,3}$' OR current_setting('sam.fix06_wait')::int NOT BETWEEN 1 AND 600 THEN
     RAISE EXCEPTION 'FIX06: confirm_wait_seconds must be 1..600' USING ERRCODE = 'SAM02';
   END IF;
+  -- BEGIN APPLY EVENT SELECTION (identical in confirm and rollback)
+  -- Provenance: written through the audit helper by a sam_admin session (the helper stores session_user itself and
+  -- rejects it as a caller key) from the apply script; txid within bigint; latest by txid; a tie is refused.
   SELECT id INTO latest FROM oms.audit_event
    WHERE event_type = 'large_object_write.public_revoked' AND object_type = 'database_acl'
-     AND event_payload ->> 'database' = current_database() AND event_payload ->> 'txid' ~ '^[0-9]+$'
-   ORDER BY (event_payload ->> 'txid')::bigint DESC LIMIT 1;
+     AND policy_ref = 'fix06_revoke_public_lo_write.sql' AND event_payload ->> 'session_user' = 'sam_admin'
+     AND event_payload ->> 'database' = current_database() AND event_payload ->> 'txid' ~ '^[0-9]{1,18}$'
+   ORDER BY CASE WHEN event_payload ->> 'txid' ~ '^[0-9]{1,18}$' THEN (event_payload ->> 'txid')::bigint END DESC NULLS LAST LIMIT 1;
+  IF latest IS NOT NULL AND (SELECT count(*) FROM oms.audit_event x
+        WHERE x.event_type = 'large_object_write.public_revoked' AND x.object_type = 'database_acl'
+          AND x.policy_ref = 'fix06_revoke_public_lo_write.sql' AND x.event_payload ->> 'session_user' = 'sam_admin'
+          AND x.event_payload ->> 'database' = current_database()
+          AND x.event_payload ->> 'txid' = (SELECT event_payload ->> 'txid' FROM oms.audit_event WHERE id = latest)) > 1 THEN
+    RAISE EXCEPTION 'FIX06: ambiguous latest FIX-06 apply (duplicate txid); refusing' USING ERRCODE = 'SAM02';
+  END IF;
+  -- END APPLY EVENT SELECTION
   IF latest IS NULL OR current_setting('sam.fix06_expected_event') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
      OR current_setting('sam.fix06_expected_event')::uuid <> latest THEN
     RAISE EXCEPTION 'FIX06: expected_apply_event_id is not the latest FIX-06 apply (%)', latest USING ERRCODE = 'SAM02';
   END IF;
   IF EXISTS (SELECT 1 FROM oms.audit_event WHERE event_type = 'large_object_write.public_restored'
-               AND object_type = 'database_acl' AND event_payload ->> 'restores_event' = latest::text) THEN
+               AND object_type = 'database_acl' AND event_payload ->> 'restores_event' = latest::text
+               AND event_payload ->> 'session_user' = 'sam_admin'
+               AND policy_ref IN ('fix06_revoke_public_lo_write_rollback.sql', 'fix06_confirm.sql')) THEN
     RAISE EXCEPTION 'FIX06: that apply was already rolled back; nothing to confirm' USING ERRCODE = 'SAM02';
   END IF;
   IF EXISTS (SELECT 1 FROM oms.audit_event WHERE event_type = 'large_object_write.public_confirmed'
-               AND object_type = 'database_acl' AND event_payload ->> 'confirms_event' = latest::text) THEN
+               AND object_type = 'database_acl' AND event_payload ->> 'confirms_event' = latest::text
+               AND event_payload ->> 'session_user' = 'sam_admin' AND policy_ref = 'fix06_confirm.sql') THEN
     RAISE EXCEPTION 'FIX06: that apply is already confirmed (no replay)' USING ERRCODE = 'SAM02';
   END IF;
   SELECT event_payload INTO ev FROM oms.audit_event WHERE id = latest;
@@ -104,6 +121,13 @@ BEGIN
      OR jsonb_array_length(ev -> 'revoked') = 0
      OR ev ->> 'executed_by' IS DISTINCT FROM 'sam_admin' THEN
     RAISE EXCEPTION 'FIX06: apply event % payload is inconsistent with the fixed candidate list; refusing', latest USING ERRCODE = 'SAM02';
+  END IF;
+  -- The apply must have COMMITTED in an earlier transaction: otherwise its REVOKE is not yet in force and nothing
+  -- after this point would cover statements that pass the old EXECUTE check before that commit.
+  IF (ev ->> 'txid')::bigint = pg_catalog.txid_current()
+     OR pg_catalog.txid_status((ev ->> 'txid')::bigint) IS DISTINCT FROM 'committed' THEN
+    RAISE EXCEPTION 'FIX06: the apply has not committed in an earlier transaction; run the confirmation in a new transaction after it'
+      USING ERRCODE = 'SAM02';
   END IF;
   PERFORM set_config('sam.fix06_event', latest::text, true);
   -- Wait for every other transaction of this database that is open now (all of them started before this
@@ -129,8 +153,24 @@ BEGIN
 END
 $wait$;
 
-LOCK TABLE pg_catalog.pg_proc IN SHARE MODE;
-LOCK TABLE pg_catalog.pg_largeobject_metadata IN SHARE MODE;
+-- BEGIN CATALOG LOCKS (identical in apply and confirm)
+-- SHARE on every catalog the dependency scan reads (all pg_catalog tables with a regproc or pg_node_tree column, the
+-- oid-typed function references, pg_extension, pg_aggregate) and on pg_largeobject_metadata: no DDL can add a stored
+-- caller, and no GRANT/REVOKE can interleave, between the scan and the commit. Bounded by lock_timeout.
+DO $catlocks$
+DECLARE t text;
+BEGIN
+  FOR t IN SELECT DISTINCT pc.relname FROM pg_class pc JOIN pg_attribute a ON a.attrelid = pc.oid
+            WHERE pc.relnamespace = 'pg_catalog'::regnamespace AND pc.relkind = 'r' AND a.attnum > 0 AND NOT a.attisdropped
+              AND a.atttypid IN ('regproc'::regtype, 'pg_node_tree'::regtype)
+           UNION SELECT unnest(ARRAY['pg_proc', 'pg_largeobject_metadata', 'pg_cast', 'pg_trigger', 'pg_event_trigger', 'pg_language',
+                                     'pg_foreign_data_wrapper', 'pg_extension', 'pg_aggregate'])
+           ORDER BY 1 LOOP
+    EXECUTE format('LOCK TABLE pg_catalog.%I IN SHARE MODE', t);
+  END LOOP;
+END
+$catlocks$;
+-- END CATALOG LOCKS
 
 DO $decide$
 DECLARE
@@ -160,7 +200,7 @@ BEGIN
         USING ERRCODE = 'SAM02';
     END IF;
   END LOOP;
-  -- BEGIN DEPENDENCY SCAN (identical in apply and confirm; fills reasons)
+  -- BEGIN DEPENDENCY SCAN (identical in apply, confirm and verify; fills reasons)
   -- Built-in functions are pinned, so pg_depend records nothing about their callers. Exact OID references:
   -- (1) every parsed expression tree (pg_node_tree) for :funcid/:opfuncid/:aggfnoid/:winfnoid/:hashfuncid/:negfuncid;
   -- (2) every pg_catalog column of type regproc, plus the oid-typed function references; (3) pg_aggregate support
@@ -211,6 +251,30 @@ BEGIN
       reasons := reasons || ('catalog reference to a write function: ' || rp.relname || '.' || rp.attname || ' (' || nref || ')');
     END IF;
   END LOOP;
+  -- Unscannable or wrapping code, and prepared transactions (which outlive pg_stat_activity), are refusal reasons too.
+  IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'lo')
+     OR EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+                 WHERE p.proname = 'lo_manage' AND n.nspname NOT IN ('pg_catalog', 'information_schema')) THEN
+    reasons := reasons || 'the lo extension (lo_manage) is present'::text;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+              WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')
+                AND p.prokind <> 'a'   -- aggregates are internal stubs; their support functions are checked via pg_aggregate
+                AND p.prolang IN (SELECT oid FROM pg_language WHERE lanname IN ('c', 'internal'))) THEN
+    reasons := reasons || 'non-system C/internal routines exist and cannot be scanned for large-object writes'::text;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace JOIN pg_roles r ON r.oid = p.proowner
+              WHERE p.prosecdef AND r.rolsuper AND n.nspname NOT IN ('pg_catalog', 'information_schema')) THEN
+    reasons := reasons || 'superuser-owned SECURITY DEFINER routines exist (possible write wrappers)'::text;
+  END IF;
+  -- U& identifiers/strings are decoded at parse time, so an unparsed body using them cannot be matched textually.
+  reasons := reasons || ARRAY(
+    SELECT 'routine body uses Unicode escapes (U&) and cannot be scanned: ' || p.oid::regprocedure::text
+      FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+     WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND p.prosqlbody IS NULL AND p.prosrc ~* 'u&');
+  IF current_setting('max_prepared_transactions')::int > 0 OR EXISTS (SELECT 1 FROM pg_prepared_xacts) THEN
+    reasons := reasons || 'prepared transactions are enabled or exist (max_prepared_transactions must be 0)'::text;
+  END IF;
   -- END DEPENDENCY SCAN
   SELECT coalesce(jsonb_agg(jsonb_build_object('oid', m.oid, 'owner', pg_get_userbyid(m.lomowner)) ORDER BY m.oid), '[]'::jsonb)
     INTO lo FROM (SELECT * FROM pg_largeobject_metadata ORDER BY oid LIMIT 100) m;
@@ -223,21 +287,18 @@ BEGIN
 END
 $decide$;
 
-SET LOCAL ROLE sam_oms_owner;
-SELECT oms_private.append_audit(
-  pg_catalog.clock_timestamp(),
-  current_setting('sam.fix06_actor')::uuid,
-  CASE current_setting('sam.fix06_outcome') WHEN 'confirmed' THEN 'large_object_write.public_confirmed'
-       ELSE 'large_object_write.public_restored' END,
-  'database_acl',
-  NULL,
-  CASE current_setting('sam.fix06_outcome') WHEN 'confirmed'
-       THEN 'FIX-06 confirmation: no large object and no stored caller after the apply'
-       ELSE 'FIX-06 confirmation failed: PUBLIC EXECUTE restored (safe rollback)' END,
-  'fix06_confirm.sql',
-  NULL,
-  current_setting('sam.fix06_evidence_ref'),
-  pg_catalog.jsonb_build_object(
+-- Audit (owner session). The payload is bounded (at most 10 reasons of 160 characters and 10 large objects, plus
+-- counts); if the helper still rejects it (8 KiB limit, redaction checks), a minimal payload is recorded instead, so
+-- a safe rollback is never blocked by its own diagnostics.
+DO $audit$
+DECLARE p_min jsonb; p_full jsonb; etype text; why text;
+BEGIN
+  etype := CASE current_setting('sam.fix06_outcome') WHEN 'confirmed' THEN 'large_object_write.public_confirmed'
+                ELSE 'large_object_write.public_restored' END;
+  why := CASE current_setting('sam.fix06_outcome') WHEN 'confirmed'
+              THEN 'FIX-06 confirmation: no large object and no stored caller after the apply'
+              ELSE 'FIX-06 confirmation failed: PUBLIC EXECUTE restored (safe rollback)' END;
+  p_min := jsonb_build_object(
     'database', current_database(),
     'executed_by', session_user,
     'txid', pg_catalog.txid_current()::text,
@@ -246,10 +307,28 @@ SELECT oms_private.append_audit(
       current_setting('sam.fix06_event'),
     'restored', CASE current_setting('sam.fix06_outcome') WHEN 'confirmed' THEN NULL
                   ELSE (SELECT event_payload -> 'revoked' FROM oms.audit_event WHERE id = current_setting('sam.fix06_event')::uuid) END,
-    'reasons', current_setting('sam.fix06_reasons')::jsonb,
-    'large_objects', current_setting('sam.fix06_lo')::jsonb,
-    'waited_ms', current_setting('sam.fix06_waited_ms')::bigint));
-RESET ROLE;
+    'reason_count', jsonb_array_length(current_setting('sam.fix06_reasons')::jsonb),
+    'large_object_count', jsonb_array_length(current_setting('sam.fix06_lo')::jsonb),
+    'waited_ms', current_setting('sam.fix06_waited_ms')::bigint);
+  p_full := p_min || jsonb_build_object(
+    'reasons', (SELECT coalesce(jsonb_agg(left(r, 160) ORDER BY ord), '[]'::jsonb)
+                  FROM jsonb_array_elements_text(current_setting('sam.fix06_reasons')::jsonb) WITH ORDINALITY t(r, ord) WHERE ord <= 10),
+    'large_objects', (SELECT coalesce(jsonb_agg(x ORDER BY ord), '[]'::jsonb)
+                        FROM jsonb_array_elements(current_setting('sam.fix06_lo')::jsonb) WITH ORDINALITY t(x, ord) WHERE ord <= 10));
+  BEGIN
+    EXECUTE 'SET LOCAL ROLE sam_oms_owner';
+    PERFORM oms_private.append_audit(pg_catalog.clock_timestamp(), current_setting('sam.fix06_actor')::uuid, etype, 'database_acl',
+      NULL, why, 'fix06_confirm.sql', NULL, current_setting('sam.fix06_evidence_ref'), p_full);
+    EXECUTE 'RESET ROLE';
+  EXCEPTION WHEN OTHERS THEN
+    EXECUTE 'SET LOCAL ROLE sam_oms_owner';
+    PERFORM oms_private.append_audit(pg_catalog.clock_timestamp(), current_setting('sam.fix06_actor')::uuid, etype, 'database_acl',
+      NULL, why, 'fix06_confirm.sql', NULL, current_setting('sam.fix06_evidence_ref'),
+      p_min || jsonb_build_object('diagnostics', 'truncated: full payload rejected by the audit helper'));
+    EXECUTE 'RESET ROLE';
+  END;
+END
+$audit$;
 
 DO $restore$
 DECLARE c text;

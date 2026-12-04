@@ -24,6 +24,8 @@
 
 SET TRANSACTION ISOLATION LEVEL READ COMMITTED;
 SET LOCAL search_path TO pg_catalog, pg_temp;
+-- Every lock wait (advisory, principal row, catalogs) is bounded; a timeout aborts without any change.
+SET LOCAL lock_timeout = '30s';
 SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext('sam.fix06.lo_write_public')),
        pg_catalog.set_config('sam.fix06_txn', pg_catalog.txid_current()::text, true);
 LOCK TABLE pg_catalog.pg_proc IN SHARE MODE;
@@ -66,11 +68,22 @@ BEGIN
                     AND principal_type = 'human' AND status = 'active' FOR SHARE) THEN
     RAISE EXCEPTION 'FIX06: rollback_actor_principal_id must be an active human principal' USING ERRCODE = 'SAM02';
   END IF;
-  -- Latest apply by recorded txid (monotonic), never by wall clock.
+  -- BEGIN APPLY EVENT SELECTION (identical in confirm and rollback)
+  -- Provenance: written through the audit helper by a sam_admin session (the helper stores session_user itself and
+  -- rejects it as a caller key) from the apply script; txid within bigint; latest by txid; a tie is refused.
   SELECT id INTO latest FROM oms.audit_event
    WHERE event_type = 'large_object_write.public_revoked' AND object_type = 'database_acl'
-     AND event_payload ->> 'database' = current_database() AND event_payload ->> 'txid' ~ '^[0-9]+$'
-   ORDER BY (event_payload ->> 'txid')::bigint DESC LIMIT 1;
+     AND policy_ref = 'fix06_revoke_public_lo_write.sql' AND event_payload ->> 'session_user' = 'sam_admin'
+     AND event_payload ->> 'database' = current_database() AND event_payload ->> 'txid' ~ '^[0-9]{1,18}$'
+   ORDER BY CASE WHEN event_payload ->> 'txid' ~ '^[0-9]{1,18}$' THEN (event_payload ->> 'txid')::bigint END DESC NULLS LAST LIMIT 1;
+  IF latest IS NOT NULL AND (SELECT count(*) FROM oms.audit_event x
+        WHERE x.event_type = 'large_object_write.public_revoked' AND x.object_type = 'database_acl'
+          AND x.policy_ref = 'fix06_revoke_public_lo_write.sql' AND x.event_payload ->> 'session_user' = 'sam_admin'
+          AND x.event_payload ->> 'database' = current_database()
+          AND x.event_payload ->> 'txid' = (SELECT event_payload ->> 'txid' FROM oms.audit_event WHERE id = latest)) > 1 THEN
+    RAISE EXCEPTION 'FIX06: ambiguous latest FIX-06 apply (duplicate txid); refusing' USING ERRCODE = 'SAM02';
+  END IF;
+  -- END APPLY EVENT SELECTION
   IF latest IS NULL THEN
     RAISE EXCEPTION 'FIX06: no FIX-06 apply is recorded; nothing to roll back' USING ERRCODE = 'SAM02';
   END IF;
@@ -79,7 +92,9 @@ BEGIN
     RAISE EXCEPTION 'FIX06: expected_apply_event_id is not the latest FIX-06 apply (%)', latest USING ERRCODE = 'SAM02';
   END IF;
   IF EXISTS (SELECT 1 FROM oms.audit_event WHERE event_type = 'large_object_write.public_restored'
-               AND object_type = 'database_acl' AND event_payload ->> 'restores_event' = latest::text) THEN
+               AND object_type = 'database_acl' AND event_payload ->> 'restores_event' = latest::text
+               AND event_payload ->> 'session_user' = 'sam_admin'
+               AND policy_ref IN ('fix06_revoke_public_lo_write_rollback.sql', 'fix06_confirm.sql')) THEN
     RAISE EXCEPTION 'FIX06: that apply was already rolled back (no replay)' USING ERRCODE = 'SAM02';
   END IF;
   -- Validate the event payload before using it.
