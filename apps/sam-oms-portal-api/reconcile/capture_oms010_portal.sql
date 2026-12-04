@@ -59,7 +59,12 @@ SELECT jsonb_build_object(
      'public_acl', (SELECT coalesce(jsonb_agg(jsonb_build_object('grantor', pg_get_userbyid(a.grantor),
                'privilege', a.privilege_type, 'grantable', a.is_grantable) ORDER BY a.privilege_type), '[]'::jsonb)
              FROM pg_database d, aclexplode(coalesce(d.datacl, acldefault('d', d.datdba))) a
-             WHERE d.datname = current_database() AND a.grantee = 0)),
+             WHERE d.datname = current_database() AND a.grantee = 0),
+     'other_databases_acl', (SELECT coalesce(jsonb_agg(jsonb_build_object('database', d.datname,
+               'grantee', pg_get_userbyid(a.grantee), 'privilege', a.privilege_type) ORDER BY d.datname, a.grantee, a.privilege_type), '[]'::jsonb)
+             FROM pg_database d, aclexplode(coalesce(d.datacl, acldefault('d', d.datdba))) a
+             WHERE d.datname <> current_database()
+               AND a.grantee IN (SELECT oid FROM pg_roles WHERE rolname IN ('sam_portal_reader', 'sam_login_portal_reader')))),
  'reader_table_grants', (SELECT count(*) FROM information_schema.role_table_grants
      WHERE grantee IN ('sam_portal_reader', 'sam_login_portal_reader')),
  'api_owner_create', jsonb_build_object(

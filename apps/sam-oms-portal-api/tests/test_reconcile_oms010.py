@@ -45,7 +45,7 @@ def good_portal():
             "portal_roles": [dict(name=LOGIN, login=True, inherit=True, config=list(delta.EXPECTED_LOGIN_CONFIG), **flags),
                              dict(name=GROUP, login=False, inherit=True, config=[], **flags)],
             "portal_role_settings": [{"role": LOGIN, "database": None, "settings": list(delta.EXPECTED_LOGIN_CONFIG)}],
-            "reader_database": {"login_connect": True, "create": False, "temp": False, "public_acl": [],
+            "reader_database": {"login_connect": True, "create": False, "temp": False, "public_acl": [], "other_databases_acl": [],
                                 "acl": [{"grantee": GROUP, "grantor": OWNER, "privilege": "CONNECT", "grantable": False}]},
             "portal_memberships": [{"role": GROUP, "member": LOGIN, "inherit": True, "set": False, "admin": False}],
             "reader_schema_usage": {"oms": True, "oms_private": False}, "reader_table_grants": 0,
@@ -62,7 +62,7 @@ def test_body_pins_match_the_migration_sql():
 
 def test_good_snapshot_passes():
     result = delta.evaluate(good_portal())
-    assert result == {"profile": "oms010_portal_delta", "profile_version": 3, "reference_sha256": None,
+    assert result == {"profile": "oms010_portal_delta", "profile_version": 4, "reference_sha256": None,
                       "passed": True, "errors": []}
 
 
@@ -216,6 +216,34 @@ def test_role_limits_expiry_and_group_inherit(index, key, value, prefix):
 def test_public_and_temp_database_privileges(key, value):
     snap = good_portal()
     snap["reader_database"][key] = value
+    assert any(e.startswith("Portal reader database privileges differ") for e in delta.evaluate(snap)["errors"])
+
+
+@pytest.mark.parametrize("value", [None, "sam_admin", "sam_oms_owner", ""])
+def test_delta_capture_identity_is_checked_independently(value):
+    snap = good_portal()
+    if value is None:
+        del snap["session_user"]
+    else:
+        snap["session_user"] = value
+    assert "Portal capture identity must be sam_verify" in delta.evaluate(snap)["errors"]
+
+
+@pytest.mark.parametrize("index", [0, 1])
+@pytest.mark.parametrize("key", ["super", "createdb", "createrole", "replication", "bypassrls", "login", "inherit"])
+@pytest.mark.parametrize("value", [KeyError, 0, None, "false"])
+def test_role_flags_must_be_explicit_booleans(index, key, value):
+    snap = good_portal()
+    if value is KeyError:
+        del snap["portal_roles"][index][key]
+    else:
+        snap["portal_roles"][index][key] = value
+    assert not delta.evaluate(snap)["passed"], (index, key, value)
+
+
+def test_grant_on_another_database_fails():
+    snap = good_portal()
+    snap["reader_database"]["other_databases_acl"] = [{"database": "postgres", "grantee": GROUP, "privilege": "CONNECT"}]
     assert any(e.startswith("Portal reader database privileges differ") for e in delta.evaluate(snap)["errors"])
 
 

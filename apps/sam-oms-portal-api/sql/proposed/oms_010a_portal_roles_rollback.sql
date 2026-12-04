@@ -8,10 +8,13 @@
 -- audit event ('portal_roles.reverted', with the role snapshot and the prior
 -- 010 reversal event if any) in the same transaction as the DROPs (both or neither):
 -- The roles are tied to the OMS-010 application being reverted: expected_migration_sha256 must equal the
--- sha256 in the LATEST 'schema_migration.reverted' event for version 010. Only if 010 was never applied (no such
--- event exists at all) may it be the literal never-applied.
+-- sha256 in the LATEST 'schema_migration.reverted' event for version 010, and that reversal must not have been
+-- consumed by an earlier roles rollback (no replay). Two explicit, audited modes cover the other cases:
+--   never-applied : no 010 reversal exists at all (010a applied, 010 never);
+--   roles-only    : the latest 010 reversal was already consumed (roles re-created after a full rollback, 010 not
+--                   applied since).
 --   psql -X -v ON_ERROR_STOP=1 -1 \
---        -v expected_migration_sha256=<sha256 of the reverted 010 row | never-applied> \
+--        -v expected_migration_sha256=<sha256 of the reverted 010 row | never-applied | roles-only> \
 --        -v rollback_evidence_ref=<ticket/Notion URL of the approval> \
 --        -v rollback_actor_principal_id=<uuid of the approving human principal> \
 --        -f oms_010a_portal_roles_rollback.sql
@@ -48,12 +51,26 @@ BEGIN
                  AND event_payload -> 'ledger_row' ->> 'version' = '010') THEN
       RAISE EXCEPTION 'SAM02: 010 was applied and reverted before; pass its sha256, not never-applied' USING ERRCODE = 'SAM02';
     END IF;
+  ELSIF current_setting('sam.rollback_expected_sha256') = 'roles-only' THEN
+    IF NOT EXISTS (SELECT 1 FROM oms.audit_event r WHERE r.event_type = 'portal_roles.reverted'
+                     AND r.event_payload ->> 'matched_010_reversal_event' = (
+                       SELECT a.id::text FROM oms.audit_event a WHERE a.event_type = 'schema_migration.reverted'
+                          AND a.object_type = 'schema_migration' AND a.event_payload -> 'ledger_row' ->> 'version' = '010'
+                        ORDER BY a.occurred_at DESC, a.id DESC LIMIT 1)) THEN
+      RAISE EXCEPTION 'SAM02: roles-only requires the latest 010 reversal to be already consumed; pass its sha256' USING ERRCODE = 'SAM02';
+    END IF;
   ELSIF current_setting('sam.rollback_expected_sha256') !~ '^[0-9a-f]{64}$'
      OR (SELECT event_payload -> 'ledger_row' ->> 'sha256' FROM oms.audit_event
           WHERE event_type = 'schema_migration.reverted' AND object_type = 'schema_migration'
             AND event_payload -> 'ledger_row' ->> 'version' = '010'
           ORDER BY occurred_at DESC, id DESC LIMIT 1) IS DISTINCT FROM current_setting('sam.rollback_expected_sha256') THEN
     RAISE EXCEPTION 'SAM02: expected_migration_sha256 does not match the latest 010 reversal' USING ERRCODE = 'SAM02';
+  ELSIF EXISTS (SELECT 1 FROM oms.audit_event r WHERE r.event_type = 'portal_roles.reverted'
+                  AND r.event_payload ->> 'matched_010_reversal_event' = (
+                    SELECT a.id::text FROM oms.audit_event a WHERE a.event_type = 'schema_migration.reverted'
+                       AND a.object_type = 'schema_migration' AND a.event_payload -> 'ledger_row' ->> 'version' = '010'
+                     ORDER BY a.occurred_at DESC, a.id DESC LIMIT 1)) THEN
+    RAISE EXCEPTION 'SAM02: the latest 010 reversal was already consumed by a roles rollback (no replay); use roles-only' USING ERRCODE = 'SAM02';
   END IF;
   IF EXISTS (SELECT 1 FROM pg_stat_activity WHERE usename = 'sam_login_portal_reader') THEN
     RAISE EXCEPTION 'SAM02: sam_login_portal_reader has open sessions' USING ERRCODE = 'SAM02';
@@ -78,10 +95,13 @@ SELECT oms_private.append_audit(
                 ORDER BY rolname), '[]'::jsonb)
               FROM pg_roles WHERE rolname IN ('sam_portal_reader', 'sam_login_portal_reader')),
     'expected_migration_sha256', current_setting('sam.rollback_expected_sha256'),
-    'matched_010_reversal_event', (SELECT id FROM oms.audit_event WHERE event_type = 'schema_migration.reverted'
-              AND object_type = 'schema_migration' AND event_payload -> 'ledger_row' ->> 'version' = '010'
-              AND event_payload -> 'ledger_row' ->> 'sha256' = current_setting('sam.rollback_expected_sha256')
-              ORDER BY occurred_at DESC, id DESC LIMIT 1)));
+    'mode', CASE current_setting('sam.rollback_expected_sha256') WHEN 'never-applied' THEN 'never-applied'
+              WHEN 'roles-only' THEN 'roles-only' ELSE 'after-010-reversal' END,
+    'matched_010_reversal_event', CASE WHEN current_setting('sam.rollback_expected_sha256') ~ '^[0-9a-f]{64}$' THEN
+             (SELECT id FROM oms.audit_event WHERE event_type = 'schema_migration.reverted'
+               AND object_type = 'schema_migration' AND event_payload -> 'ledger_row' ->> 'version' = '010'
+               AND event_payload -> 'ledger_row' ->> 'sha256' = current_setting('sam.rollback_expected_sha256')
+             ORDER BY occurred_at DESC, id DESC LIMIT 1) END));
 -- Database CONNECT was granted by the database owner in 010a; revoke it as the owner before the DROP.
 DO $connect$
 BEGIN

@@ -76,3 +76,21 @@ rollback and re-apply). Unit tests: `tests/test_reconcile_oms010.py`.
   pre-existing limit or expiry, and its postflight checks all three.
 - 010a roles rollback: `expected_migration_sha256` must match the latest OMS-010 reversal event. The value
   `never-applied` is accepted only when no 010 reversal exists. The matched event is recorded in the audit.
+
+## Delta v4 (after the Codex CHANGES review of 0c873d3)
+
+- **Capture identity:** the delta checks its own capture identity (`session_user` must be `sam_verify`),
+  independently of the core capture.
+- **Role flags:** they must be explicit booleans; a missing flag key fails.
+- **Other databases:** a database ACL entry for a portal role in any other database of the cluster fails.
+  010a's preflight and postflight enforce the same.
+- **010a roles rollback, no replay:** a 010 reversal already consumed by an earlier roles rollback is refused.
+  The explicit modes `never-applied` (no 010 reversal ever) and `roles-only` (the latest reversal is consumed,
+  i.e. roles re-created after a full rollback) are recorded in the audit event (`mode`).
+- **Combined entrypoint:** checked on a clone of live. A restored clone cannot match the pinned core
+  reference byte for byte (role OIDs drive ACL order, and the CHECK deparse and table ACLs change through
+  `pg_dump`), so the check is differential:
+  - the normalized core view after 010 equals the view at 009;
+  - the 010 objects grafted onto the live core capture pass with no error;
+  - a STRICT tamper fails in the portal category only;
+  - the proposed entrypoint passes read-only on live at 009.

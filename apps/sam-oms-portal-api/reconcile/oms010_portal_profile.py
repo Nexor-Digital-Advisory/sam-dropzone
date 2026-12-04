@@ -9,7 +9,7 @@ prefixes the entrypoint maps to closed categories ("Portal ...").
 from __future__ import annotations
 
 PROFILE = "oms010_portal_delta"
-PROFILE_VERSION = 3
+PROFILE_VERSION = 4
 VERSIONS_010 = ["001", "002", "003", "004", "005", "006", "007", "008", "009", "010"]
 SEARCH_PATH = ["search_path=pg_catalog, pg_temp"]
 PRIVATE_OWNER = "sam_oms_owner"   # oms_private helpers (pinned OMS-008 convention)
@@ -79,6 +79,8 @@ def _acl(function: dict) -> set[tuple]:
 
 def _errors(snapshot: dict) -> list[str]:
     errors: list[str] = []
+    if snapshot.get("session_user") != "sam_verify":   # the delta capture's own identity, independent of the core
+        errors.append("Portal capture identity must be sam_verify")
     if snapshot.get("versions") != VERSIONS_010:
         errors.append("Portal delta requires the exact registry 001..010")
 
@@ -108,8 +110,9 @@ def _errors(snapshot: dict) -> list[str]:
     group, login = roles.get(GROUP), roles.get(LOGIN)
     flags = ("super", "createdb", "createrole", "replication", "bypassrls")
 
-    def plain(role):   # unlimited connections, no password expiry, and the capture must carry both keys
-        return role.get("connlimit") == -1 and type(role.get("connlimit")) is int \
+    def plain(role):   # explicit booleans, unlimited connections, no password expiry; missing keys fail
+        return all(type(role.get(k)) is bool for k in flags + ("login", "inherit")) \
+            and role.get("connlimit") == -1 and type(role.get("connlimit")) is int \
             and "valid_until" in role and role.get("valid_until") is None
 
     if group is None or group.get("login") is not False or group.get("inherit") is not True \
@@ -143,10 +146,10 @@ def _errors(snapshot: dict) -> list[str]:
         errors.append("Portal reader schema privileges differ (USAGE on oms only)")
     database = snapshot.get("reader_database")
     # Named-group-only policy: no PUBLIC entry at all, login CONNECT only through the group, no CREATE/TEMP.
-    expected_db = {"login_connect": True, "create": False, "temp": False, "public_acl": [],
+    expected_db = {"login_connect": True, "create": False, "temp": False, "public_acl": [], "other_databases_acl": [],
                    "acl": [{"grantee": GROUP, "grantor": PRIVATE_OWNER, "privilege": "CONNECT", "grantable": False}]}
     if database != expected_db:
-        errors.append("Portal reader database privileges differ (CONNECT via the group from sam_oms_owner only; no PUBLIC, CREATE or TEMP)")
+        errors.append("Portal reader database privileges differ (CONNECT via the group from sam_oms_owner only; no PUBLIC, CREATE, TEMP or other database)")
     if snapshot.get("reader_table_grants") != 0:
         errors.append("Portal reader has table privileges")
     if snapshot.get("api_owner_create") != {"oms": False, "oms_private": False}:

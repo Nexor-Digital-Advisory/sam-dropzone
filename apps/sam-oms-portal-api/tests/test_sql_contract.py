@@ -140,7 +140,8 @@ def test_010a_preflight_runs_before_any_role_ddl():
                    "existing sam_portal_reader is not the intended group", "existing sam_login_portal_reader is not the intended login",
                    "unexpected membership involving the portal roles", "unexpected settings on the portal roles",
                    "portal roles own objects", "OMS database owned by sam_oms_owner",
-                   "existing portal role has a connection limit or expiry", "unexpected database privileges on the portal roles"):
+                   "existing portal role has a connection limit or expiry", "unexpected database privileges on the portal roles",
+                   "portal roles hold privileges on another database; refusing"):
         assert needle in text, needle
 
 
@@ -178,7 +179,9 @@ def test_roles_rollback_requires_010_rollback_first():
         assert f":'{var}'" in text
     for needle in ("rollback_evidence_ref is required", "active human principal", "roles reversal audit event missing",
                    "expected_migration_sha256 does not match the latest 010 reversal",
-                   "010 was applied and reverted before; pass its sha256, not never-applied", "'matched_010_reversal_event'"):
+                   "010 was applied and reverted before; pass its sha256, not never-applied", "'matched_010_reversal_event'",
+                   "already consumed by a roles rollback (no replay); use roles-only",
+                   "roles-only requires the latest 010 reversal to be already consumed", "'mode'"):
         assert needle in text
     audit = text.index("oms_private.append_audit(")
     assert "'portal_roles.reverted'" in text and audit < text.index("DROP ROLE")
