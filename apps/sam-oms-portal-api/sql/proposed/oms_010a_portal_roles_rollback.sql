@@ -7,7 +7,11 @@
 -- approving active human principal; the removal is recorded as an immutable
 -- audit event ('portal_roles.reverted', with the role snapshot and the prior
 -- 010 reversal event if any) in the same transaction as the DROPs (both or neither):
+-- The roles are tied to the OMS-010 application being reverted: expected_migration_sha256 must equal the
+-- sha256 in the LATEST 'schema_migration.reverted' event for version 010. Only if 010 was never applied (no such
+-- event exists at all) may it be the literal never-applied.
 --   psql -X -v ON_ERROR_STOP=1 -1 \
+--        -v expected_migration_sha256=<sha256 of the reverted 010 row | never-applied> \
 --        -v rollback_evidence_ref=<ticket/Notion URL of the approval> \
 --        -v rollback_actor_principal_id=<uuid of the approving human principal> \
 --        -f oms_010a_portal_roles_rollback.sql
@@ -15,7 +19,8 @@
 -- =============================================================================
 
 SET LOCAL search_path TO pg_catalog, pg_temp;
-SELECT pg_catalog.set_config('sam.rollback_evidence_ref', :'rollback_evidence_ref', true),
+SELECT pg_catalog.set_config('sam.rollback_expected_sha256', :'expected_migration_sha256', true),
+       pg_catalog.set_config('sam.rollback_evidence_ref', :'rollback_evidence_ref', true),
        pg_catalog.set_config('sam.rollback_actor', :'rollback_actor_principal_id', true);
 
 DO $pre$
@@ -37,6 +42,18 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
              WHERE n.nspname IN ('oms', 'oms_private') AND p.proname LIKE 'portal\_%') THEN
     RAISE EXCEPTION 'SAM02: portal functions still present' USING ERRCODE = 'SAM02';
+  END IF;
+  IF current_setting('sam.rollback_expected_sha256') = 'never-applied' THEN
+    IF EXISTS (SELECT 1 FROM oms.audit_event WHERE event_type = 'schema_migration.reverted' AND object_type = 'schema_migration'
+                 AND event_payload -> 'ledger_row' ->> 'version' = '010') THEN
+      RAISE EXCEPTION 'SAM02: 010 was applied and reverted before; pass its sha256, not never-applied' USING ERRCODE = 'SAM02';
+    END IF;
+  ELSIF current_setting('sam.rollback_expected_sha256') !~ '^[0-9a-f]{64}$'
+     OR (SELECT event_payload -> 'ledger_row' ->> 'sha256' FROM oms.audit_event
+          WHERE event_type = 'schema_migration.reverted' AND object_type = 'schema_migration'
+            AND event_payload -> 'ledger_row' ->> 'version' = '010'
+          ORDER BY occurred_at DESC, id DESC LIMIT 1) IS DISTINCT FROM current_setting('sam.rollback_expected_sha256') THEN
+    RAISE EXCEPTION 'SAM02: expected_migration_sha256 does not match the latest 010 reversal' USING ERRCODE = 'SAM02';
   END IF;
   IF EXISTS (SELECT 1 FROM pg_stat_activity WHERE usename = 'sam_login_portal_reader') THEN
     RAISE EXCEPTION 'SAM02: sam_login_portal_reader has open sessions' USING ERRCODE = 'SAM02';
@@ -60,9 +77,11 @@ SELECT oms_private.append_audit(
     'roles', (SELECT coalesce(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('name', rolname, 'login', rolcanlogin)
                 ORDER BY rolname), '[]'::jsonb)
               FROM pg_roles WHERE rolname IN ('sam_portal_reader', 'sam_login_portal_reader')),
-    'prior_010_reversal_event', (SELECT id FROM oms.audit_event WHERE event_type = 'schema_migration.reverted'
+    'expected_migration_sha256', current_setting('sam.rollback_expected_sha256'),
+    'matched_010_reversal_event', (SELECT id FROM oms.audit_event WHERE event_type = 'schema_migration.reverted'
               AND object_type = 'schema_migration' AND event_payload -> 'ledger_row' ->> 'version' = '010'
-              ORDER BY occurred_at DESC LIMIT 1)));
+              AND event_payload -> 'ledger_row' ->> 'sha256' = current_setting('sam.rollback_expected_sha256')
+              ORDER BY occurred_at DESC, id DESC LIMIT 1)));
 -- Database CONNECT was granted by the database owner in 010a; revoke it as the owner before the DROP.
 DO $connect$
 BEGIN

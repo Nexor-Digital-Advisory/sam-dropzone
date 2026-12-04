@@ -51,8 +51,8 @@ PINS = {
 OPTIONAL_PINS = {
     "oms009_reference_profile.py": "47f246b87bc831d744332cc98df6bed35d40cdca4f67c6adfe38da9859769521",
     "capture_oms009_controller.sql": "eac387724dc978619af7abf2bb76ab35edce900f3f0451f306feb93808b5eec7",
-    "oms010_portal_profile.py": "b58c006a11d048b4647148e3638c34e30769d8d2cb2a54d55f06e4464ae87df6",
-    "capture_oms010_portal.sql": "232831fc0150710b89357b7eb476f53e83d87abfe51f1eb6507f1fb0c20aa632",
+    "oms010_portal_profile.py": "6cde13570dda55444a8ec2f2cce447d7f65279c8d0785421cf4ceb706f3def4f",
+    "capture_oms010_portal.sql": "ece69584f1453659097ab57847f8ce630250bb01711eebcde59a3bcf10a65eb8",
 }
 # Serialization-only normalization of the CORE snapshot for 001..010 (the deployed objects are not changed): every
 # OMS-010 object is removed from the core view because the portal delta verifies it exactly (owner, body, ACL).

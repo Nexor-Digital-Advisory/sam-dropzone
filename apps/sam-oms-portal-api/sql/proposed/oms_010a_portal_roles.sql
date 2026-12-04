@@ -41,6 +41,18 @@ BEGIN
                OR rolreplication OR rolbypassrls OR NOT rolinherit)) THEN
     RAISE EXCEPTION 'SAM02: existing sam_login_portal_reader is not the intended login; refusing' USING ERRCODE = 'SAM02';
   END IF;
+  -- Pre-existing roles: unlimited connections and no password expiry (as 010a leaves them).
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN (v_group, v_login) AND (rolconnlimit <> -1 OR rolvaliduntil IS NOT NULL)) THEN
+    RAISE EXCEPTION 'SAM02: existing portal role has a connection limit or expiry; refusing' USING ERRCODE = 'SAM02';
+  END IF;
+  -- Database ACL: the login never holds a direct grant; the group at most the CONNECT 010a grants (owner, not grantable).
+  IF EXISTS (SELECT 1 FROM pg_database d, aclexplode(coalesce(d.datacl, acldefault('d', d.datdba))) a
+              WHERE d.datname = current_database()
+                AND (a.grantee = (SELECT oid FROM pg_roles WHERE rolname = v_login)
+                     OR (a.grantee = (SELECT oid FROM pg_roles WHERE rolname = v_group)
+                         AND NOT (a.privilege_type = 'CONNECT' AND a.grantor = 'sam_oms_owner'::regrole AND NOT a.is_grantable)))) THEN
+    RAISE EXCEPTION 'SAM02: unexpected database privileges on the portal roles; refusing' USING ERRCODE = 'SAM02';
+  END IF;
   -- Memberships: only login -> group may exist; nothing else in either direction.
   IF EXISTS (SELECT 1 FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.roleid JOIN pg_roles u ON u.oid = m.member
               WHERE (r.rolname IN (v_group, v_login) OR u.rolname IN (v_group, v_login))
@@ -122,8 +134,19 @@ BEGIN
   -- Database privileges: the login connects through the group; neither role may create in the database.
   IF NOT has_database_privilege('sam_login_portal_reader', current_database(), 'CONNECT')
      OR has_database_privilege('sam_login_portal_reader', current_database(), 'CREATE')
-     OR has_database_privilege('sam_portal_reader', current_database(), 'CREATE') THEN
+     OR has_database_privilege('sam_login_portal_reader', current_database(), 'TEMP')
+     OR has_database_privilege('sam_portal_reader', current_database(), 'CREATE')
+     OR EXISTS (SELECT 1 FROM pg_database d, aclexplode(coalesce(d.datacl, acldefault('d', d.datdba))) a
+                 WHERE d.datname = current_database()
+                   AND (a.grantee = 0 OR a.grantee = 'sam_login_portal_reader'::regrole
+                        OR (a.grantee = 'sam_portal_reader'::regrole
+                            AND NOT (a.privilege_type = 'CONNECT' AND a.grantor = 'sam_oms_owner'::regrole AND NOT a.is_grantable)))) THEN
     RAISE EXCEPTION 'SAM02: portal database privileges not as intended' USING ERRCODE = 'SAM02';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('sam_portal_reader', 'sam_login_portal_reader')
+              AND (rolconnlimit <> -1 OR rolvaliduntil IS NOT NULL))
+     OR NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sam_portal_reader' AND rolinherit) THEN
+    RAISE EXCEPTION 'SAM02: portal role limits not as intended' USING ERRCODE = 'SAM02';
   END IF;
   -- The login must not be a member of any other role.
   IF EXISTS (SELECT 1 FROM pg_auth_members m WHERE m.member = 'sam_login_portal_reader'::regrole

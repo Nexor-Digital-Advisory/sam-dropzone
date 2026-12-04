@@ -139,7 +139,8 @@ def test_010a_preflight_runs_before_any_role_ddl():
     for needle in ("010a must run as a cluster administrator", "010a requires OMS 009 in the ledger",
                    "existing sam_portal_reader is not the intended group", "existing sam_login_portal_reader is not the intended login",
                    "unexpected membership involving the portal roles", "unexpected settings on the portal roles",
-                   "portal roles own objects", "OMS database owned by sam_oms_owner"):
+                   "portal roles own objects", "OMS database owned by sam_oms_owner",
+                   "existing portal role has a connection limit or expiry", "unexpected database privileges on the portal roles"):
         assert needle in text, needle
 
 
@@ -148,7 +149,8 @@ def test_010a_grants_connect_as_owner_and_checks_settings():
     assert "SET LOCAL ROLE sam_oms_owner;" in text and "GRANT CONNECT ON DATABASE %I TO sam_portal_reader" in text
     assert not re.search(r"GRANT\s+(CREATE|TEMP|TEMPORARY|ALL)\b[^;]*ON DATABASE", text, re.I)
     assert "pg_db_role_setting" in text and "portal role settings not as intended" in text
-    assert "portal database privileges not as intended" in text
+    assert "portal database privileges not as intended" in text and "portal role limits not as intended" in text
+    assert "'TEMP')" in text and "a.grantee = 0" in text   # no TEMP for the login; no PUBLIC database entry
 
 
 def test_rollback_records_reversal_before_deleting_ledger_row():
@@ -172,9 +174,11 @@ def test_rollback_records_reversal_before_deleting_ledger_row():
 def test_roles_rollback_requires_010_rollback_first():
     text = body(ROLES_ROLLBACK)
     assert "run oms_010_rollback.sql first" in text and "portal functions still present" in text
-    for var in ("rollback_evidence_ref", "rollback_actor_principal_id"):
+    for var in ("expected_migration_sha256", "rollback_evidence_ref", "rollback_actor_principal_id"):
         assert f":'{var}'" in text
-    for needle in ("rollback_evidence_ref is required", "active human principal", "roles reversal audit event missing"):
+    for needle in ("rollback_evidence_ref is required", "active human principal", "roles reversal audit event missing",
+                   "expected_migration_sha256 does not match the latest 010 reversal",
+                   "010 was applied and reverted before; pass its sha256, not never-applied", "'matched_010_reversal_event'"):
         assert needle in text
     audit = text.index("oms_private.append_audit(")
     assert "'portal_roles.reverted'" in text and audit < text.index("DROP ROLE")

@@ -66,3 +66,13 @@ rollback and re-apply). Unit tests: `tests/test_reconcile_oms010.py`.
   current database to `sam_portal_reader`, as the database owner `sam_oms_owner`. The delta requires exactly that
   ACL entry, login CONNECT, and no CREATE. The core captures do not include `datacl`, so the core view is unaffected.
 - **Missing capture keys:** any missing capture key fails closed.
+
+## Delta v3 (after the Codex CHANGES review of 5e7a7f8)
+
+- `support` (`prosupport`) is pinned per function; a planner support function on a portal function fails.
+- Database ACL: any PUBLIC entry fails (named-group-only policy), as does TEMP for the login.
+  010a refuses a pre-existing direct database grant on the login, and its postflight requires the same.
+- Roles: `connlimit` must be -1, `valid_until` must be null, and the group must be INHERIT. 010a refuses a
+  pre-existing limit or expiry, and its postflight checks all three.
+- 010a roles rollback: `expected_migration_sha256` must match the latest OMS-010 reversal event. The value
+  `never-applied` is accepted only when no 010 reversal exists. The matched event is recorded in the audit.

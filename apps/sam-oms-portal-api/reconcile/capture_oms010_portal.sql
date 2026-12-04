@@ -13,6 +13,7 @@ SELECT jsonb_build_object(
      'volatility', p.provolatile, 'config', p.proconfig,
      'strict', p.proisstrict, 'leakproof', p.proleakproof, 'retset', p.proretset, 'kind', p.prokind,
      'parallel', p.proparallel, 'language', l.lanname, 'cost', p.procost, 'rows', p.prorows,
+     'support', p.prosupport::regproc::text,
      'result', pg_get_function_result(p.oid), 'arguments', pg_get_function_arguments(p.oid),
      'body_sha256', encode(sha256(convert_to(p.prosrc, 'UTF8')), 'hex'),
      'acl', (SELECT jsonb_agg(jsonb_build_object('grantee', CASE WHEN a.grantee = 0 THEN 'PUBLIC' ELSE pg_get_userbyid(a.grantee) END,
@@ -24,7 +25,8 @@ SELECT jsonb_build_object(
    WHERE n.nspname IN ('oms', 'oms_private') AND p.proname LIKE 'portal\_%'),
  'portal_roles', (SELECT coalesce(jsonb_agg(jsonb_build_object('name', rolname, 'login', rolcanlogin, 'super', rolsuper,
      'createdb', rolcreatedb, 'createrole', rolcreaterole, 'inherit', rolinherit, 'replication', rolreplication,
-     'bypassrls', rolbypassrls,
+     'bypassrls', rolbypassrls, 'connlimit', rolconnlimit,
+     'valid_until', CASE WHEN rolvaliduntil IS NULL THEN NULL ELSE rolvaliduntil::text END,
      'config', (SELECT coalesce(jsonb_agg(c.item ORDER BY c.item), '[]'::jsonb) FROM unnest(rolconfig) AS c(item)))
      ORDER BY rolname), '[]'::jsonb)
    FROM pg_roles WHERE rolname IN ('sam_portal_reader', 'sam_login_portal_reader')),
@@ -47,11 +49,17 @@ SELECT jsonb_build_object(
      'create', CASE WHEN to_regrole('sam_portal_reader') IS NULL OR to_regrole('sam_login_portal_reader') IS NULL THEN NULL
                     ELSE has_database_privilege('sam_portal_reader', current_database(), 'CREATE')
                       OR has_database_privilege('sam_login_portal_reader', current_database(), 'CREATE') END,
+     'temp', CASE WHEN to_regrole('sam_login_portal_reader') IS NULL THEN NULL
+                  ELSE has_database_privilege('sam_login_portal_reader', current_database(), 'TEMP') END,
      'acl', (SELECT coalesce(jsonb_agg(jsonb_build_object('grantee', pg_get_userbyid(a.grantee), 'grantor', pg_get_userbyid(a.grantor),
                'privilege', a.privilege_type, 'grantable', a.is_grantable) ORDER BY a.grantee, a.privilege_type), '[]'::jsonb)
              FROM pg_database d, aclexplode(coalesce(d.datacl, acldefault('d', d.datdba))) a
              WHERE d.datname = current_database()
-               AND a.grantee IN (SELECT oid FROM pg_roles WHERE rolname IN ('sam_portal_reader', 'sam_login_portal_reader')))),
+               AND a.grantee IN (SELECT oid FROM pg_roles WHERE rolname IN ('sam_portal_reader', 'sam_login_portal_reader'))),
+     'public_acl', (SELECT coalesce(jsonb_agg(jsonb_build_object('grantor', pg_get_userbyid(a.grantor),
+               'privilege', a.privilege_type, 'grantable', a.is_grantable) ORDER BY a.privilege_type), '[]'::jsonb)
+             FROM pg_database d, aclexplode(coalesce(d.datacl, acldefault('d', d.datdba))) a
+             WHERE d.datname = current_database() AND a.grantee = 0)),
  'reader_table_grants', (SELECT count(*) FROM information_schema.role_table_grants
      WHERE grantee IN ('sam_portal_reader', 'sam_login_portal_reader')),
  'api_owner_create', jsonb_build_object(

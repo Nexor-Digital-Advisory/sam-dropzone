@@ -39,12 +39,13 @@ def good_portal():
             acl = [{"grantee": API, "grantor": API, "privilege": "EXECUTE", "grantable": False},
                    {"grantee": GROUP, "grantor": API, "privilege": "EXECUTE", "grantable": False}]
         functions.append(dict(delta.EXPECTED_ATTRIBUTES[sig], signature=sig, body_sha256=body, acl=acl))
-    flags = {"super": False, "createdb": False, "createrole": False, "replication": False, "bypassrls": False}
+    flags = {"super": False, "createdb": False, "createrole": False, "replication": False, "bypassrls": False,
+             "connlimit": -1, "valid_until": None}
     return {"session_user": "sam_verify", "versions": list(delta.VERSIONS_010), "portal_functions": functions,
             "portal_roles": [dict(name=LOGIN, login=True, inherit=True, config=list(delta.EXPECTED_LOGIN_CONFIG), **flags),
                              dict(name=GROUP, login=False, inherit=True, config=[], **flags)],
             "portal_role_settings": [{"role": LOGIN, "database": None, "settings": list(delta.EXPECTED_LOGIN_CONFIG)}],
-            "reader_database": {"login_connect": True, "create": False,
+            "reader_database": {"login_connect": True, "create": False, "temp": False, "public_acl": [],
                                 "acl": [{"grantee": GROUP, "grantor": OWNER, "privilege": "CONNECT", "grantable": False}]},
             "portal_memberships": [{"role": GROUP, "member": LOGIN, "inherit": True, "set": False, "admin": False}],
             "reader_schema_usage": {"oms": True, "oms_private": False}, "reader_table_grants": 0,
@@ -61,7 +62,7 @@ def test_body_pins_match_the_migration_sql():
 
 def test_good_snapshot_passes():
     result = delta.evaluate(good_portal())
-    assert result == {"profile": "oms010_portal_delta", "profile_version": 2, "reference_sha256": None,
+    assert result == {"profile": "oms010_portal_delta", "profile_version": 3, "reference_sha256": None,
                       "passed": True, "errors": []}
 
 
@@ -119,6 +120,7 @@ LIST_PROJECTS = 2   # index of oms.portal_list_projects in EXPECTED_FUNCTIONS or
     ("result", "SETOF record"), ("arguments", "p_human_id uuid, p_after_ts timestamp with time zone DEFAULT NULL, "
                                               "p_after_id uuid, p_limit integer"),
     ("config", ["search_path=pg_catalog, pg_temp", "work_mem=64MB"]), ("definer", 1), ("schema", "TOGGLE"),
+    ("support", "textlike_support"), ("support", None),
 ])
 def test_every_function_attribute_drift_fails(key, value):
     for index in range(5):
@@ -188,6 +190,35 @@ def test_database_privileges(database):
     assert any(e.startswith("Portal reader database privileges differ") for e in delta.evaluate(snap)["errors"])
 
 
+@pytest.mark.parametrize("index,key,value,prefix", [
+    (0, "connlimit", 0, "Portal reader login missing or not as intended"),
+    (0, "connlimit", "-1", "Portal reader login missing or not as intended"),
+    (0, "valid_until", "2000-01-01 00:00:00+00", "Portal reader login missing or not as intended"),
+    (0, "valid_until", KeyError, "Portal reader login missing or not as intended"),
+    (1, "connlimit", 5, "Portal reader group missing or not as intended"),
+    (1, "valid_until", "infinity", "Portal reader group missing or not as intended"),
+    (1, "inherit", False, "Portal reader group missing or not as intended"),
+])
+def test_role_limits_expiry_and_group_inherit(index, key, value, prefix):
+    snap = good_portal()
+    if value is KeyError:
+        del snap["portal_roles"][index][key]
+    else:
+        snap["portal_roles"][index][key] = value
+    assert any(e.startswith(prefix) for e in delta.evaluate(snap)["errors"])
+
+
+@pytest.mark.parametrize("key,value", [
+    ("public_acl", [{"grantor": OWNER, "privilege": "CONNECT", "grantable": False}]),
+    ("public_acl", [{"grantor": OWNER, "privilege": "TEMPORARY", "grantable": False}]),
+    ("temp", True), ("temp", None), ("public_acl", None),
+])
+def test_public_and_temp_database_privileges(key, value):
+    snap = good_portal()
+    snap["reader_database"][key] = value
+    assert any(e.startswith("Portal reader database privileges differ") for e in delta.evaluate(snap)["errors"])
+
+
 def test_attributes_rederived_from_the_migration_sql():
     sql = MIGRATION.read_text()
     blocks = {m.group(1): m.group(2) for m in re.finditer(r"CREATE FUNCTION ([a-z_]+\.[a-z_]+)\((.*?)AS \$\$", sql, re.S)}
@@ -197,10 +228,10 @@ def test_attributes_rederived_from_the_migration_sql():
         assert "SECURITY DEFINER" in head and "STABLE" in head and "LANGUAGE plpgsql" in head, sig
         assert "SET search_path TO 'pg_catalog', 'pg_temp'" in head, sig
         for clause in ("STRICT", "RETURNS NULL ON NULL INPUT", "LEAKPROOF", "PARALLEL", "COST", "ROWS", "IMMUTABLE",
-                       "VOLATILE", "DEFAULT"):
+                       "VOLATILE", "DEFAULT", "SUPPORT"):
             assert not re.search(r"\b" + clause + r"\b", head), (sig, clause)   # defaults: strict f, parallel u, cost 100
         assert ("RETURNS TABLE" in head) == attrs["retset"], sig
-        assert attrs["rows"] == (1000 if attrs["retset"] else 0) and attrs["cost"] == 100, sig
+        assert attrs["rows"] == (1000 if attrs["retset"] else 0) and attrs["cost"] == 100 and attrs["support"] == "-", sig
 
 
 def test_extra_portal_function_is_reported():

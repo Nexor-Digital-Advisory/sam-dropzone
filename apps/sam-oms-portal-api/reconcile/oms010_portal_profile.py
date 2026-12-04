@@ -9,7 +9,7 @@ prefixes the entrypoint maps to closed categories ("Portal ...").
 from __future__ import annotations
 
 PROFILE = "oms010_portal_delta"
-PROFILE_VERSION = 2
+PROFILE_VERSION = 3
 VERSIONS_010 = ["001", "002", "003", "004", "005", "006", "007", "008", "009", "010"]
 SEARCH_PATH = ["search_path=pg_catalog, pg_temp"]
 PRIVATE_OWNER = "sam_oms_owner"   # oms_private helpers (pinned OMS-008 convention)
@@ -36,10 +36,10 @@ GUARD = "oms_private.portal_assert_reader()"
 # migration applied on a disposable clone; re-derived from the SQL text by the unit tests). A STRICT, VOLATILE,
 # LEAKPROOF, PARALLEL, COST/ROWS, language, result or argument-default drift is a failure, never a pass.
 FUNCTION_KEYS = frozenset({"signature", "schema", "owner", "definer", "volatility", "config", "strict", "leakproof",
-                           "retset", "kind", "parallel", "language", "cost", "rows", "result", "arguments",
+                           "retset", "kind", "parallel", "language", "cost", "rows", "support", "result", "arguments",
                            "body_sha256", "acl"})
 _COMMON = {"definer": True, "volatility": "s", "config": SEARCH_PATH, "strict": False, "leakproof": False,
-           "kind": "f", "parallel": "u", "language": "plpgsql", "cost": 100}
+           "kind": "f", "parallel": "u", "language": "plpgsql", "cost": 100, "support": "-"}
 EXPECTED_ATTRIBUTES = {
     GUARD: dict(_COMMON, schema="oms_private", owner=PRIVATE_OWNER, retset=False, rows=0, result="void", arguments=""),
     "oms.portal_authorized_workspaces(p_human_id uuid)":
@@ -107,10 +107,16 @@ def _errors(snapshot: dict) -> list[str]:
     roles = {r.get("name"): r for r in snapshot.get("portal_roles") or [] if isinstance(r, dict)}
     group, login = roles.get(GROUP), roles.get(LOGIN)
     flags = ("super", "createdb", "createrole", "replication", "bypassrls")
-    if group is None or group.get("login") is not False or any(group.get(k) for k in flags) or group.get("config"):
+
+    def plain(role):   # unlimited connections, no password expiry, and the capture must carry both keys
+        return role.get("connlimit") == -1 and type(role.get("connlimit")) is int \
+            and "valid_until" in role and role.get("valid_until") is None
+
+    if group is None or group.get("login") is not False or group.get("inherit") is not True \
+            or any(group.get(k) for k in flags) or group.get("config") or not plain(group):
         errors.append("Portal reader group missing or not as intended")
     if login is None or login.get("login") is not True or login.get("inherit") is not True \
-            or any(login.get(k) for k in flags):
+            or any(login.get(k) for k in flags) or not plain(login):
         errors.append("Portal reader login missing or not as intended")
     elif sorted(login.get("config") or []) != EXPECTED_LOGIN_CONFIG:
         errors.append("Portal reader login config differs (read-only and 3s/1s/5s timeouts expected)")
@@ -136,10 +142,11 @@ def _errors(snapshot: dict) -> list[str]:
     if usage.get("oms") is not True or usage.get("oms_private") is not False:
         errors.append("Portal reader schema privileges differ (USAGE on oms only)")
     database = snapshot.get("reader_database")
-    expected_db = {"login_connect": True, "create": False,
+    # Named-group-only policy: no PUBLIC entry at all, login CONNECT only through the group, no CREATE/TEMP.
+    expected_db = {"login_connect": True, "create": False, "temp": False, "public_acl": [],
                    "acl": [{"grantee": GROUP, "grantor": PRIVATE_OWNER, "privilege": "CONNECT", "grantable": False}]}
     if database != expected_db:
-        errors.append("Portal reader database privileges differ (CONNECT via the group from sam_oms_owner only)")
+        errors.append("Portal reader database privileges differ (CONNECT via the group from sam_oms_owner only; no PUBLIC, CREATE or TEMP)")
     if snapshot.get("reader_table_grants") != 0:
         errors.append("Portal reader has table privileges")
     if snapshot.get("api_owner_create") != {"oms": False, "oms_private": False}:
