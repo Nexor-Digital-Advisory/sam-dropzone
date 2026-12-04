@@ -20,7 +20,7 @@ DEFAULT_ACL = [{"grantee": "PUBLIC", "grantor": "sam_admin", "grantable": False,
                {"grantee": "sam_admin", "grantor": "sam_admin", "grantable": False, "privilege": "EXECUTE"}]
 READ = ["lo_open", "loread", "lo_get", "lo_lseek", "lo_tell", "lo_close", "lo_export"]
 LOCK = "pg_advisory_xact_lock(pg_catalog.hashtext('sam.fix06.lo_write_public'))"
-PINNED = "bdadd8f6d53601e72b44c16ecb5ea6d812071b9995676c46900c0deaab95d63f"
+PINNED = "b2a003a4a429e8868276c13b4e41675616ffd8990f60460789b98be9ea86bf16"
 TXRE = "'^[1-9][0-9]{0,17}$'"
 NODE_TREE_COLUMNS = ["pg_proc.proargdefaults", "pg_proc.prosqlbody", "pg_type.typdefaultbin", "pg_class.relpartbound", "pg_attrdef",
                      "pg_constraint", "pg_index", "pg_statistic_ext", "pg_rewrite", "pg_trigger", "pg_policy", "pg_partitioned_table",
@@ -94,9 +94,20 @@ def test_each_mutating_script_audits_and_changes_acls_in_one_block():
     assert "SET LOCAL ROLE" not in raw(APPLY) + raw(ROLLBACK) + raw(CONFIRM)                     # no role switch at all
 
 
+def all_fragments(path, name):
+    text, out, pos = raw(path), [], 0
+    while ("-- BEGIN " + name) in text[pos:]:
+        a = text.index("-- BEGIN " + name, pos)
+        b = text.index("-- END " + name, a)
+        out.append(text[a:b])
+        pos = b + 1
+    return out
+
+
 def test_apply_event_loaded_once_and_locked():
-    load = fragment(CONFIRM, "APPLY EVENT LOAD")
-    assert load == fragment(ROLLBACK, "APPLY EVENT LOAD")
+    load = fragment(ROLLBACK, "APPLY EVENT LOAD")
+    copies = all_fragments(CONFIRM, "APPLY EVENT LOAD")
+    assert len(copies) == 2 and all(c == load for c in copies)          # wait block AND decision block (LOW, FIX-06h)
     assert load.count("FROM oms.audit_event WHERE id = latest FOR SHARE") == 1
     assert "audit_event WHERE id = current_setting" not in raw(CONFIRM) + raw(ROLLBACK)
     assert "jsonb_typeof(x -> 'public_execute') IS DISTINCT FROM 'boolean'" in load
@@ -108,6 +119,8 @@ def test_apply_event_loaded_once_and_locked():
     assert load.count("(event_payload ->> 'txid')::bigint END > apply_tx") == 2     # markers strictly after the apply
     assert load.count("coalesce(pg_catalog.txid_status((event_payload ->> 'txid')::bigint), 'committed') END = 'committed'") == 2
     assert load.count("< pg_snapshot_xmax(pg_current_snapshot())::text::bigint") == 2   # never a future txid
+    assert load.count("(event_payload ->> 'txid')::bigint % 4294967296 = xmin::text::bigint END") == 2   # bound to its row
+    assert "IF n_restored > 1 OR n_confirmed > 1 THEN" in load and "duplicate lifecycle markers" in load
 
 
 # ---------------------------------------------------------------- audit path pin
@@ -118,7 +131,7 @@ def test_audit_path_pin_identical_and_complete():
     for item in ("('oms_private', 'append_audit')", "('oms_private', 'check_text')", "('oms_private', 'assert_redacted_json')",
                  "('oms', 'reject_immutable_mutation')", "pg_get_functiondef(p.oid)", "FROM pg_trigger t",
                  "t.tgrelid = 'oms.audit_event'::regclass", "'rules'", "'defaults'", "'columns'", "'constraints'", "'rls'",
-                 "'owner'", "'secdef'", "'config'", "'indexes'", "pg_get_indexdef(i.indexrelid)"):
+                 "'owner'", "'secdef'", "'config'", "'indexes'", "pg_get_indexdef(i.indexrelid)", "'access_method'", "c.relam"):
         assert item in pin, item
     after = fragment(APPLY, "AFTER AUDIT CALL")
     assert after == fragment(CONFIRM, "AFTER AUDIT CALL") == fragment(ROLLBACK, "AFTER AUDIT CALL")
@@ -207,9 +220,10 @@ def test_confirmation_requires_a_committed_apply_and_waits():
     text = body(CONFIRM)
     assert text.count("apply_tx = pg_catalog.txid_current() OR pg_catalog.txid_status(apply_tx) IS DISTINCT FROM 'committed'") == 2
     wait = block(CONFIRM, "wait")
-    assert wait.index("txid_status") < wait.index("CREATE TEMP TABLE fix06_older")
-    assert "l.locktype = 'virtualxid' AND l.granted" in wait and "a.backend_type = 'client backend'" in wait
-    assert "l.pid = o.pid AND l.virtualxid = o.virtualxid" in wait and "xact_start" not in wait
+    assert wait.index("txid_status") < wait.index("v_older := ARRAY(")
+    assert "l.locktype = 'virtualxid' AND l.granted" in wait and "a.backend_type IS DISTINCT FROM 'autovacuum worker'" in wait
+    assert "= ANY (v_older)" in wait and "xact_start" not in wait
+    assert not re.search(r"\bCREATE\b", body(CONFIRM))                       # no DDL at all in the confirmation
     assert "nothing changed, re-run the confirmation" in wait and "BETWEEN 1 AND 600" in text
     raw_text = raw(CONFIRM)
     assert raw_text.index("$wait$;") < raw_text.index("-- BEGIN CATALOG LOCKS") < raw_text.index("DO $decide$")
@@ -218,8 +232,11 @@ def test_confirmation_requires_a_committed_apply_and_waits():
 def test_confirmation_audit_bounded_with_sam03_fallback_and_output_set_last():
     decide = block(CONFIRM, "decide")
     assert "WHERE ord <= 10" in decide and "left(r, 160)" in decide
-    assert decide.count("oms_private.append_audit(") == 2 and "EXCEPTION WHEN SQLSTATE 'SAM03' THEN" in decide
+    assert decide.count("oms_private.append_audit(") == 1 and "EXCEPTION WHEN SQLSTATE 'SAM03' THEN" in decide
     assert "WHEN OTHERS" not in decide
+    # the pre-check runs in a subtransaction that inserts nothing; the single insert is in the main transaction
+    sub = decide[decide.index("PERFORM oms_private.assert_redacted_json('audit payload', p_full, 8192, 'object');"):decide.index("PERFORM oms_private.append_audit(")]
+    assert "EXCEPTION WHEN SQLSTATE 'SAM03' THEN" in sub and "END;" in sub
     assert "'large_object_count', lo_n" in decide and "lo_n := (SELECT count(*) FROM pg_largeobject_metadata)" in decide
     assert decide.rindex("oms_private.append_audit(") < decide.index("set_config('sam.fix06_out'")
     assert body(CONFIRM).rstrip().endswith("SELECT current_setting('sam.fix06_out');")
@@ -258,12 +275,17 @@ def test_verify_contract():
         assert cond in applied, cond
     assert "apply_tx_ok" not in applied            # applied rests on the confirmation; txid status may be discarded later
     assert text.count("AND marker_tx_ok)") == 2 and "AS marker_tx_ok" in text
-    assert "'latest apply not confirmed (run fix06_confirm.sql)'" in text and "AND NOT confirmed AND apply_tx_ok THEN 'latest apply not confirmed" in text
+    advice = text[text.index("THEN 'latest apply not confirmed (run fix06_confirm.sql)'") - 300:text.index("THEN 'latest apply not confirmed (run fix06_confirm.sql)'")]
+    for cond in ("NOT ambiguous", "NOT markers_ambiguous", "payload_ok", "drift_n = 0", "apply_tx_ok", "unrestored_apply", "NOT confirmed"):
+        assert cond in advice, cond                                        # advise only when the confirmation would run
+    assert "the confirmation would refuse" in text
+    assert "% 4294967296 = xmin::text::bigint" in text and "AS markers_ambiguous" in text
+    assert "'status', CASE WHEN markers_ambiguous THEN 'inconsistent'" in text
     pending = text[text.index("THEN 'applied'"):text.index("THEN 'pending_confirmation'")]
     assert "apply_tx_ok" in pending and "scan_n" not in pending and "lo_n" not in pending
     assert "jsonb_typeof(x -> 'public_execute') IS DISTINCT FROM 'boolean'" in text
     assert "x ->> 'public_execute' = 'true'" not in text
-    assert text.count("AND tx > (SELECT tx FROM last_apply)") == 2
+    assert text.count("AND tx > (SELECT tx FROM last_apply)") == 4           # restore/confirm markers + their duplicate counts
     assert "pg_snapshot_xmax(pg_current_snapshot())" in text and "pg_catalog.txid_status(la.tx)" in text
     assert "latest apply transaction is not committed or not verifiable" in text
     assert "WHERE (SELECT ok FROM payload_ok)" in text and "latest apply payload invalid" in text
@@ -296,3 +318,16 @@ def test_restore_events_record_the_prestate_acls():
     decide = block(CONFIRM, "decide")
     assert "'pre', CASE outcome WHEN 'confirmed' THEN NULL ELSE ev -> 'pre' END" in decide
     assert decide.index("'pre', CASE outcome") < decide.index("p_full := p_min ||")   # also in the minimal fallback payload
+
+
+def test_fix06h_guards():
+    for path, tags in ((APPLY, ("pre",)), (ROLLBACK, ("rollback",)), (CONFIRM, ("wait", "decide"))):
+        for tag in tags:
+            blk = block(path, tag)
+            assert "IF EXISTS (SELECT 1 FROM pg_event_trigger WHERE evtenabled <> 'D') THEN" in blk, (path.name, tag)
+            assert blk.index("enabled event triggers exist") < blk.index("ON FUNCTION %s") if "ON FUNCTION %s" in blk else True
+    assert "has_function_privilege('public', 'pg_catalog.lo_export(oid,text)'::regprocedure, 'EXECUTE') THEN" in block(APPLY, "pre")
+    assert "not a baseline FIX-06 can restore" in body(APPLY)
+    rb = block(ROLLBACK, "rollback")
+    assert "IF apply_tx >= pg_catalog.txid_current() OR pg_catalog.txid_status(apply_tx) IS DISTINCT FROM 'committed' THEN" in rb
+    assert rb.index("apply_tx >= pg_catalog.txid_current()") < rb.index("GRANT EXECUTE")

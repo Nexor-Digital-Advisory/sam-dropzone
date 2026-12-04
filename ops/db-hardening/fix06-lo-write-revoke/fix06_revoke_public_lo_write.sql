@@ -113,6 +113,11 @@ BEGIN
      OR NOT (SELECT rolsuper FROM pg_roles WHERE rolname = 'sam_admin') THEN
     RAISE EXCEPTION 'FIX06: must run as sam_admin (superuser, no SET ROLE / SET SESSION AUTHORIZATION)' USING ERRCODE = 'SAM02';
   END IF;
+  -- No enabled event trigger may run inside this sam_admin session (GRANT/REVOKE fire ddl_command_* triggers);
+  -- pg_event_trigger is SHARE-locked by the catalog locks, so none can be created or enabled until commit.
+  IF EXISTS (SELECT 1 FROM pg_event_trigger WHERE evtenabled <> 'D') THEN
+    RAISE EXCEPTION 'FIX06: enabled event triggers exist in %; refusing', current_database() USING ERRCODE = 'SAM02';
+  END IF;
   IF length(btrim(current_setting('sam.fix06_evidence_ref'))) < 8 THEN
     RAISE EXCEPTION 'FIX06: evidence_ref is required' USING ERRCODE = 'SAM02';
   END IF;
@@ -125,6 +130,11 @@ BEGIN
   -- Inputs were set by this script before any foreign code ran; read them once into locals.
   v_evidence := current_setting('sam.fix06_evidence_ref');
   v_actor := current_setting('sam.fix06_actor')::uuid;
+  -- lo_export writes server files: a baseline where PUBLIC can execute it could not be preserved by a restore.
+  IF has_function_privilege('public', 'pg_catalog.lo_export(oid,text)'::regprocedure, 'EXECUTE') THEN
+    RAISE EXCEPTION 'FIX06: PUBLIC can execute pg_catalog.lo_export(oid,text); not a baseline FIX-06 can restore; refusing'
+      USING ERRCODE = 'SAM02';
+  END IF;
   -- Real ACL capture of every candidate; the revoke target is exactly the set PUBLIC can execute.
   FOR c IN SELECT jsonb_array_elements_text('["pg_catalog.lo_creat(integer)", "pg_catalog.lo_create(oid)", "pg_catalog.lo_from_bytea(oid,bytea)", "pg_catalog.lowrite(integer,bytea)", "pg_catalog.lo_put(oid,bigint,bytea)", "pg_catalog.lo_truncate(integer,integer)", "pg_catalog.lo_truncate64(integer,bigint)", "pg_catalog.lo_unlink(oid)", "pg_catalog.lo_import(text)", "pg_catalog.lo_import(text,oid)"]'::jsonb) LOOP
     o := to_regprocedure(c);
@@ -273,6 +283,7 @@ BEGIN
         WHERE t.tgrelid = 'oms.audit_event'::regclass),
       'table', (SELECT jsonb_build_object(
            'owner', pg_get_userbyid(c.relowner), 'rls', c.relrowsecurity, 'force_rls', c.relforcerowsecurity, 'kind', c.relkind::text,
+           'access_method', (SELECT am.amname FROM pg_am am WHERE am.oid = c.relam),   -- the INSERT dispatches through it
            'rules', (SELECT count(*) FROM pg_rewrite r WHERE r.ev_class = c.oid),
            'defaults', (SELECT jsonb_agg(a.attname || '=' || pg_get_expr(d.adbin, d.adrelid) ORDER BY a.attnum)
                           FROM pg_attrdef d JOIN pg_attribute a ON a.attrelid = d.adrelid AND a.attnum = d.adnum WHERE d.adrelid = c.oid),
@@ -284,7 +295,7 @@ BEGIN
            -- index expressions and predicates are evaluated by the helper's INSERT
            'indexes', (SELECT jsonb_agg(pg_get_indexdef(i.indexrelid) ORDER BY pg_get_indexdef(i.indexrelid))
                          FROM pg_index i WHERE i.indrelid = c.oid))
-         FROM pg_class c WHERE c.oid = 'oms.audit_event'::regclass)))::text, 'UTF8')), 'hex') IS DISTINCT FROM 'bdadd8f6d53601e72b44c16ecb5ea6d812071b9995676c46900c0deaab95d63f' THEN
+         FROM pg_class c WHERE c.oid = 'oms.audit_event'::regclass)))::text, 'UTF8')), 'hex') IS DISTINCT FROM 'b2a003a4a429e8868276c13b4e41675616ffd8990f60460789b98be9ea86bf16' THEN
     RAISE EXCEPTION 'FIX06: the audit code path (oms_private.append_audit, its callees, oms.audit_event triggers or definition) differs from the pinned one; refusing'
       USING ERRCODE = 'SAM02';
   END IF;

@@ -58,7 +58,7 @@ SELECT pg_catalog.set_config('sam.fix06_expected_event', :'expected_apply_event_
 DO $rollback$
 DECLARE
   k bigint; latest uuid; ev jsonb; apply_tx bigint; e jsonb; o oid; cur jsonb; expected jsonb; c text;
-  v_expected text; v_evidence text; v_actor uuid; v_restore jsonb; v_restored boolean; v_confirmed boolean;
+  v_expected text; v_evidence text; v_actor uuid; v_restore jsonb; v_restored boolean; v_confirmed boolean; n_restored bigint; n_confirmed bigint;
 BEGIN
   IF current_setting('transaction_isolation') <> 'read committed' THEN
     RAISE EXCEPTION 'FIX06: must run at READ COMMITTED (got %)', current_setting('transaction_isolation') USING ERRCODE = 'SAM02';
@@ -80,6 +80,11 @@ BEGIN
      OR (SELECT usename FROM pg_stat_activity WHERE pid = pg_backend_pid()) IS DISTINCT FROM 'sam_admin'
      OR NOT (SELECT rolsuper FROM pg_roles WHERE rolname = 'sam_admin') THEN
     RAISE EXCEPTION 'FIX06: must run as sam_admin (superuser, no SET ROLE / SET SESSION AUTHORIZATION)' USING ERRCODE = 'SAM02';
+  END IF;
+  -- No enabled event trigger may run inside this sam_admin session (GRANT/REVOKE fire ddl_command_* triggers);
+  -- pg_event_trigger is SHARE-locked by the catalog locks, so none can be created or enabled until commit.
+  IF EXISTS (SELECT 1 FROM pg_event_trigger WHERE evtenabled <> 'D') THEN
+    RAISE EXCEPTION 'FIX06: enabled event triggers exist in %; refusing', current_database() USING ERRCODE = 'SAM02';
   END IF;
   v_evidence := current_setting('sam.fix06_evidence_ref');
   IF length(btrim(v_evidence)) < 8 THEN
@@ -143,28 +148,47 @@ BEGIN
   v_restore := (SELECT coalesce(jsonb_agg(x ->> 'function' ORDER BY ord), '[]'::jsonb)
                   FROM jsonb_array_elements(ev -> 'pre') WITH ORDINALITY t(x, ord)
                  WHERE x -> 'public_execute' = 'true'::jsonb AND '["pg_catalog.lo_creat(integer)", "pg_catalog.lo_create(oid)", "pg_catalog.lo_from_bytea(oid,bytea)", "pg_catalog.lowrite(integer,bytea)", "pg_catalog.lo_put(oid,bigint,bytea)", "pg_catalog.lo_truncate(integer,integer)", "pg_catalog.lo_truncate64(integer,bigint)", "pg_catalog.lo_unlink(oid)"]'::jsonb ? (x ->> 'function') AND x -> 'acl' = '[{"grantee": "PUBLIC", "grantor": "sam_admin", "grantable": false, "privilege": "EXECUTE"}, {"grantee": "sam_admin", "grantor": "sam_admin", "grantable": false, "privilege": "EXECUTE"}]'::jsonb);
-  -- Lifecycle markers: provenance, same database, canonical txid strictly after the apply's.
-  v_restored := EXISTS (SELECT 1 FROM oms.audit_event WHERE event_type = 'large_object_write.public_restored'
+  -- Lifecycle markers: provenance, same database, canonical txid strictly after the apply's, committed and bound to
+  -- the row that carries it; more than one marker of a kind for the same apply is refused as ambiguous.
+  SELECT count(*) INTO n_restored FROM oms.audit_event
+   WHERE event_type = 'large_object_write.public_restored'
                   AND object_type = 'database_acl' AND event_payload ->> 'restores_event' = latest::text
                   AND event_payload ->> 'database' = current_database() AND event_payload ->> 'session_user' = 'sam_admin'
                   AND policy_ref IN ('fix06_revoke_public_lo_write_rollback.sql', 'fix06_confirm.sql')
                   AND CASE WHEN event_payload ->> 'txid' ~ '^[1-9][0-9]{0,17}$' THEN (event_payload ->> 'txid')::bigint END > apply_tx
-                  -- the marker's own transaction must be a real, committed one (not in the future, not aborted)
+                  -- the marker's own transaction must be a real, committed one (not in the future, not aborted) ...
                   AND CASE WHEN event_payload ->> 'txid' ~ '^[1-9][0-9]{0,17}$'
                             AND (event_payload ->> 'txid')::bigint < pg_snapshot_xmax(pg_current_snapshot())::text::bigint
-                           THEN coalesce(pg_catalog.txid_status((event_payload ->> 'txid')::bigint), 'committed') END = 'committed');
-  v_confirmed := EXISTS (SELECT 1 FROM oms.audit_event WHERE event_type = 'large_object_write.public_confirmed'
+                           THEN coalesce(pg_catalog.txid_status((event_payload ->> 'txid')::bigint), 'committed') END = 'committed'
+                  -- ... and the very transaction that inserted the row (claimed txid bound to the row's xmin)
+                  AND CASE WHEN event_payload ->> 'txid' ~ '^[1-9][0-9]{0,17}$'
+                           THEN (event_payload ->> 'txid')::bigint % 4294967296 = xmin::text::bigint END;
+  SELECT count(*) INTO n_confirmed FROM oms.audit_event
+   WHERE event_type = 'large_object_write.public_confirmed'
                   AND object_type = 'database_acl' AND event_payload ->> 'confirms_event' = latest::text
                   AND event_payload ->> 'database' = current_database() AND event_payload ->> 'session_user' = 'sam_admin'
                   AND policy_ref = 'fix06_confirm.sql'
                   AND CASE WHEN event_payload ->> 'txid' ~ '^[1-9][0-9]{0,17}$' THEN (event_payload ->> 'txid')::bigint END > apply_tx
-                  -- the marker's own transaction must be a real, committed one (not in the future, not aborted)
+                  -- the marker's own transaction must be a real, committed one (not in the future, not aborted) ...
                   AND CASE WHEN event_payload ->> 'txid' ~ '^[1-9][0-9]{0,17}$'
                             AND (event_payload ->> 'txid')::bigint < pg_snapshot_xmax(pg_current_snapshot())::text::bigint
-                           THEN coalesce(pg_catalog.txid_status((event_payload ->> 'txid')::bigint), 'committed') END = 'committed');
+                           THEN coalesce(pg_catalog.txid_status((event_payload ->> 'txid')::bigint), 'committed') END = 'committed'
+                  -- ... and the very transaction that inserted the row (claimed txid bound to the row's xmin)
+                  AND CASE WHEN event_payload ->> 'txid' ~ '^[1-9][0-9]{0,17}$'
+                           THEN (event_payload ->> 'txid')::bigint % 4294967296 = xmin::text::bigint END;
+  IF n_restored > 1 OR n_confirmed > 1 THEN
+    RAISE EXCEPTION 'FIX06: duplicate lifecycle markers for apply %; refusing (human decision needed)', latest USING ERRCODE = 'SAM02';
+  END IF;
+  v_restored := n_restored = 1;
+  v_confirmed := n_confirmed = 1;
   -- END APPLY EVENT LOAD
   IF v_restored THEN
     RAISE EXCEPTION 'FIX06: that apply was already rolled back (no replay)' USING ERRCODE = 'SAM02';
+  END IF;
+  -- The apply must have committed in an earlier transaction (its txid precedes this rollback's): otherwise the
+  -- restore marker would not sort after it.
+  IF apply_tx >= pg_catalog.txid_current() OR pg_catalog.txid_status(apply_tx) IS DISTINCT FROM 'committed' THEN
+    RAISE EXCEPTION 'FIX06: the apply has not committed in an earlier transaction; nothing to roll back here' USING ERRCODE = 'SAM02';
   END IF;
   -- No drift since the apply: every recorded function is exactly at its post-apply ACL.
   FOR e IN SELECT jsonb_array_elements(ev -> 'pre') LOOP
@@ -210,6 +234,7 @@ BEGIN
         WHERE t.tgrelid = 'oms.audit_event'::regclass),
       'table', (SELECT jsonb_build_object(
            'owner', pg_get_userbyid(c.relowner), 'rls', c.relrowsecurity, 'force_rls', c.relforcerowsecurity, 'kind', c.relkind::text,
+           'access_method', (SELECT am.amname FROM pg_am am WHERE am.oid = c.relam),   -- the INSERT dispatches through it
            'rules', (SELECT count(*) FROM pg_rewrite r WHERE r.ev_class = c.oid),
            'defaults', (SELECT jsonb_agg(a.attname || '=' || pg_get_expr(d.adbin, d.adrelid) ORDER BY a.attnum)
                           FROM pg_attrdef d JOIN pg_attribute a ON a.attrelid = d.adrelid AND a.attnum = d.adnum WHERE d.adrelid = c.oid),
@@ -221,7 +246,7 @@ BEGIN
            -- index expressions and predicates are evaluated by the helper's INSERT
            'indexes', (SELECT jsonb_agg(pg_get_indexdef(i.indexrelid) ORDER BY pg_get_indexdef(i.indexrelid))
                          FROM pg_index i WHERE i.indrelid = c.oid))
-         FROM pg_class c WHERE c.oid = 'oms.audit_event'::regclass)))::text, 'UTF8')), 'hex') IS DISTINCT FROM 'bdadd8f6d53601e72b44c16ecb5ea6d812071b9995676c46900c0deaab95d63f' THEN
+         FROM pg_class c WHERE c.oid = 'oms.audit_event'::regclass)))::text, 'UTF8')), 'hex') IS DISTINCT FROM 'b2a003a4a429e8868276c13b4e41675616ffd8990f60460789b98be9ea86bf16' THEN
     RAISE EXCEPTION 'FIX06: the audit code path (oms_private.append_audit, its callees, oms.audit_event triggers or definition) differs from the pinned one; refusing'
       USING ERRCODE = 'SAM02';
   END IF;
