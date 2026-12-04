@@ -15,9 +15,10 @@ Behaviour, all fixed (no arguments are accepted):
      docker exec --user postgres sam-postgres psql -X -qAt -v ON_ERROR_STOP=1 -U sam_verify -d sam_operational -f -
      as an argument list (no shell), bounded to 35s.
   3. Select the profile ONLY from an exact migration registry: 001..007 -> closed core-007 merge-bot overlay,
-     001..008 -> strict OMS-008 profile, 001..010 -> reviewed OMS-009 profile on the core catalog (with the OMS-010
-     objects removed from the core serialization only) PLUS the OMS-010 portal delta on its own pinned capture.
-     Anything else -> no profile, failure.
+     001..008 -> strict OMS-008 profile, 001..009 -> reviewed OMS-009 profile (core capture + pinned OMS-009
+     controller supplement capture), 001..010 -> the same OMS-009 profile on the core catalog (OMS-010 objects removed
+     from the core serialization only) PLUS the OMS-010 portal delta on its own pinned capture.
+     Anything else -> no profile, failure. A registry whose profile is not installed fails closed (never a fallback).
      No fallback if the selected profile fails, and no 001..010 verdict while the OMS-009 profile is not installed.
      [P6-01 OMS-010 PROPOSAL: not installed, not reviewed.]
   4. Add shared hard checks in both modes (identity, required fields, timeouts via the reviewed profile parser,
@@ -44,12 +45,14 @@ PINS = {
     "merge_bot_reference_overlay.py": "7699054b6c6c7853f91136c0a136bc64c242b61b2df6cd2b2af6a35e90036fbc",
     "capture_oms008_catalog.sql": "bbcaf769db2c66f09e6f0eb6080918a2b957d564cc75e0405b6b755c9ae315dd",
 }
-# P6-01 OMS-010 (PROPOSAL): optional reviewed inputs. Loaded only when present AND matching their pins; absence keeps
-# 007/008 behaviour byte-for-byte and makes a 001..010 registry fail closed. "<pin>" values are set at review time.
+# P6-01 OMS-009/OMS-010 (PROPOSAL): optional reviewed inputs, pinned to the files proposed in sam-dropzone PR #6.
+# Loaded only when present AND matching their pins; absence keeps 007/008 behaviour byte-for-byte and makes the
+# corresponding registry (001..009 or 001..010) fail closed. Re-pin after independent review if any file changes.
 OPTIONAL_PINS = {
-    "oms009_reference_profile.py": "<pin: reviewed OMS-009 profile, not yet written>",
-    "oms010_portal_profile.py": "<pin: sha256 of apps/sam-oms-portal-api/reconcile/oms010_portal_profile.py>",
-    "capture_oms010_portal.sql": "<pin: sha256 of apps/sam-oms-portal-api/reconcile/capture_oms010_portal.sql>",
+    "oms009_reference_profile.py": "47f246b87bc831d744332cc98df6bed35d40cdca4f67c6adfe38da9859769521",
+    "capture_oms009_controller.sql": "eac387724dc978619af7abf2bb76ab35edce900f3f0451f306feb93808b5eec7",
+    "oms010_portal_profile.py": "5e4f0fbbb96e91490d1a5eabd0e0801b5365453fa53c5be8abd1e9f5391815db",
+    "capture_oms010_portal.sql": "ecc10365a01f54e5a586a54588ecea0312009bcc2383da64a25c6dbdbf4a9dd5",
 }
 # Serialization-only normalization of the CORE snapshot for 001..010 (the deployed objects are not changed): every
 # OMS-010 object is removed from the core view because the portal delta verifies it exactly (owner, body, ACL).
@@ -75,13 +78,15 @@ STARTUP_MARGIN_S = 8              # interpreter start, pin checks, module load, 
 CAPTURE_ENV = {"PATH": "/usr/bin:/bin", "LC_ALL": "C"}
 VERSIONS_007 = ["001", "002", "003", "004", "005", "006", "007"]
 VERSIONS_008 = VERSIONS_007 + ["008"]
-VERSIONS_010 = VERSIONS_008 + ["009", "010"]
+VERSIONS_009 = VERSIONS_008 + ["009"]
+VERSIONS_010 = VERSIONS_009 + ["010"]
 APPROVED_CONFIG_KEYS = ("statement_timeout", "lock_timeout", "idle_in_transaction_session_timeout")
 TYPED_GROUP_EXACT = ("sam_human_approver", "sam_oms_control")
 REQUIRED_FIELDS = {"session_user": str, "versions": list, "bindings": list, "memberships": list}
 ROLE_NAME = re.compile(r"[a-z_][a-z0-9_]{0,62}")
 ERROR_CATEGORIES = (  # closed mapping from internal error text to printable category; first match wins
-    ("registry", ("Migration", "Unrecognized migration registry", "OMS-009 reference profile")),
+    ("registry", ("Migration", "Unrecognized migration registry", "OMS-009 reference profile", "OMS-010 portal delta profile")),
+    ("controller", ("OMS-009 controller",)),
     ("identity", ("Verification identity",)),
     ("capture_shape", ("Capture lacks", "Required capture field")),
     ("catalog", ("Protected function/schema/table/role catalog",)),
@@ -149,8 +154,9 @@ def _load_optional_modules(root, modules, pins=OPTIONAL_PINS):
         module = importlib.util.module_from_spec(spec)
         exec(compile(data, str(path), "exec"), module.__dict__)
         modules[key] = module
-    if (Path(root) / "capture_oms010_portal.sql").exists():
-        modules["capture_sql_010"] = _verified_bytes(root, "capture_oms010_portal.sql", pins)[1]
+    for name, key in (("capture_oms009_controller.sql", "capture_sql_009"), ("capture_oms010_portal.sql", "capture_sql_010")):
+        if (Path(root) / name).exists():
+            modules[key] = _verified_bytes(root, name, pins)[1]
 
 
 def capture_snapshot(capture_sql, runner=subprocess.run, timeout=CAPTURE_TIMEOUT_S):
@@ -246,6 +252,8 @@ def select_profile(versions):
         return "overlay007"
     if versions == VERSIONS_008:
         return "profile008"
+    if versions == VERSIONS_009:
+        return "profile009"
     if versions == VERSIONS_010:
         return "profile010"
     return None
@@ -258,7 +266,7 @@ def _core_without_portal(snapshot):
     - the four 'function oms.portal_*' entries of api_owned_objects;
     - memberships whose role or member is a portal role.
     Everything removed here is asserted exactly by the portal delta profile on its own capture."""
-    core = dict(snapshot)
+    core = {k: v for k, v in snapshot.items() if k != "portal010"}   # the delta capture is verified by the delta profile
     core["functions"] = [f for f in snapshot.get("functions") or []
                          if not (isinstance(f, dict) and str(f.get("signature", "")).startswith(PORTAL_FUNCTION_PREFIXES))]
     if isinstance(snapshot.get("api_owned_objects"), list):
@@ -270,10 +278,19 @@ def _core_without_portal(snapshot):
     return core
 
 
+def _evaluate_009(snapshot, modules):
+    if "profile009" not in modules:
+        return None, ["OMS-009 reference profile not installed; a 001..009 registry cannot be verified"]
+    result = modules["profile009"].evaluate(snapshot)
+    return result, list(result["errors"])
+
+
 def _evaluate_010(snapshot, modules):
     if "profile009" not in modules:
         return None, ["OMS-009 reference profile not installed; a 001..010 registry cannot be verified"]
-    if "portal010" not in modules or not isinstance(snapshot.get("portal010"), dict):
+    if "portal010" not in modules:
+        return None, ["OMS-010 portal delta profile not installed; a 001..010 registry cannot be verified"]
+    if not isinstance(snapshot.get("portal010"), dict):
         return None, ["Migration 010 present but the OMS-010 portal delta was not captured"]
     core = modules["profile009"].evaluate(_core_without_portal(snapshot))
     delta = modules["portal010"].evaluate(snapshot["portal010"])
@@ -290,8 +307,8 @@ def evaluate_snapshot(snapshot, modules):
     profile_result = None
     if selected is None:
         errors.append("Unrecognized migration registry; no profile selected")
-    elif selected == "profile010":
-        profile_result, profile_errors = _evaluate_010(snapshot, modules)
+    elif selected in ("profile009", "profile010"):
+        profile_result, profile_errors = (_evaluate_009 if selected == "profile009" else _evaluate_010)(snapshot, modules)
         errors.extend(profile_errors)
     else:
         profile_result = modules[selected].evaluate(snapshot)
@@ -317,12 +334,18 @@ def run_reconcile(modules, runner=subprocess.run, clock=time.monotonic):
     All captures share ONE monotonic budget of TOTAL_CAPTURE_BUDGET_S (clock is injectable for offline tests)."""
     deadline = clock() + TOTAL_CAPTURE_BUDGET_S
     first = capture_snapshot(modules["capture_sql"], runner, _capture_slot(deadline, clock))
-    if select_profile(first.get("versions")) == "profile010" and "capture_sql_010" in modules:
-        portal = capture_snapshot(modules["capture_sql_010"], runner, _capture_slot(deadline, clock))
-        if portal.get("versions") != first.get("versions"):
+    selected = select_profile(first.get("versions"))
+    extra = []
+    if selected in ("profile009", "profile010") and "capture_sql_009" in modules:
+        extra.append(("controller009", modules["capture_sql_009"]))
+    if selected == "profile010" and "capture_sql_010" in modules:
+        extra.append(("portal010", modules["capture_sql_010"]))
+    for key, sql in extra:
+        supplement = capture_snapshot(sql, runner, _capture_slot(deadline, clock))
+        if supplement.get("versions") != first.get("versions"):
             return {"profile": None, "profile_version": None, "reference_sha256": None, "passed": False,
                     "errors": ["Migration registry changed between captures; NO_GO"]}
-        first = dict(first, portal010=portal)
+        first = dict(first, **{key: supplement})
     if select_profile(first.get("versions")) != "overlay007" or first.get("session_user") != "sam_verify":
         return evaluate_snapshot(first, modules)
     second = capture_snapshot(modules["capture_sql_007"], runner, _capture_slot(deadline, clock))

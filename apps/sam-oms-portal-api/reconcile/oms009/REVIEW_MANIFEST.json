@@ -1,0 +1,149 @@
+{
+  "kind": "oms009_reconcile_reference_review_manifest",
+  "status": "PROPOSAL - not installed, not independently reviewed",
+  "created": "2026-12-04",
+  "producer": "claude-code-vps (sam-ops)",
+  "profile": {
+    "file": "oms009_reference_profile.py",
+    "sha256": "47f246b87bc831d744332cc98df6bed35d40cdca4f67c6adfe38da9859769521",
+    "derived_from": {
+      "file": "oms008_reference_profile.py",
+      "sha256": "253ad9fc1a1ed489ca55d634f30626956566a6db0308242f1bd38b7d5c1bcd28",
+      "unchanged": [
+        "timeout parser",
+        "binding rules",
+        "membership rules",
+        "group flags",
+        "legacy stable() normalisation (pin 7d0cd50b...)"
+      ]
+    },
+    "counts": {
+      "public_api_signatures": 14,
+      "private_signatures": 37,
+      "controller_functions": 17
+    },
+    "registry": "exactly 001..009"
+  },
+  "references": {
+    "core": {
+      "file": "inputs/catalog_reference_009.json",
+      "bytes": 266824,
+      "sha256": "7823ff0d5fd3ed5330367b032f5506eab0ff3b0feac2815acdc5b188a4afd475",
+      "capture_sql": {
+        "file": "capture_oms008_catalog.sql",
+        "sha256": "bbcaf769db2c66f09e6f0eb6080918a2b957d564cc75e0405b6b755c9ae315dd",
+        "note": "the installed, pinned verifier capture"
+      }
+    },
+    "controller": {
+      "file": "inputs/controller_reference_009.json",
+      "bytes": 11351,
+      "sha256": "41d619d7be2227659fdceae06b877e8f0407d8de24fd8fd7854e6ee6375b3f07",
+      "capture_sql": {
+        "file": "capture_oms009_controller.sql",
+        "sha256": "eac387724dc978619af7abf2bb76ab35edce900f3f0451f306feb93808b5eec7"
+      }
+    },
+    "storage": "private, not published to the public bridge: /home/sam-ops/oms009-profile-20261204/inputs (0400 files, 0700 dir). Contains live catalog metadata (role names, login bindings, ACLs, constraint definitions, function body hashes); no secrets, no row contents."
+  },
+  "capture": {
+    "time_utc": "2026-12-04T03:11:17Z",
+    "command": "sudo docker exec -i --user postgres sam-postgres psql -X -qAt -v ON_ERROR_STOP=1 -U sam_verify -d sam_operational -f - < <capture>.sql",
+    "identity": "sam_verify (the verifier's own read-only identity; same mechanism as sam-oms-api-reconcile)",
+    "repeatability": "core capture taken twice: byte-identical (sha256 7823ff0d...)"
+  },
+  "no_write_evidence": {
+    "capture_framing": "BEGIN TRANSACTION READ ONLY ... ROLLBACK; observer guard requires session_user = current_user = sam_verify and transaction_read_only = on",
+    "sam_verify": {
+      "role": {
+        "super": false,
+        "createdb": false,
+        "bypassrls": false,
+        "createrole": false,
+        "replication": false
+      },
+      "member_of": [
+        "sam_reader"
+      ],
+      "write_privileges_on_oms_tables": 0,
+      "create_on_schemas": 0,
+      "transaction_read_only": "on"
+    },
+    "xid_assigned_in_read_only_session": null,
+    "registry_before": [
+      "001",
+      "002",
+      "003",
+      "004",
+      "005",
+      "006",
+      "007",
+      "008",
+      "009"
+    ],
+    "registry_after_all_runs": [
+      "001",
+      "002",
+      "003",
+      "004",
+      "005",
+      "006",
+      "007",
+      "008",
+      "009"
+    ],
+    "identity_and_privileges_unchanged_after_runs": true
+  },
+  "review_trace": {
+    "baseline": {
+      "file": "catalog_reference_008_roles.json",
+      "sha256": "3f44c0915ed99843dd05c44609ae0f6dc3edb18a266a9559a22e99b28b3a5504"
+    },
+    "oms009_source": {
+      "branch": "codex/sam-controller-v1",
+      "commit": "01f87f220db5e69d79e2db198b24a76dd64e4014",
+      "files": "apps/sam-controller/sql/009_*.sql"
+    },
+    "identical_to_008": [
+      "roles",
+      "schemas",
+      "create_checks",
+      "api_default_acls",
+      "14 public API signatures",
+      "api_owned_objects (14)",
+      "bindings and memberships rules (profile008 found no binding/membership error)"
+    ],
+    "differences_all_explained_by_009": {
+      "functions": "18 new oms_private helpers + oms_private.idempotency_begin replaced (operation list) + oms.assign_reviewer ACL narrowed exactly as 009 gates assert (sam_oms_api + sam_oms_owner, granted by sam_oms_api)",
+      "tables": "4 new: route_admission, controller_lease, controller_checkpoint, controller_effect (with 12 triggers, 23 indexes)",
+      "task_class": "2 new columns + 2 FKs; table ACL unchanged",
+      "constraints": "api_request / api_allowed_control_role operation lists widened; api_allowed_control_role_operator_human_check added",
+      "function_bodies": "all 36 functions declared by OMS-009 byte-identical to source (sha256 of prosrc); no live function outside 008 reference + 009 source",
+      "controller_functions": "17 public OMS-009 functions owned by sam_oms_owner, SECURITY DEFINER, fixed search_path, no PUBLIC EXECUTE; controller_* only to the controller login, job_* to the executor and reviewer logins, operator_* to the operator login"
+    },
+    "unexplained": [],
+    "oms010_objects": "none present (registry 001..009, no portal_* functions, no portal roles): excluded by construction"
+  },
+  "coverage_gap_closed": "the pinned 008 capture only includes oms functions owned by sam_oms_api; the 17 OMS-009 public functions (owner sam_oms_owner) are covered by the supplementary capture",
+  "dry_run": {
+    "installed_verifier": [
+      "registry"
+    ],
+    "proposed_001_009_live": {
+      "profile": "oms009",
+      "passed": true,
+      "error_count": 0,
+      "reference_sha256": "7823ff0d5fd3ed5330367b032f5506eab0ff3b0feac2815acdc5b188a4afd475"
+    },
+    "proposed_001_010_offline": [
+      "== delta NOT installed (current state): modules loaded = ['overlay007', 'profile008', 'profile009']",
+      "  evaluate_snapshot 001..010: False ['OMS-010 portal delta profile not installed; a 001..010 registry cannot be verified'] ['registry']",
+      "  run_reconcile 001..010 (simulated captures): False ['OMS-010 portal delta profile not installed; a 001..010 registry cannot be verified'] ['registry']",
+      "  evaluate_snapshot live 001..009: True []",
+      "== delta installed, 010 objects absent: modules loaded = ['overlay007', 'portal010', 'profile008', 'profile009']",
+      "  evaluate_snapshot 001..010: False ['Migration 010 present but the OMS-010 portal delta was not captured'] ['registry']",
+      "  run_reconcile 001..010 (simulated captures): False ['Portal function inventory differs from OMS-010', 'Portal membership differs (only the login may belong to the group, inherit only)', 'Portal reader group missing or not as intended'] ['portal']",
+      "  evaluate_snapshot live 001..009: True []"
+    ]
+  }
+}

@@ -131,6 +131,11 @@ def test_access_log_has_no_query_or_cookie(tcp):
     token = store.create(HUMAN)
     request(port, "GET", f"/api/v1/session/activate?code={code}")
     request(port, "GET", "/api/v1/tasks?limit=2", {"Cookie": f"{COOKIE_NAME}={token}"})
+    # The access line is written after the response is sent (it records the duration): wait for both lines.
+    import time
+    deadline = time.monotonic() + 5
+    while log.getvalue().count("\n") < 2 and time.monotonic() < deadline:
+        time.sleep(0.01)
     text = log.getvalue()
     assert "GET /api/v1/session/activate 200" in text and "GET /api/v1/tasks 200" in text
     assert code not in text and token not in text and "?" not in text and "limit" not in text

@@ -138,8 +138,10 @@ def core_snapshot(versions):
 def test_existing_registries_keep_their_profiles():
     assert entry.select_profile(entry.VERSIONS_007) == "overlay007"
     assert entry.select_profile(entry.VERSIONS_008) == "profile008"
+    assert entry.select_profile(entry.VERSIONS_009) == "profile009"
     assert entry.select_profile(entry.VERSIONS_010) == "profile010"
-    assert entry.select_profile(entry.VERSIONS_008 + ["009"]) is None  # 009 alone: still unrecognized (unchanged)
+    assert entry.select_profile(entry.VERSIONS_008 + ["010"]) is None   # gaps are never accepted
+    assert entry.select_profile(entry.VERSIONS_010 + ["011"]) is None
 
 
 def test_010_without_reviewed_009_profile_fails_closed():
@@ -149,6 +151,28 @@ def test_010_without_reviewed_009_profile_fails_closed():
     assert result["passed"] is False and result["profile"] is None
     assert result["errors"] == ["OMS-009 reference profile not installed; a 001..010 registry cannot be verified"]
     assert entry.categories(result["errors"]) == ["registry"]
+
+
+def test_009_without_reviewed_profile_fails_closed():
+    modules = {"profile008": FakeProfile()}
+    result = entry.evaluate_snapshot(core_snapshot(entry.VERSIONS_009), modules)
+    assert result["passed"] is False and result["profile"] is None
+    assert result["errors"] == ["OMS-009 reference profile not installed; a 001..009 registry cannot be verified"]
+
+
+def test_009_uses_the_reviewed_profile():
+    p009 = FakeProfile()
+    modules = {"profile008": FakeProfile(), "profile009": p009}
+    result = entry.evaluate_snapshot(core_snapshot(entry.VERSIONS_009), modules)
+    assert result["passed"] is True and result["profile"] == "oms009"
+
+
+def test_010_without_installed_portal_delta_fails_closed():
+    modules = {"profile008": FakeProfile(), "profile009": FakeProfile()}
+    snap = dict(core_snapshot(entry.VERSIONS_010), portal010=good_portal())
+    result = entry.evaluate_snapshot(snap, modules)
+    assert result["passed"] is False
+    assert result["errors"] == ["OMS-010 portal delta profile not installed; a 001..010 registry cannot be verified"]
 
 
 def test_010_without_portal_capture_fails_closed():
@@ -168,6 +192,7 @@ def test_010_passes_and_core_view_drops_only_oms010_objects():
     result = entry.evaluate_snapshot(snap, modules)
     assert result["passed"] is True and result["profile"] == "oms010"
     assert [f["signature"] for f in p009.seen["functions"]] == ["oms_private.other()", "oms.get_task_status(x uuid)"]
+    assert "portal010" not in p009.seen
     assert p009.seen["api_owned_objects"] == ["function oms.get_task_status(uuid)"]
     assert p009.seen["memberships"] == [{"role": "sam_agent_codex", "member": "sam_login_codex"}]
     # the original snapshot is not mutated (serialization-only normalization)
@@ -182,15 +207,41 @@ def test_010_delta_failure_is_reported_in_portal_category():
     assert result["passed"] is False and entry.categories(result["errors"]) == ["portal"]
 
 
-def test_optional_inputs_are_pinned_placeholders_until_review():
-    assert set(entry.OPTIONAL_PINS) == {"oms009_reference_profile.py", "oms010_portal_profile.py",
-                                        "capture_oms010_portal.sql"}
-    assert all(v.startswith("<pin") for v in entry.OPTIONAL_PINS.values())
+def test_optional_pins_match_the_proposed_files():
+    files = {"oms009_reference_profile.py": RECON / "oms009" / "oms009_reference_profile.py",
+             "capture_oms009_controller.sql": RECON / "oms009" / "capture_oms009_controller.sql",
+             "oms010_portal_profile.py": RECON / "oms010_portal_profile.py",
+             "capture_oms010_portal.sql": RECON / "capture_oms010_portal.sql"}
+    assert set(entry.OPTIONAL_PINS) == set(files)
+    for name, path in files.items():
+        assert entry.OPTIONAL_PINS[name] == hashlib.sha256(path.read_bytes()).hexdigest(), name
     assert entry.PINS == {  # existing pins untouched
         "oms008_reference_profile.py": "253ad9fc1a1ed489ca55d634f30626956566a6db0308242f1bd38b7d5c1bcd28",
         "merge_bot_reference_overlay.py": "7699054b6c6c7853f91136c0a136bc64c242b61b2df6cd2b2af6a35e90036fbc",
         "capture_oms008_catalog.sql": "bbcaf769db2c66f09e6f0eb6080918a2b957d564cc75e0405b6b755c9ae315dd",
     }
+
+
+def test_009_run_takes_the_controller_supplement():
+    import json as _json
+    seen = []
+
+    class Completed:
+        def __init__(self, snap):
+            self.returncode, self.stdout = 0, (_json.dumps(snap) + "\n").encode()
+
+    outputs = iter([core_snapshot(entry.VERSIONS_009), {"session_user": "sam_verify", "versions": entry.VERSIONS_009,
+                                                         "owner_functions": []}])
+
+    def runner(argv, input, **kwargs):
+        seen.append(input)
+        return Completed(next(outputs))
+
+    p009 = FakeProfile()
+    modules = {"capture_sql": b"core", "capture_sql_009": b"ctl", "profile008": FakeProfile(), "profile009": p009}
+    result = entry.run_reconcile(modules, runner=runner, clock=iter(range(0, 100)).__next__)
+    assert seen == [b"core", b"ctl"] and result["passed"] is True
+    assert p009.seen["controller009"]["owner_functions"] == []
 
 
 def test_registry_change_between_captures_is_no_go():
@@ -210,6 +261,7 @@ def test_registry_change_between_captures_is_no_go():
 def test_patch_file_matches_the_proposed_copy():
     patch = (RECON / "entrypoint-oms010.patch").read_text()
     assert patch.startswith("--- installed/oms_reconcile_entrypoint.py (sha256 d8b62452")
-    for line in ('+VERSIONS_010 = VERSIONS_008 + ["009", "010"]', '+    if versions == VERSIONS_010:',
-                 '+    ("portal", ("Portal",)),'):
+    for line in ('+VERSIONS_009 = VERSIONS_008 + ["009"]', '+VERSIONS_010 = VERSIONS_009 + ["010"]',
+                 '+    if versions == VERSIONS_009:', '+    if versions == VERSIONS_010:',
+                 '+    ("portal", ("Portal",)),', '+    ("controller", ("OMS-009 controller",)),'):
         assert line in patch

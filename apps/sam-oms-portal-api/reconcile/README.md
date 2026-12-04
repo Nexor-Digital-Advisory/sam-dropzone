@@ -12,11 +12,13 @@ restore. Since the live registry moved past 008, the service already reports `er
 |---|---|
 | `oms010_portal_profile.py` | Pure delta profile for what OMS-010/010a add: 5 functions (owners per the pinned convention — 4 public → `sam_oms_api`, guard → `sam_oms_owner` —, SECURITY DEFINER, STABLE, fixed `search_path`, body sha256, exact ACL with grantors), the two reader roles and their flags/config, the single inherit-only membership, reader schema USAGE, no table grants, and no CREATE left with `sam_oms_api`. Error texts start with `Portal`. |
 | `capture_oms010_portal.sql` | Read-only, one-line JSON capture for that delta (same field shapes as `capture_oms008_catalog.sql`), run as `sam_verify`. |
+| `oms009/` | Reviewed-to-be OMS-009 reference profile, its supplementary controller capture and review manifest (see `oms009/README.md`). |
 | `oms_reconcile_entrypoint_oms010.py` | The installed entrypoint with the minimal change below. |
 | `entrypoint-oms010.patch` | Unified diff against the installed entrypoint. |
 
 The change keeps 007/008 behaviour unchanged and adds:
 
+- `VERSIONS_009 = 001..009` → profile `oms009` (core capture + pinned controller supplement capture).
 - `VERSIONS_010 = 001..010` → profile `oms010` = the **reviewed OMS-009 profile** on a normalized core view
   **plus** this delta profile on its own pinned capture.
 - **Normalization (serialization only, documented in `_core_without_portal`)**: the core view handed to the OMS-009
@@ -32,10 +34,10 @@ The change keeps 007/008 behaviour unchanged and adds:
 
 ## Not done here (needs review and a separate, approved installation)
 
-1. **OMS-009 reference profile does not exist yet.** Writing it requires a reviewed catalog reference of
-   001..009 (disposable restore of 008 + 009 with reviewed grants), owned by the OMS-009/controller lane.
-   Until then the 001..010 verdict is honestly "cannot be verified".
-2. The `<pin: …>` placeholders in `OPTIONAL_PINS` are set at review time.
+1. The OMS-009 profile (`oms009/`) is a proposal built from a read-only live capture; it needs independent review
+   before installation. Its references are private (see `oms009/README.md`).
+2. `OPTIONAL_PINS` pin the four proposed files (OMS-009 profile and capture, OMS-010 delta profile and capture);
+   re-pin after review if any of them changes. A registry whose profile is absent fails closed.
 3. Installation into a new hash-pinned directory and the systemd drop-in change are deployment steps; not
    performed.
 4. If `sam_login_portal_reader` ever receives a `db_login_binding`, the shared hard checks would flag
