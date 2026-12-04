@@ -1,0 +1,38 @@
+-- OMS-010 delta capture for sam-oms-api-reconcile (read-only, one JSON line).
+-- Same field shapes as capture_oms008_catalog.sql for functions/roles/memberships.
+-- PROPOSAL: not installed; pinned by sha256 in the proposed entrypoint patch.
+BEGIN TRANSACTION READ ONLY;
+SET LOCAL search_path TO pg_catalog, pg_temp;
+SET LOCAL statement_timeout = '10s';
+SELECT jsonb_build_object(
+ 'session_user', session_user,
+ 'versions', (SELECT coalesce(jsonb_agg(version ORDER BY version), '[]'::jsonb) FROM oms.schema_migrations),
+ 'portal_functions', (SELECT coalesce(jsonb_agg(jsonb_build_object(
+     'signature', n.nspname||'.'||p.proname||'('||pg_get_function_identity_arguments(p.oid)||')',
+     'schema', n.nspname, 'owner', pg_get_userbyid(p.proowner), 'definer', p.prosecdef,
+     'volatility', p.provolatile, 'config', p.proconfig,
+     'body_sha256', encode(sha256(convert_to(p.prosrc, 'UTF8')), 'hex'),
+     'acl', (SELECT jsonb_agg(jsonb_build_object('grantee', CASE WHEN a.grantee = 0 THEN 'PUBLIC' ELSE pg_get_userbyid(a.grantee) END,
+               'grantor', pg_get_userbyid(a.grantor), 'privilege', a.privilege_type, 'grantable', a.is_grantable)
+               ORDER BY a.grantee, a.privilege_type)
+             FROM aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a))
+     ORDER BY n.nspname, p.proname), '[]'::jsonb)
+   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+   WHERE n.nspname IN ('oms', 'oms_private') AND p.proname LIKE 'portal\_%'),
+ 'portal_roles', (SELECT coalesce(jsonb_agg(jsonb_build_object('name', rolname, 'login', rolcanlogin, 'super', rolsuper,
+     'createdb', rolcreatedb, 'createrole', rolcreaterole, 'inherit', rolinherit, 'replication', rolreplication,
+     'bypassrls', rolbypassrls,
+     'config', (SELECT coalesce(jsonb_agg(c.item ORDER BY c.item), '[]'::jsonb) FROM unnest(rolconfig) AS c(item)))
+     ORDER BY rolname), '[]'::jsonb)
+   FROM pg_roles WHERE rolname IN ('sam_portal_reader', 'sam_login_portal_reader')),
+ 'portal_memberships', (SELECT coalesce(jsonb_agg(jsonb_build_object('role', r.rolname, 'member', u.rolname,
+     'inherit', m.inherit_option, 'set', m.set_option, 'admin', m.admin_option) ORDER BY r.rolname, u.rolname), '[]'::jsonb)
+   FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.roleid JOIN pg_roles u ON u.oid = m.member
+   WHERE r.rolname IN ('sam_portal_reader', 'sam_login_portal_reader') OR u.rolname IN ('sam_portal_reader', 'sam_login_portal_reader')),
+ 'reader_schema_usage', jsonb_build_object(
+     'oms', CASE WHEN to_regrole('sam_portal_reader') IS NULL THEN NULL ELSE has_schema_privilege('sam_portal_reader', 'oms', 'USAGE') END,
+     'oms_private', CASE WHEN to_regrole('sam_portal_reader') IS NULL THEN NULL ELSE has_schema_privilege('sam_portal_reader', 'oms_private', 'USAGE') END),
+ 'reader_table_grants', (SELECT count(*) FROM information_schema.role_table_grants
+     WHERE grantee IN ('sam_portal_reader', 'sam_login_portal_reader'))
+);
+COMMIT;

@@ -1,0 +1,99 @@
+"""OMS-010 delta profile for sam-oms-api-reconcile.  PROPOSAL — NOT INSTALLED, NOT REVIEWED.
+
+evaluate(snapshot) is pure (no database, process, network or file access). The
+snapshot is the one-line JSON produced by capture_oms010_portal.sql. It checks
+only what OMS-010 / OMS-010a add; the core catalog (001..009) is the job of the
+reviewed base profile selected by the entrypoint. Error strings start with the
+prefixes the entrypoint maps to closed categories ("Portal ...").
+"""
+from __future__ import annotations
+
+PROFILE = "oms010_portal_delta"
+PROFILE_VERSION = 1
+VERSIONS_010 = ["001", "002", "003", "004", "005", "006", "007", "008", "009", "010"]
+SEARCH_PATH = ["search_path=pg_catalog, pg_temp"]
+OWNER = "sam_oms_owner"
+GROUP = "sam_portal_reader"
+LOGIN = "sam_login_portal_reader"
+
+# signature -> sha256 of prosrc (function body between the $$ markers of
+# sql/proposed/oms_010_portal_read_api.sql; re-derived by the unit tests).
+EXPECTED_FUNCTIONS = {
+    "oms_private.portal_assert_reader()":
+        "caff533f129307ad19d75b6c7d82c1616dcd770b8c1aedf2de7c2afa02a606c3",
+    "oms.portal_authorized_workspaces(p_human_id uuid)":
+        "a1ddb108b4871f6f602613d98b9d4cb69432037cd52100586aa091bae107ba6a",
+    "oms.portal_list_projects(p_human_id uuid, p_after_ts timestamp with time zone, p_after_id uuid, p_limit integer)":
+        "855d4ac10d31124068a140cc582d09762abe33e190531c134b1e1b5e6c793ff2",
+    "oms.portal_project_in_scope(p_human_id uuid, p_project_id uuid)":
+        "b904505d1adc50d81467ee2b4d8d17d61daf6355897df9a245dfb690feeba1ed",
+    "oms.portal_list_tasks(p_human_id uuid, p_project_id uuid, p_after_ts timestamp with time zone, p_after_id uuid, p_limit integer)":
+        "283cba51338267fa4446607ae7c3c3aee9cb2ca26f46513c209439e05b0663c5",
+}
+GUARD = "oms_private.portal_assert_reader()"
+EXPECTED_LOGIN_CONFIG = sorted(["default_transaction_read_only=on", "statement_timeout=3s",
+                                "lock_timeout=1s", "idle_in_transaction_session_timeout=5s"])
+
+
+def _acl(function: dict) -> set[tuple]:
+    return {(a.get("grantee"), a.get("privilege"), a.get("grantor"), bool(a.get("grantable")))
+            for a in function.get("acl") or []}
+
+
+def _errors(snapshot: dict) -> list[str]:
+    errors: list[str] = []
+    if snapshot.get("versions") != VERSIONS_010:
+        errors.append("Portal delta requires the exact registry 001..010")
+
+    functions = snapshot.get("portal_functions")
+    if not isinstance(functions, list):
+        return errors + ["Portal capture lacks portal_functions"]
+    by_sig = {f.get("signature"): f for f in functions if isinstance(f, dict)}
+    if len(by_sig) != len(functions) or set(by_sig) != set(EXPECTED_FUNCTIONS):
+        errors.append("Portal function inventory differs from OMS-010")
+    for sig, body in EXPECTED_FUNCTIONS.items():
+        f = by_sig.get(sig)
+        if f is None:
+            continue
+        if f.get("owner") != OWNER or f.get("definer") is not True or f.get("volatility") != "s" \
+                or f.get("config") != SEARCH_PATH:
+            errors.append(f"Portal function attributes differ: {sig}")
+        if f.get("body_sha256") != body:
+            errors.append(f"Portal function body differs: {sig}")
+        expected_acl = {(OWNER, "EXECUTE", OWNER, False)}
+        if sig != GUARD:
+            expected_acl.add((GROUP, "EXECUTE", OWNER, False))
+        if _acl(f) != expected_acl:
+            errors.append(f"Portal function ACL differs: {sig}")
+
+    roles = {r.get("name"): r for r in snapshot.get("portal_roles") or [] if isinstance(r, dict)}
+    group, login = roles.get(GROUP), roles.get(LOGIN)
+    flags = ("super", "createdb", "createrole", "replication", "bypassrls")
+    if group is None or group.get("login") is not False or any(group.get(k) for k in flags) or group.get("config"):
+        errors.append("Portal reader group missing or not as intended")
+    if login is None or login.get("login") is not True or login.get("inherit") is not True \
+            or any(login.get(k) for k in flags):
+        errors.append("Portal reader login missing or not as intended")
+    elif sorted(login.get("config") or []) != EXPECTED_LOGIN_CONFIG:
+        errors.append("Portal reader login config differs (read-only and 3s/1s/5s timeouts expected)")
+
+    memberships = snapshot.get("portal_memberships")
+    expected_membership = [{"role": GROUP, "member": LOGIN, "inherit": True, "set": False, "admin": False}]
+    if memberships != expected_membership:
+        errors.append("Portal membership differs (only the login may belong to the group, inherit only)")
+
+    usage = snapshot.get("reader_schema_usage") or {}
+    if usage.get("oms") is not True or usage.get("oms_private") is not False:
+        errors.append("Portal reader schema privileges differ (USAGE on oms only)")
+    if snapshot.get("reader_table_grants") != 0:
+        errors.append("Portal reader has table privileges")
+    return errors
+
+
+def evaluate(snapshot: dict) -> dict:
+    if not isinstance(snapshot, dict):
+        errors = ["Portal capture lacks a JSON object"]
+    else:
+        errors = sorted(set(_errors(snapshot)))
+    return {"profile": PROFILE, "profile_version": PROFILE_VERSION, "reference_sha256": None,
+            "passed": not errors, "errors": errors}

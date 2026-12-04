@@ -1,11 +1,17 @@
-"""Static checks on the runtime SQL and the proposed (not applied) OMS migration."""
+"""Static checks on the runtime SQL and the proposed (not applied) OMS-010/010a migrations."""
 import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SQL = ROOT / "sql"
 RUNTIME = sorted(SQL.glob("*.sql"))
-PROPOSED = SQL / "proposed" / "oms_010_portal_read_api.sql"
+PROPOSED = SQL / "proposed"
+MIG = PROPOSED / "oms_010_portal_read_api.sql"
+ROLES = PROPOSED / "oms_010a_portal_roles.sql"
+ROLLBACK = PROPOSED / "oms_010_rollback.sql"
+ROLES_ROLLBACK = PROPOSED / "oms_010a_portal_roles_rollback.sql"
+FUNCTIONS = {"oms_private.portal_assert_reader", "oms.portal_authorized_workspaces", "oms.portal_list_projects",
+             "oms.portal_project_in_scope", "oms.portal_list_tasks"}
 
 
 def body(p):
@@ -15,6 +21,10 @@ def body(p):
 def test_runtime_files_present():
     assert {p.name for p in RUNTIME} == {"authorized_workspaces.sql", "list_projects.sql", "list_tasks.sql",
                                          "observed_at.sql", "project_in_scope.sql"}
+
+
+def test_proposed_files_present():
+    assert {p.name for p in PROPOSED.glob("*.sql")} == {MIG.name, ROLES.name, ROLLBACK.name, ROLES_ROLLBACK.name}
 
 
 def test_runtime_sql_is_select_only_and_parameterized():
@@ -35,42 +45,84 @@ def test_runtime_reads_go_through_portal_functions_only():
         assert not re.search(r"\boms\.(project|work_item|workspace|workspace_membership|principal)\b", text), p.name
 
 
-def test_proposed_migration_is_marked_and_not_transactional():
-    text = PROPOSED.read_text()
-    assert "PROPOSAL ONLY. NOT APPROVED. NOT DEPLOYED. DO NOT APPLY." in text
-    assert not re.search(r"^\s*(BEGIN|COMMIT)\s*;", text, re.M | re.I)
-    assert not re.search(r"PASSWORD\s+'", text, re.I)
+def test_all_proposals_are_marked_and_carry_no_password():
+    for p in (MIG, ROLES, ROLLBACK, ROLES_ROLLBACK):
+        text = p.read_text()
+        assert "NOT APPROVED" in text, p.name
+        assert not re.search(r"PASSWORD\s+'", text, re.I), p.name
 
 
-def test_proposed_functions_are_definer_with_fixed_search_path():
-    text = body(PROPOSED)
-    functions = re.findall(r"CREATE FUNCTION ([a-z_]+\.[a-z_]+)\((.*?)\)\s*(?:RETURNS)", text, re.S)
-    names = [f for f, _ in functions]
-    assert set(names) == {"oms_private.portal_assert_reader", "oms.portal_authorized_workspaces",
-                          "oms.portal_list_projects", "oms.portal_project_in_scope", "oms.portal_list_tasks"}
-    blocks = re.split(r"CREATE FUNCTION ", text)[1:]
-    for block in blocks:
+def test_010_has_no_role_ddl_and_runs_as_owner_in_one_transaction():
+    text = body(MIG)
+    assert not re.search(r"\b(CREATE|ALTER|DROP)\s+ROLE\b", text, re.I)
+    assert "OWNER TO" not in text
+    assert re.search(r"^BEGIN;", text, re.M) and re.search(r"^COMMIT;\s*$", text, re.M)
+    assert text.index("SET LOCAL ROLE sam_oms_owner;") < text.index("CREATE FUNCTION")
+    assert "SET LOCAL search_path TO pg_catalog, pg_temp;" in text
+
+
+def test_010_preflight_guards():
+    text = body(MIG)
+    pre = text[text.index("$pre$"):text.index("CREATE FUNCTION")]
+    for needle in ("010 must run with current_user sam_oms_owner", "pg_has_role(session_user, 'sam_oms_owner', 'SET')",
+                   "010 requires OMS 009", "010 already applied", "010 objects already present",
+                   "not owned by sam_oms_owner", "run oms_010a_portal_roles.sql first",
+                   "reader roles already hold OMS privileges"):
+        assert needle in pre, needle
+
+
+def test_010_postflight_and_ledger_after_all_ddl():
+    text = body(MIG)
+    post = text.index("$post$")
+    ledger = text.index("INSERT INTO oms.schema_migrations")
+    assert post > text.rindex("GRANT EXECUTE") and ledger > post and text.index("COMMIT;") > ledger
+    assert "VALUES ('010'" in text and ":'migration_sha256'" in text
+    assert "expected 5 portal functions" in text
+
+
+def test_functions_are_definer_with_fixed_search_path_and_revoked():
+    text = body(MIG)
+    names = set(re.findall(r"CREATE FUNCTION ([a-z_]+\.[a-z_]+)\(", text))
+    assert names == FUNCTIONS
+    for block in re.split(r"CREATE FUNCTION ", text)[1:]:
         head = block.split("AS $$")[0]
         assert "SECURITY DEFINER" in head and "STABLE" in head
         assert "SET search_path TO 'pg_catalog', 'pg_temp'" in head
-    for name in names:
+        if block.startswith("oms."):
+            assert "PERFORM oms_private.portal_assert_reader();" in block, block[:60]
+    for name in FUNCTIONS:
         assert re.search(rf"REVOKE ALL ON FUNCTION {re.escape(name)}\(.*?\) FROM PUBLIC;", text), name
-        assert re.search(rf"ALTER FUNCTION {re.escape(name)}\(.*?\) OWNER TO sam_oms_owner;", text), name
 
 
-def test_proposed_grants_only_execute_on_reads():
-    text = body(PROPOSED)
+def test_grants_are_execute_only():
+    text = body(MIG)
     grants = re.findall(r"^GRANT .*?;", text, re.M)
     assert grants and all(g.startswith(("GRANT EXECUTE ON FUNCTION oms.portal_", "GRANT USAGE ON SCHEMA oms "))
                           for g in grants)
     assert not re.search(r"GRANT\s+(SELECT|INSERT|UPDATE|DELETE|ALL)\b", text, re.I)
-    assert "default_transaction_read_only = on" in text
-    for setting in ("statement_timeout = '3s'", "lock_timeout = '1s'", "idle_in_transaction_session_timeout = '5s'"):
-        assert setting in text
 
 
-def test_every_public_function_checks_the_caller():
-    text = body(PROPOSED)
-    for block in re.split(r"CREATE FUNCTION ", text)[1:]:
-        if block.startswith("oms."):
-            assert "PERFORM oms_private.portal_assert_reader();" in block, block[:60]
+def test_010a_is_idempotent_and_sets_login_defaults():
+    text = body(ROLES)
+    assert re.search(r"IF NOT EXISTS \(SELECT 1 FROM pg_roles WHERE rolname = 'sam_portal_reader'\)", text)
+    assert re.search(r"IF NOT EXISTS \(SELECT 1 FROM pg_roles WHERE rolname = 'sam_login_portal_reader'\)", text)
+    for setting in ("default_transaction_read_only = on", "statement_timeout = '3s'", "lock_timeout = '1s'",
+                    "idle_in_transaction_session_timeout = '5s'"):
+        assert f"ALTER ROLE sam_login_portal_reader SET {setting};" in text
+    assert "GRANT sam_portal_reader TO sam_login_portal_reader WITH INHERIT TRUE, SET FALSE, ADMIN FALSE;" in text
+    assert "schema_migrations" not in text  # 010a writes no ledger row
+
+
+def test_rollback_is_targeted_and_deletes_ledger_row():
+    text = body(ROLLBACK)
+    assert "SET LOCAL ROLE sam_oms_owner;" in text and "010 is not registered" in text
+    drops = set(re.findall(r"DROP FUNCTION ([a-z_]+\.[a-z_]+)\(", text))
+    assert drops == FUNCTIONS
+    assert "DELETE FROM oms.schema_migrations WHERE version = '010';" in text
+    assert not re.search(r"\b(DROP|TRUNCATE|ALTER)\s+TABLE\b|\bDROP\s+ROLE\b|DELETE FROM oms\.(?!schema_migrations)", text)
+
+
+def test_roles_rollback_requires_010_rollback_first():
+    text = body(ROLES_ROLLBACK)
+    assert "run oms_010_rollback.sql first" in text and "portal functions still present" in text
+    assert re.findall(r"DROP ROLE IF EXISTS ([a-z_]+);", text) == ["sam_login_portal_reader", "sam_portal_reader"]
