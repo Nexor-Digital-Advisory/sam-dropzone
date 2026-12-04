@@ -24,10 +24,9 @@
 -- insert, so the apply also refuses, before the REVOKE and again right before
 -- commit, while any other client session of sam_operational holds a write
 -- transaction or waits on pg_largeobject_metadata (run in a quiet window).
--- Residual: a statement that passed its EXECUTE check before this commit can
--- still create a large object after it (PostgreSQL checks function ACLs at
--- statement start); fix06_verify.sql reports any large object, and 'applied'
--- requires none.
+-- A statement that passed its EXECUTE check before this commit can still create
+-- a large object after it (PostgreSQL checks function ACLs at statement start):
+-- fix06_confirm.sql closes that window after the commit (see above).
 --
 -- Ledger: this script writes NO row to oms.schema_migrations (the reconcile
 -- selects its profile from the exact ledger version list, and OMS-010's rollback
@@ -43,6 +42,9 @@
 --        -v actor_principal_id=<uuid of the approving active human principal> \
 --        -f fix06_revoke_public_lo_write.sql
 -- A missing variable leaves a literal :'name' and fails before any change.
+-- MANDATORY next step, in a new transaction right after this one commits: fix06_confirm.sql (waits for every
+-- transaction that could have passed the old EXECUTE check, re-checks large objects and stored callers, and either
+-- confirms or safely restores the pre-state). Until confirmed, fix06_verify.sql reports pending_confirmation.
 -- Rollback: fix06_revoke_public_lo_write_rollback.sql. Read-only status: fix06_verify.sql.
 -- Persistence: a full ACL-preserving pg_dump (no --no-acl, no schema filter) restored by a superuser keeps the
 -- REVOKEs (they differ from pg_init_privs); re-run fix06_verify.sql after any restore.
@@ -67,8 +69,8 @@ SELECT pg_catalog.set_config('sam.fix06_evidence_ref', :'evidence_ref', true),
 DO $pre$
 DECLARE
   c text; o oid; acl jsonb; pub boolean; named boolean; k bigint;
+  cand_oids oid[]; reasons text[]; rp record; nref bigint;
   pre jsonb := '[]'::jsonb; tgt jsonb := '[]'::jsonb;
-  pat constant text := '\m(lo_creat|lo_create|lo_from_bytea|lowrite|lo_put|lo_truncate|lo_truncate64|lo_unlink|lo_import)\s*\(';
 BEGIN
   IF current_setting('transaction_isolation') <> 'read committed' THEN
     RAISE EXCEPTION 'FIX06: must run at READ COMMITTED (got %)', current_setting('transaction_isolation') USING ERRCODE = 'SAM02';
@@ -144,10 +146,8 @@ BEGIN
     RAISE EXCEPTION 'FIX06: large objects exist (%); their owners would lose the write path; refusing',
       (SELECT count(*) FROM pg_largeobject_metadata) USING ERRCODE = 'SAM02';
   END IF;
-  -- Dependencies on the write functions. Built-in functions are pinned, so pg_depend records nothing: scan every
-  -- stored definition (routine bodies incl. SQL-standard, views/matviews, rules, defaults/generated columns,
-  -- constraints, index expressions, policies, triggers) and refuse what cannot be scanned (non-system C/internal
-  -- routines), superuser-owned SECURITY DEFINER wrappers and the lo extension (lo_manage unlinks internally).
+  -- Refuse what cannot be scanned (non-system C/internal routines), superuser-owned SECURITY DEFINER wrappers and the
+  -- lo extension (lo_manage unlinks internally); then the dependency scan below.
   IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'lo')
      OR EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
                  WHERE p.proname = 'lo_manage' AND n.nspname NOT IN ('pg_catalog', 'information_schema')) THEN
@@ -155,6 +155,7 @@ BEGIN
   END IF;
   IF EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
               WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')
+                AND p.prokind <> 'a'   -- aggregates are internal stubs; their support functions are checked via pg_aggregate
                 AND p.prolang IN (SELECT oid FROM pg_language WHERE lanname IN ('c', 'internal'))) THEN
     RAISE EXCEPTION 'FIX06: non-system C/internal routines exist and cannot be scanned for large-object writes; refusing'
       USING ERRCODE = 'SAM02';
@@ -163,23 +164,61 @@ BEGIN
               WHERE p.prosecdef AND r.rolsuper AND n.nspname NOT IN ('pg_catalog', 'information_schema')) THEN
     RAISE EXCEPTION 'FIX06: superuser-owned SECURITY DEFINER routines exist (possible write wrappers); refusing' USING ERRCODE = 'SAM02';
   END IF;
-  IF EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-              WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND p.prokind IN ('f', 'p', 'w')
-                AND (p.prosrc ~* pat OR (p.prosqlbody IS NOT NULL AND pg_get_functiondef(p.oid) ~* pat)))
-     OR EXISTS (SELECT 1 FROM pg_rewrite rw JOIN pg_class c ON c.oid = rw.ev_class JOIN pg_namespace n ON n.oid = c.relnamespace
-                 WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND pg_get_ruledef(rw.oid) ~* pat)
-     OR EXISTS (SELECT 1 FROM pg_attrdef d JOIN pg_class c ON c.oid = d.adrelid JOIN pg_namespace n ON n.oid = c.relnamespace
-                 WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND pg_get_expr(d.adbin, d.adrelid) ~* pat)
-     OR EXISTS (SELECT 1 FROM pg_constraint k2 JOIN pg_namespace n ON n.oid = k2.connamespace
-                 WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND k2.contype IN ('c', 'x')
-                   AND pg_get_constraintdef(k2.oid) ~* pat)
-     OR EXISTS (SELECT 1 FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid JOIN pg_namespace n ON n.oid = c.relnamespace
-                 WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND (i.indexprs IS NOT NULL OR i.indpred IS NOT NULL)
-                   AND pg_get_indexdef(i.indexrelid) ~* pat)
-     OR EXISTS (SELECT 1 FROM pg_policy pl WHERE coalesce(pg_get_expr(pl.polqual, pl.polrelid), '') ~* pat
-                   OR coalesce(pg_get_expr(pl.polwithcheck, pl.polrelid), '') ~* pat)
-     OR EXISTS (SELECT 1 FROM pg_trigger t WHERE NOT t.tgisinternal AND pg_get_triggerdef(t.oid) ~* pat) THEN
-    RAISE EXCEPTION 'FIX06: a stored definition calls a large-object write function; refusing' USING ERRCODE = 'SAM02';
+  -- BEGIN DEPENDENCY SCAN (identical in apply and confirm; fills reasons)
+  -- Built-in functions are pinned, so pg_depend records nothing about their callers. Exact OID references:
+  -- (1) every parsed expression tree (pg_node_tree) for :funcid/:opfuncid/:aggfnoid/:winfnoid/:hashfuncid/:negfuncid;
+  -- (2) every pg_catalog column of type regproc, plus the oid-typed function references; (3) pg_aggregate support
+  -- functions. Unparsed routine bodies (plpgsql, non-atomic SQL) are matched textually as a superset: any mention of
+  -- a write function name, case-insensitive and without word boundaries (quoted names and comments included).
+  cand_oids := ARRAY(SELECT to_regprocedure(cj)::oid FROM jsonb_array_elements_text(current_setting('sam.fix06_candidates')::jsonb) cj);
+  reasons := ARRAY(
+    WITH trees AS (
+      SELECT 'pg_proc.proargdefaults ' || p.oid::regprocedure::text AS obj, p.proargdefaults::text AS t FROM pg_proc p WHERE p.proargdefaults IS NOT NULL
+      UNION ALL SELECT 'pg_proc.prosqlbody ' || p.oid::regprocedure::text, p.prosqlbody::text FROM pg_proc p WHERE p.prosqlbody IS NOT NULL
+      UNION ALL SELECT 'pg_type.typdefaultbin ' || t.oid::regtype::text, t.typdefaultbin::text FROM pg_type t WHERE t.typdefaultbin IS NOT NULL
+      UNION ALL SELECT 'pg_class.relpartbound ' || pc.oid::regclass::text, pc.relpartbound::text FROM pg_class pc WHERE pc.relpartbound IS NOT NULL
+      UNION ALL SELECT 'pg_attrdef ' || d.adrelid::regclass::text, d.adbin::text FROM pg_attrdef d
+      UNION ALL SELECT 'pg_constraint ' || kc.conname, kc.conbin::text FROM pg_constraint kc WHERE kc.conbin IS NOT NULL
+      UNION ALL SELECT 'pg_index ' || i.indexrelid::regclass::text, coalesce(i.indexprs::text, '') || coalesce(i.indpred::text, '')
+                  FROM pg_index i WHERE i.indexprs IS NOT NULL OR i.indpred IS NOT NULL
+      UNION ALL SELECT 'pg_statistic_ext ' || s.stxname, s.stxexprs::text FROM pg_statistic_ext s WHERE s.stxexprs IS NOT NULL
+      UNION ALL SELECT 'pg_rewrite ' || r.rulename || ' on ' || r.ev_class::regclass::text, coalesce(r.ev_qual::text, '') || coalesce(r.ev_action::text, '')
+                  FROM pg_rewrite r
+      UNION ALL SELECT 'pg_trigger ' || g.tgname, g.tgqual::text FROM pg_trigger g WHERE g.tgqual IS NOT NULL
+      UNION ALL SELECT 'pg_policy ' || po.polname, coalesce(po.polqual::text, '') || coalesce(po.polwithcheck::text, '') FROM pg_policy po
+      UNION ALL SELECT 'pg_partitioned_table ' || pt.partrelid::regclass::text, pt.partexprs::text FROM pg_partitioned_table pt WHERE pt.partexprs IS NOT NULL
+      UNION ALL SELECT 'pg_publication_rel ' || pr.prrelid::regclass::text, pr.prqual::text FROM pg_publication_rel pr WHERE pr.prqual IS NOT NULL)
+    SELECT DISTINCT 'stored expression calls a write function: ' || trees.obj FROM trees, unnest(cand_oids) f
+     WHERE trees.t ~ ('(:funcid|:opfuncid|:aggfnoid|:winfnoid|:hashfuncid|:negfuncid) ' || f::text || '([^0-9]|$)')
+    UNION ALL
+    SELECT 'routine body mentions a write function: ' || p.oid::regprocedure::text
+      FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+     WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND p.prosqlbody IS NULL
+       AND p.prosrc ~* '(lo_creat|lo_create|lo_from_bytea|lowrite|lo_put|lo_truncate|lo_truncate64|lo_unlink|lo_import)'
+    UNION ALL
+    SELECT 'aggregate uses a write function: ' || a.aggfnoid::regprocedure::text FROM pg_aggregate a
+     WHERE ARRAY[a.aggtransfn, a.aggfinalfn, a.aggcombinefn, a.aggserialfn, a.aggdeserialfn, a.aggmtransfn, a.aggminvtransfn,
+                 a.aggmfinalfn]::oid[] && cand_oids
+    UNION ALL
+    SELECT 'catalog reference to a write function: pg_cast ' || x.oid FROM pg_cast x WHERE x.castfunc = ANY (cand_oids)
+    UNION ALL SELECT 'catalog reference to a write function: pg_trigger ' || x.tgname FROM pg_trigger x WHERE x.tgfoid = ANY (cand_oids)
+    UNION ALL SELECT 'catalog reference to a write function: pg_event_trigger ' || x.evtname FROM pg_event_trigger x WHERE x.evtfoid = ANY (cand_oids)
+    UNION ALL SELECT 'catalog reference to a write function: pg_language ' || x.lanname FROM pg_language x
+               WHERE ARRAY[x.lanplcallfoid, x.laninline, x.lanvalidator]::oid[] && cand_oids
+    UNION ALL SELECT 'catalog reference to a write function: pg_foreign_data_wrapper ' || x.fdwname FROM pg_foreign_data_wrapper x
+               WHERE ARRAY[x.fdwhandler, x.fdwvalidator]::oid[] && cand_oids);
+  FOR rp IN SELECT pc.relname, a.attname FROM pg_attribute a JOIN pg_class pc ON pc.oid = a.attrelid
+             WHERE pc.relnamespace = 'pg_catalog'::regnamespace AND pc.relkind = 'r' AND a.attnum > 0 AND NOT a.attisdropped
+               AND a.atttypid = 'regproc'::regtype ORDER BY 1, 2 LOOP
+    EXECUTE format('SELECT count(*) FROM pg_catalog.%I WHERE %I::oid = ANY ($1)', rp.relname, rp.attname) INTO nref USING cand_oids;
+    IF nref > 0 THEN
+      reasons := reasons || ('catalog reference to a write function: ' || rp.relname || '.' || rp.attname || ' (' || nref || ')');
+    END IF;
+  END LOOP;
+  -- END DEPENDENCY SCAN
+  IF cardinality(reasons) > 0 THEN
+    RAISE EXCEPTION 'FIX06: a stored definition calls a large-object write function; refusing: %', array_to_string(reasons, '; ')
+      USING ERRCODE = 'SAM02';
   END IF;
   PERFORM set_config('sam.fix06_pre', pre::text, true);
   PERFORM set_config('sam.fix06_target', tgt::text, true);
@@ -202,6 +241,7 @@ SELECT oms_private.append_audit(
     'database', current_database(),
     'executed_by', session_user,
     'txid', pg_catalog.txid_current()::text,
+    'requires_confirmation', true,
     'candidates', current_setting('sam.fix06_candidates')::jsonb,
     'revoked', current_setting('sam.fix06_target')::jsonb,
     'pre', current_setting('sam.fix06_pre')::jsonb));

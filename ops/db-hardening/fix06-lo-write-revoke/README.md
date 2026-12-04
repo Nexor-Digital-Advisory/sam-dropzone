@@ -13,13 +13,32 @@ Live state, read-only on 2026-12-04 (`fix06_verify.sql`):
 
 - 38 non-superuser roles can do this, giving 304 role/function pairs.
 - The database holds no large objects.
-- No OMS code calls these functions.
+- No routine body mentions a write function.
 - The `lo` extension is not installed.
+- There are no non-system aggregates and no non-system C or internal routines.
+- There are no superuser-owned SECURITY DEFINER routines.
+- `max_prepared_transactions` is 0.
 - There is no `lo_compat_privileges` override.
 
-A read-only session default does not prevent it, because the session itself can change that default.
+## Procedure
 
-## The change
+Every step runs as `sam_admin`, with `psql -1`, an evidence reference and an active human principal.
+
+1. `fix06_revoke_public_lo_write.sql` (**apply**). Revokes the PUBLIC EXECUTE grants and records
+   `large_object_write.public_revoked`.
+2. `fix06_confirm.sql` (**confirm**). Mandatory, and run in a new transaction right after the apply. It either
+   records `large_object_write.public_confirmed` or performs a safe rollback and records
+   `large_object_write.public_restored`.
+3. `fix06_verify.sql` (read-only). Reports one of these statuses:
+   - `applied`, only after the confirmation;
+   - `pending_confirmation`;
+   - `not_applied`;
+   - `inconsistent`, together with the failed conditions.
+
+`fix06_revoke_public_lo_write_rollback.sql` restores the pre-state of the latest apply, whether or not it was
+confirmed.
+
+## Apply
 
 The script checks a fixed list of 10 candidate functions:
 
@@ -28,14 +47,12 @@ The script checks a fixed list of 10 candidate functions:
 - the two `lo_import` functions, which are already restricted to the owner.
 
 It revokes only the candidates whose real ACL (`aclexplode`) shows EXECUTE granted to PUBLIC. No substitute
-privilege is granted.
+privilege is granted. A candidate that already carries a grant to a named role is refused, never revoked here.
 
-The postflight then proves two things:
+The postflight proves two things:
 
 - each ACL is exactly the prior ACL minus the PUBLIC entry;
-- no non-superuser role can execute any of the 10 candidates, whether or not it was revoked.
-
-A candidate that already carries a grant to a named role other than its owner is refused, never revoked here.
+- no non-superuser role can execute any of the 10 candidates.
 
 Functions left alone:
 
@@ -44,122 +61,116 @@ Functions left alone:
 
 Superusers are not affected.
 
-## Guards on apply and rollback
+### Guards
 
-**One transaction.** The script must run with `psql -1`. Two checks enforce this:
+- **One transaction:** the exact advisory lock tag must be held, together with a same-transaction txid marker.
+- **Isolation:** READ COMMITTED is forced.
+- **Identity:** the authenticated role, `session_user` and `current_user` must all be `sam_admin`.
+- **Scope:** only database `sam_operational`.
+- **Approval:** the principal row is locked `FOR SHARE` until commit.
+- **Concurrent changes:** `pg_proc` and `pg_largeobject_metadata` are locked in SHARE mode.
+- **Quiet window:** the apply refuses while any other client session holds a write transaction or waits on
+  `pg_largeobject_metadata`. It checks this before the REVOKE and again before commit.
+- **Large objects:** it refuses when any large object exists.
+- **Unscannable code:** it refuses when the `lo` extension or `lo_manage` is present, when non-system C or internal
+  routines exist (aggregate stubs excepted), or when superuser-owned SECURITY DEFINER routines exist.
 
-- A transaction-local marker set together with the advisory lock must still equal this transaction's txid.
-- The exact advisory lock tag must be held by this backend (database, both key halves, `ExclusiveLock`).
+### Complete dependency detection (FIX-06c)
 
-Without `-1`, `LOCK TABLE` already fails before any change.
+Built-in functions are pinned, so `pg_depend` records nothing about who calls them. The same scan runs in the apply
+and in the confirmation, and a contract test checks that both copies are byte-identical. It combines four checks:
 
-**Isolation.** READ COMMITTED is forced and verified.
+- **Exact OIDs in every parsed expression.** It covers all 16 `pg_node_tree` columns (in 13 catalogs) of PostgreSQL 16:
+  - argument defaults and SQL-standard routine bodies;
+  - type defaults and partition bounds;
+  - column defaults and generated columns;
+  - constraints, including domain constraints;
+  - index expressions and predicates;
+  - extended statistics;
+  - rules and views;
+  - trigger WHEN clauses;
+  - policies;
+  - partition keys;
+  - publication row filters.
 
-**Identity.** The authenticated role (`pg_stat_activity`), `session_user` and `current_user` must all be
-`sam_admin`, which must be a superuser. SET ROLE and SET SESSION AUTHORIZATION are refused.
+  It looks for `:funcid`, `:opfuncid`, `:aggfnoid`, `:winfnoid`, `:hashfuncid` and `:negfuncid`. Quoting,
+  comments and schema qualification cannot hide a call.
+- **Every `pg_catalog` column of type `regproc`.** There are 35, including operators, types, range functions,
+  access-method support, text search and conversions. The oid-typed function references are checked as well:
+  casts, triggers, event triggers, languages and FDWs.
+- **`pg_aggregate`.** All 8 support-function columns are checked (HIGH `aggregate_write_dependencies`).
+- **Unparsed bodies** (plpgsql, non-atomic SQL). They are matched textually as a superset: any mention of a write
+  function name, case-insensitive and with no word boundary or parenthesis required.
 
-**Scope and approval.**
+## Confirmation after commit (HIGH `concurrent_large_object_creation`)
 
-- The script runs only in database `sam_operational`.
-- It needs an evidence reference.
-- It needs an active human principal, whose row is locked `FOR SHARE` until commit.
+PostgreSQL checks EXECUTE at the start of each statement. A statement that passed that check before the apply
+committed can still create a large object after the commit. The clone reproduces this (K2), with a login that has
+no `lock_timeout`; the live agent login has one, which narrows the window further. DDL that does not touch
+routines, such as a view, can also add a caller while the apply runs.
 
-**Concurrency.**
+`fix06_confirm.sql` closes both windows:
 
-- `pg_proc` is locked in SHARE mode, so no GRANT, REVOKE or CREATE FUNCTION can interleave with the checks.
-- The apply also locks `pg_largeobject_metadata` in SHARE mode.
-- `lo_create` releases its catalog lock right after inserting, so the SHARE lock alone does not exclude a large
-  object created by a transaction that has not committed yet. The apply therefore refuses while any other client
-  session of the database holds a write transaction or waits on `pg_largeobject_metadata`. It checks this twice:
-  before the REVOKE and again right before commit. Run it in a quiet window.
+1. It waits for every other transaction of the database that was open when the confirmation started. It identifies
+   each one by `pid`, `backend_start` and `xact_start`, and refreshes `pg_stat_activity` each time. Since the apply
+   had already committed, this covers every statement that could have passed the old check. If those transactions
+   do not end within `confirm_wait_seconds` (1–600), nothing changes and the confirmation fails; it can be re-run.
+2. Under SHARE locks it re-checks that no large object exists and re-runs the full dependency scan.
+3. If both checks are clean, it records `public_confirmed`. Otherwise it performs a **safe rollback** in the same
+   transaction:
+   - it restores exactly the recorded pre-state ACLs, so the owner of any such object keeps its normal write path;
+   - it records `public_restored` with the reasons.
 
-**Dependency guards (apply).** Built-in functions are pinned, so `pg_depend` records nothing about who uses them.
-The apply instead scans every stored definition:
+ACL drift since the apply is refused without changes. A confirmation that already ran is refused (no replay), and
+so is a confirmation of an apply that was restored.
 
-- routine bodies, including SQL-standard bodies;
-- views and rules;
-- defaults and generated columns;
-- constraints;
-- index expressions;
-- policies;
-- triggers.
+## Rollback
 
-It also refuses in these cases:
+The rollback picks the latest apply by its recorded `txid`. It validates the event payload against the fixed
+candidate list, re-filters the GRANT list and restores exactly the recorded pre-state.
 
-- non-system C or internal routines exist, because they cannot be scanned;
-- superuser-owned SECURITY DEFINER routines exist, because they could be write wrappers;
-- the `lo` extension or a `lo_manage` function is present;
-- any large object exists;
-- nothing is left to revoke.
-
-On live there are 0 non-system C or internal routines and 0 superuser-owned SECURITY DEFINER routines.
-
-## Audit trail
-
-- **Apply:** writes the immutable event `large_object_write.public_revoked`, holding the candidates, the revoked
-  list, the captured pre-state ACLs and the `txid`, in the same transaction as the REVOKEs.
-- **Rollback:** writes the event `large_object_write.public_restored` in the same transaction as its GRANTs.
-
-The rollback picks the latest apply by its recorded `txid`, never by clock. It then validates the event payload:
-
-- the candidates and the `pre` list must equal the fixed candidate list;
-- `revoked` must equal the candidates whose recorded pre-state granted PUBLIC EXECUTE.
-
-It re-filters the GRANT list against the fixed candidates and restores exactly the recorded pre-state ACLs.
-
-The rollback refuses:
+It refuses:
 
 - an event that is not the latest apply;
 - an apply that was already restored (no replay);
-- an inconsistent payload;
 - any ACL drift since the apply.
 
-## Residual risk
+## Residual risks (MEDIUM/LOW of review d4459470, documented separately; not addressed by FIX-06c)
 
-PostgreSQL checks the EXECUTE privilege at the start of a statement. A statement that passed that check before the
-apply committed can still create a large object afterwards. The window lasts milliseconds and is narrowed by the
-quiet-window guard.
+| # | Finding (severity) | Status | Mitigation / why it is accepted |
+|---|---|---|---|
+| M1 | `prepared_large_object_transactions` (medium) | Not handled | Live has `max_prepared_transactions = 0`, so prepared transactions cannot exist. If that setting changes, check `pg_prepared_xacts` before the apply. |
+| M2 | `concurrent_dependency_ddl` (medium) | Mitigated | The confirmation re-runs the full dependency scan after the apply and restores safely if a caller appeared. A caller created after the confirmation is ordinary later DDL, and its first call fails visibly. |
+| M3 | `rollback_event_payload_validation` (medium) | Partly | The payload is validated structurally, but `executed_by` comes from the payload itself. Forging an event requires `sam_oms_owner` or superuser access, and anyone with that access can change ACLs directly anyway. |
+| M4 | `rollback_latest_event_order` (medium) | Not handled | The latest event is chosen by `txid` within this cluster. After a logical restore into a new cluster, the txids of old events are not comparable. Re-run `fix06_verify.sql` and, if needed, start from a new apply. |
+| M5 | `audit_txid_validation` (medium) | Not handled | A `txid` outside the bigint range, or a duplicate, can make the rollback or the verifier fail; neither changes anything. Only someone with `sam_oms_owner` or superuser access can write such events. |
+| M6 | `verify_false_applied` (medium) | Partly | `applied` now also requires the confirmation. The verifier still does not validate the payload or compare ACLs with the recorded post-state, so the confirmation and the rollback remain the authoritative checks. |
+| L1 | `ownership_and_extension_deletion` (low) | Accepted | `DROP OWNED` only affects objects that already exist. The apply refuses when any exists, and the confirmation restores the pre-state if one appears. |
+| L2 | `verify_partial_rollback_status` (low) | Accepted | After a rollback to a baseline where only some functions granted PUBLIC EXECUTE, the verifier reports `inconsistent`. Live has the full baseline (8/8). |
+| L3 | `cross_database_lock_wait` (low) | Accepted | A wait on `pg_largeobject_metadata` in another database can cause a spurious refusal. That fails closed, and the apply can be retried. |
+| L4 | `dump_restore_coverage` (low) | Partly | The full dump and restore keeps the 8 revokes (D1). The harness does not check the restore exit status, the `lo_import` ACLs or the audit lifecycle. A dump taken with `--no-acl`, or schema-filtered, does not carry the revokes; re-run `fix06_verify.sql` after any restore. |
 
-`fix06_verify.sql` reports any large object, and its `applied` status requires all of the following:
-
-- the database is `sam_operational`;
-- the candidate inventory is complete;
-- no candidate is executable by PUBLIC or by any non-superuser;
-- no large object exists;
-- the latest FIX-06 event is an unrestored apply.
-
-Anything else is reported as `inconsistent` together with the failed conditions.
-
-## Persistence
-
-A full, ACL-preserving `pg_dump` restored by a superuser keeps the REVOKEs, because they differ from
-`pg_init_privs`. The clone verifies this.
-
-A dump taken with `--no-acl`, or a schema-filtered dump, does not carry them. Re-run `fix06_verify.sql` after any
-restore.
+Further residual risk: SQL built dynamically by concatenating fragments of a function name (`EXECUTE`) cannot be
+detected by any scan. Live has 11 OMS plpgsql routines that mention `execute`, and none mentions a write function.
 
 ## Validation on a clone of live
 
 The clone runs with `--network none`, on tmpfs, with `sam_admin` as the bootstrap superuser, as on live. Result:
-`fix06b-clone.log`, 55 PASS / 0 FAIL.
+`fix06c-clone.log`, 72 PASS / 0 FAIL.
 
-- **Baseline:** the hole is reproduced.
-- **Refusals:** each refusal leaves no change. The refusal cases are:
-  - N1–N9: the original guards;
-  - N3b: SET SESSION AUTHORIZATION;
-  - N10: a named grant;
-  - N11–N14: a SQL-standard body, a view, a column default and a CHECK constraint that call a write function;
-  - N15: the `lo` extension;
-  - N16: an internal-language routine;
-  - N17: a superuser-owned SECURITY DEFINER routine;
-  - R1: a large object created by a transaction still open when the apply starts.
-- **While the apply is held open:** a concurrent `lo_create`, a GRANT and an update of the principal row all block
-  until commit.
-- **Apply and rollback:** they behave as before.
-- **Ordering:** a clock-skewed apply event with an older `txid` is not taken as the latest.
-- **Forged event:** a forged apply event with an inconsistent payload is refused, and causes no ACL change.
-- **Concurrency:** concurrent rollbacks and concurrent applies each give one success and one refusal.
-- **Persistence:** a full dump and restore keeps the revokes.
+- **Refusals:**
+  - N1–N17 and R1, as before;
+  - N18: a quoted function name with a comment in a plpgsql body;
+  - N19: an argument default;
+  - N20: an aggregate whose transition function is `lowrite`;
+  - N21: an operator whose function is `lowrite`.
+- **Confirmation:**
+  - K0–K1: the status is `pending_confirmation` until the confirmation runs, then `confirmed`.
+  - K2: the race is real, and the confirmation detects the object and restores. The owner then unlinks its object.
+  - K3: an open older transaction makes the confirmation time out without changes; it confirms once that transaction
+    ends; replay is refused; the status becomes `applied`; a confirmed apply can still be rolled back.
+  - K4: a view created after the apply leads to a safe rollback at confirmation.
+- **Earlier checks:** the held-open apply, concurrency, forgery, txid ordering and dump/restore checks still pass.
 
-Static contract tests: `test_fix06_sql_contract.py`, 14 tests. They detect 7 targeted mutations of the FIX-06b
-guards.
+Static contract tests: `test_fix06_sql_contract.py`, 20 tests. They detect 7 targeted mutations of the FIX-06c
+changes.

@@ -4,8 +4,9 @@
 -- write function, large objects present, lo_compat_privileges per database/role setting, the FIX-06 events and a
 -- status with its failed conditions:
 --   applied     : database sam_operational, all 10 candidates resolved, none executable by PUBLIC or by any
---                 non-superuser role, no large object, and the latest FIX-06 event (by txid) is an apply that has
---                 not been restored;
+--                 non-superuser role, no large object, and the latest FIX-06 apply (by txid) has not been restored
+--                 and has been confirmed by fix06_confirm.sql;
+--   pending_confirmation: the same ACL state, but the latest apply has not been confirmed yet (run fix06_confirm.sql);
 --   not_applied : the 8 write functions are PUBLIC-executable and no unrestored FIX-06 apply is recorded;
 --   inconsistent: anything else (see 'failed').
 BEGIN TRANSACTION READ ONLY;
@@ -20,7 +21,7 @@ reach AS (
 ev AS (
   SELECT id, event_type, occurred_at, evidence_ref, event_payload FROM oms.audit_event
    WHERE object_type = 'database_acl' AND event_payload ->> 'database' = current_database()
-     AND event_type IN ('large_object_write.public_revoked', 'large_object_write.public_restored')
+     AND event_type IN ('large_object_write.public_revoked', 'large_object_write.public_restored', 'large_object_write.public_confirmed')
      AND event_payload ->> 'txid' ~ '^[0-9]+$'),
 last_apply AS (SELECT id FROM ev WHERE event_type = 'large_object_write.public_revoked'
                 ORDER BY (event_payload ->> 'txid')::bigint DESC LIMIT 1),
@@ -33,11 +34,14 @@ facts AS (
          (SELECT count(*) FROM pg_largeobject_metadata) AS lo_n,
          EXISTS (SELECT 1 FROM last_apply) AND NOT EXISTS (
            SELECT 1 FROM ev WHERE event_type = 'large_object_write.public_restored'
-              AND event_payload ->> 'restores_event' = (SELECT id::text FROM last_apply)) AS unrestored_apply)
+              AND event_payload ->> 'restores_event' = (SELECT id::text FROM last_apply)) AS unrestored_apply,
+         EXISTS (SELECT 1 FROM ev WHERE event_type = 'large_object_write.public_confirmed'
+                    AND event_payload ->> 'confirms_event' = (SELECT id::text FROM last_apply)) AS confirmed)
 SELECT jsonb_build_object(
   'database', current_database(),
   'server_version', current_setting('server_version'),
-  'status', CASE WHEN db_ok AND inventory_complete AND public_n = 0 AND reach_n = 0 AND lo_n = 0 AND unrestored_apply THEN 'applied'
+  'status', CASE WHEN db_ok AND inventory_complete AND public_n = 0 AND reach_n = 0 AND lo_n = 0 AND unrestored_apply AND confirmed THEN 'applied'
+                 WHEN db_ok AND inventory_complete AND public_n = 0 AND reach_n = 0 AND unrestored_apply AND NOT confirmed THEN 'pending_confirmation'
                  WHEN db_ok AND inventory_complete AND public_write_n = 8 AND NOT unrestored_apply THEN 'not_applied'
                  ELSE 'inconsistent' END,
   'failed', (SELECT coalesce(jsonb_agg(x), '[]'::jsonb) FROM (VALUES
@@ -46,7 +50,8 @@ SELECT jsonb_build_object(
                (CASE WHEN public_n > 0 THEN 'candidates executable by PUBLIC: ' || public_n END),
                (CASE WHEN reach_n > 0 THEN 'role/function pairs executable by non-superusers: ' || reach_n END),
                (CASE WHEN lo_n > 0 THEN 'large objects present: ' || lo_n END),
-               (CASE WHEN NOT unrestored_apply THEN 'no unrestored FIX-06 apply recorded' END)) v(x) WHERE x IS NOT NULL),
+               (CASE WHEN NOT unrestored_apply THEN 'no unrestored FIX-06 apply recorded' END),
+               (CASE WHEN unrestored_apply AND NOT confirmed THEN 'latest apply not confirmed (run fix06_confirm.sql)' END)) v(x) WHERE x IS NOT NULL),
   'candidates', (SELECT jsonb_agg(jsonb_build_object(
                    'function', c, 'exists', f IS NOT NULL,
                    'proacl', (SELECT proacl::text FROM pg_proc WHERE oid = f),
@@ -68,7 +73,8 @@ SELECT jsonb_build_object(
                                     FROM pg_settings WHERE name = 'lo_compat_privileges'),
   'events', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', id, 'event_type', event_type, 'txid', event_payload ->> 'txid',
                                 'occurred_at', occurred_at, 'evidence_ref', evidence_ref, 'revoked', event_payload -> 'revoked',
-                                'restores_event', event_payload -> 'restores_event')
+                                'restores_event', event_payload -> 'restores_event', 'confirms_event', event_payload -> 'confirms_event',
+                                'outcome', event_payload -> 'outcome', 'reasons', event_payload -> 'reasons')
                                 ORDER BY (event_payload ->> 'txid')::bigint), '[]'::jsonb) FROM ev))
   FROM facts;
 ROLLBACK;
