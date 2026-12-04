@@ -59,6 +59,7 @@ OPTIONAL_PINS = {
 PORTAL_FUNCTION_PREFIXES = ("oms.portal_", "oms_private.portal_")
 PORTAL_API_OWNED_PREFIX = "function oms.portal_"
 PORTAL_ROLES = ("sam_portal_reader", "sam_login_portal_reader")
+PORTAL_SCHEMA_ACL_ENTRY = {"grantee": "sam_portal_reader", "grantor": "sam_oms_owner", "grantable": False, "privilege": "USAGE"}
 # F4-INF-04F: core-007 capture = the pinned 008 capture with exactly ONE line changed, to reproduce the historical
 # 007 deparse context (pg_catalog first, the protected oms schema, pg_temp explicitly last). It is accepted only when
 # its bytes equal this deterministic derivation of the pinned 008 bytes, which binds it to the 008 pin.
@@ -264,7 +265,8 @@ def _core_without_portal(snapshot):
     - functions oms.portal_* (owned by sam_oms_api, so the pinned 008 capture sees them) and the
       oms_private.portal_assert_reader guard (every oms_private function is captured);
     - the four 'function oms.portal_*' entries of api_owned_objects;
-    - memberships whose role or member is a portal role.
+    - memberships whose role or member is a portal role;
+    - the single USAGE entry for sam_portal_reader in the ACL of schema oms.
     Everything removed here is asserted exactly by the portal delta profile on its own capture."""
     core = {k: v for k, v in snapshot.items() if k != "portal010"}   # the delta capture is verified by the delta profile
     core["functions"] = [f for f in snapshot.get("functions") or []
@@ -275,6 +277,12 @@ def _core_without_portal(snapshot):
     if isinstance(snapshot.get("memberships"), list):
         core["memberships"] = [m for m in snapshot["memberships"]
                                if not (isinstance(m, dict) and (m.get("role") in PORTAL_ROLES or m.get("member") in PORTAL_ROLES))]
+    if isinstance(snapshot.get("schemas"), list):
+        # OMS-010 grants USAGE on schema oms to the reader group; only that exact ACL entry is removed here
+        # (asserted by the delta as reader_schema_usage oms=true, oms_private=false). Any other change still fails.
+        core["schemas"] = [dict(s, acl=[a for a in s["acl"] if a != PORTAL_SCHEMA_ACL_ENTRY])
+                           if isinstance(s, dict) and s.get("name") == "oms" and isinstance(s.get("acl"), list) else s
+                           for s in snapshot["schemas"]]
     return core
 
 

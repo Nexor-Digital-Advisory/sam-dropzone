@@ -24,8 +24,11 @@ The change keeps 007/008 behaviour unchanged and adds:
 - **Normalization (serialization only, documented in `_core_without_portal`)**: the core view handed to the OMS-009
   profile drops exactly the OMS-010 objects — functions `oms.portal_*` (now visible to the pinned 008 capture because
   they are owned by `sam_oms_api`) and `oms_private.portal_assert_reader()` (every `oms_private` function is
-  captured), the four `function oms.portal_*` entries of `api_owned_objects`, and memberships of the portal roles.
-  Each dropped item is asserted exactly by the delta profile. Nothing deployed is changed: the guard keeps its body,
+  captured), the four `function oms.portal_*` entries of `api_owned_objects`, memberships of the portal roles, and
+  the single ACL entry `sam_portal_reader` `USAGE` (grantor `sam_oms_owner`, not grantable) on schema `oms` — no other
+  schema ACL entry is touched, so e.g. `CREATE` on `oms` or `USAGE` on `oms_private` for the reader still fails the
+  OMS-009 comparison. Each dropped item is asserted exactly by the delta profile (the schema grant via
+  `reader_schema_usage`: `oms` true, `oms_private` false). Nothing deployed is changed: the guard keeps its body,
   its call from every public function and its grants.
 - Optional inputs pinned in `OPTIONAL_PINS`; they are loaded only when present and matching their pins.
 - Fail-closed: without an installed OMS-009 profile a 001..010 registry reports

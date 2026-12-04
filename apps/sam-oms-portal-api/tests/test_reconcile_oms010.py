@@ -199,6 +199,22 @@ def test_010_passes_and_core_view_drops_only_oms010_objects():
     assert len(snap["functions"]) == 4 and len(snap["api_owned_objects"]) == 2
 
 
+def test_010_core_view_drops_only_the_reader_usage_on_schema_oms():
+    p009 = FakeProfile()
+    modules = {"profile008": FakeProfile(), "profile009": p009, "portal010": delta}
+    owner_usage = {"grantee": "sam_oms_owner", "grantor": "sam_oms_owner", "grantable": False, "privilege": "USAGE"}
+    reader_usage = {"grantee": GROUP, "grantor": "sam_oms_owner", "grantable": False, "privilege": "USAGE"}
+    reader_create = {"grantee": GROUP, "grantor": "sam_oms_owner", "grantable": False, "privilege": "CREATE"}
+    snap = dict(core_snapshot(entry.VERSIONS_010), portal010=good_portal())
+    snap["schemas"] = [{"name": "oms", "owner": "sam_oms_owner", "acl": [owner_usage, reader_usage, reader_create]},
+                       {"name": "oms_private", "owner": "sam_oms_owner", "acl": [owner_usage, reader_usage]}]
+    assert entry.evaluate_snapshot(snap, modules)["passed"] is True
+    # only the exact USAGE entry on oms is removed; anything else stays visible to the reviewed 009 comparison
+    assert p009.seen["schemas"][0]["acl"] == [owner_usage, reader_create]
+    assert p009.seen["schemas"][1]["acl"] == [owner_usage, reader_usage]
+    assert snap["schemas"][0]["acl"] == [owner_usage, reader_usage, reader_create]
+
+
 def test_010_delta_failure_is_reported_in_portal_category():
     modules = {"profile008": FakeProfile(), "profile009": FakeProfile(), "portal010": delta}
     portal = good_portal()
@@ -263,5 +279,6 @@ def test_patch_file_matches_the_proposed_copy():
     assert patch.startswith("--- installed/oms_reconcile_entrypoint.py (sha256 d8b62452")
     for line in ('+VERSIONS_009 = VERSIONS_008 + ["009"]', '+VERSIONS_010 = VERSIONS_009 + ["010"]',
                  '+    if versions == VERSIONS_009:', '+    if versions == VERSIONS_010:',
-                 '+    ("portal", ("Portal",)),', '+    ("controller", ("OMS-009 controller",)),'):
+                 '+    ("portal", ("Portal",)),', '+    ("controller", ("OMS-009 controller",)),',
+                 '+PORTAL_SCHEMA_ACL_ENTRY = {"grantee": "sam_portal_reader", "grantor": "sam_oms_owner", "grantable": False, "privilege": "USAGE"}'):
         assert line in patch
