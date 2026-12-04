@@ -48,7 +48,10 @@ def good_portal():
             "reader_database": {"login_connect": True, "create": False, "temp": False, "public_acl": [], "other_databases_acl": [],
                                 "acl": [{"grantee": GROUP, "grantor": OWNER, "privilege": "CONNECT", "grantable": False}]},
             "portal_memberships": [{"role": GROUP, "member": LOGIN, "inherit": True, "set": False, "admin": False}],
-            "reader_schema_usage": {"oms": True, "oms_private": False}, "reader_table_grants": 0,
+            "reader_schema_usage": {"oms": True, "oms_private": False},
+            "reader_object_grants": {"relations": [], "columns": [], "default_acls": [], "other_functions": [], "owned_objects": 0,
+                                     "schemas": [{"schema": "oms", "grantee": GROUP, "grantor": OWNER, "privilege": "USAGE",
+                                                  "grantable": False}]},
             "api_owner_create": {"oms": False, "oms_private": False}}
 
 
@@ -62,7 +65,7 @@ def test_body_pins_match_the_migration_sql():
 
 def test_good_snapshot_passes():
     result = delta.evaluate(good_portal())
-    assert result == {"profile": "oms010_portal_delta", "profile_version": 4, "reference_sha256": None,
+    assert result == {"profile": "oms010_portal_delta", "profile_version": 5, "reference_sha256": None,
                       "passed": True, "errors": []}
 
 
@@ -97,7 +100,8 @@ def _mutate(path, value):
     (("portal_memberships",), [{"role": GROUP, "member": LOGIN, "inherit": True, "set": True, "admin": False}],
      "Portal membership differs"),
     (("reader_schema_usage", "oms_private"), True, "Portal reader schema privileges differ"),
-    (("reader_table_grants",), 1, "Portal reader has table privileges"),
+    (("reader_object_grants", "relations"), [{"object": "x_other.t", "grantee": GROUP, "privilege": "SELECT"}],
+     "Portal reader has table, column, function, schema or default privileges"),
 ])
 def test_each_deviation_is_reported(path, value, prefix):
     if value is KeyError and path[0] == "portal_functions":
@@ -247,6 +251,29 @@ def test_grant_on_another_database_fails():
     assert any(e.startswith("Portal reader database privileges differ") for e in delta.evaluate(snap)["errors"])
 
 
+@pytest.mark.parametrize("key,value", [
+    ("relations", [{"object": "x_other.t", "grantee": GROUP, "privilege": "SELECT"}]),
+    ("columns", [{"object": "oms.project.id", "grantee": GROUP, "privilege": "SELECT"}]),
+    ("default_acls", [{"owner": OWNER, "schema": "oms", "objtype": "r", "grantee": GROUP, "privilege": "SELECT"}]),
+    ("other_functions", [{"object": "oms_private.append_audit(...)", "grantee": GROUP, "privilege": "EXECUTE"}]),
+    ("owned_objects", 1),
+    ("schemas", [{"schema": "oms", "grantee": GROUP, "grantor": OWNER, "privilege": "USAGE", "grantable": False},
+                 {"schema": "x_other", "grantee": GROUP, "grantor": "x_owner", "privilege": "USAGE", "grantable": False}]),
+    ("schemas", []), ("relations", None),
+])
+def test_catalog_level_grants_beyond_oms010_fail(key, value):
+    snap = good_portal()
+    snap["reader_object_grants"][key] = value
+    assert any(e.startswith("Portal reader has table, column, function, schema or default privileges")
+               for e in delta.evaluate(snap)["errors"])
+
+
+def test_missing_object_grants_capture_fails_closed():
+    snap = good_portal()
+    del snap["reader_object_grants"]
+    assert not delta.evaluate(snap)["passed"]
+
+
 def test_attributes_rederived_from_the_migration_sql():
     sql = MIGRATION.read_text()
     blocks = {m.group(1): m.group(2) for m in re.finditer(r"CREATE FUNCTION ([a-z_]+\.[a-z_]+)\((.*?)AS \$\$", sql, re.S)}
@@ -371,7 +398,7 @@ def test_010_core_view_drops_only_the_reader_usage_on_schema_oms():
 def test_010_delta_failure_is_reported_in_portal_category():
     modules = {"profile008": FakeProfile(), "profile009": FakeProfile(), "portal010": delta}
     portal = good_portal()
-    portal["reader_table_grants"] = 3
+    portal["reader_object_grants"]["relations"] = [{"object": "oms.project", "grantee": GROUP, "privilege": "SELECT"}]
     result = entry.evaluate_snapshot(dict(core_snapshot(entry.VERSIONS_010), portal010=portal), modules)
     assert result["passed"] is False and entry.categories(result["errors"]) == ["portal"]
 

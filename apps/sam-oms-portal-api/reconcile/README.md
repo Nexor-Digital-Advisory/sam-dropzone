@@ -94,3 +94,13 @@ rollback and re-apply). Unit tests: `tests/test_reconcile_oms010.py`.
   - the 010 objects grafted onto the live core capture pass with no error;
   - a STRICT tamper fails in the portal category only;
   - the proposed entrypoint passes read-only on live at 009.
+
+## Delta v5 (after the Codex CHANGES review of 8049aa6)
+
+- **Grants from the catalogs:** the portal roles' grants are read with `aclexplode` over `pg_class`, `pg_attribute`,
+  `pg_default_acl`, `pg_proc` and `pg_namespace` (owned objects via `pg_shdepend`), in every schema. This is
+  independent of `sam_verify`'s enabled roles, which was the `information_schema` blind spot. Exactly USAGE on
+  schema `oms` from `sam_oms_owner` is allowed; anything else fails.
+- **Concurrency:** 010a and its roles rollback take the same transaction-scoped advisory lock before any check,
+  and refuse to run unless the lock is held for the whole transaction (psql -1). Concurrent rollbacks serialize,
+  so the second one sees the consumed reversal and is refused.

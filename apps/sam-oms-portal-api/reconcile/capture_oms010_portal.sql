@@ -65,8 +65,34 @@ SELECT jsonb_build_object(
              FROM pg_database d, aclexplode(coalesce(d.datacl, acldefault('d', d.datdba))) a
              WHERE d.datname <> current_database()
                AND a.grantee IN (SELECT oid FROM pg_roles WHERE rolname IN ('sam_portal_reader', 'sam_login_portal_reader')))),
- 'reader_table_grants', (SELECT count(*) FROM information_schema.role_table_grants
-     WHERE grantee IN ('sam_portal_reader', 'sam_login_portal_reader')),
+ 'reader_object_grants', (WITH pr AS (SELECT oid FROM pg_roles WHERE rolname IN ('sam_portal_reader', 'sam_login_portal_reader'))
+   SELECT jsonb_build_object(
+     'relations', (SELECT coalesce(jsonb_agg(jsonb_build_object('object', n.nspname||'.'||c.relname, 'grantee', pg_get_userbyid(a.grantee),
+                     'privilege', a.privilege_type) ORDER BY n.nspname, c.relname, a.privilege_type), '[]'::jsonb)
+                   FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace, aclexplode(c.relacl) a
+                   WHERE c.relacl IS NOT NULL AND a.grantee IN (SELECT oid FROM pr)),
+     'columns', (SELECT coalesce(jsonb_agg(jsonb_build_object('object', n.nspname||'.'||c.relname||'.'||t.attname,
+                     'grantee', pg_get_userbyid(a.grantee), 'privilege', a.privilege_type) ORDER BY 1), '[]'::jsonb)
+                 FROM pg_attribute t JOIN pg_class c ON c.oid = t.attrelid JOIN pg_namespace n ON n.oid = c.relnamespace,
+                      aclexplode(t.attacl) a
+                 WHERE t.attacl IS NOT NULL AND a.grantee IN (SELECT oid FROM pr)),
+     'default_acls', (SELECT coalesce(jsonb_agg(jsonb_build_object('owner', pg_get_userbyid(d.defaclrole),
+                     'schema', coalesce(n.nspname, '*'), 'objtype', d.defaclobjtype, 'grantee', pg_get_userbyid(a.grantee),
+                     'privilege', a.privilege_type) ORDER BY 1), '[]'::jsonb)
+                 FROM pg_default_acl d LEFT JOIN pg_namespace n ON n.oid = d.defaclnamespace, aclexplode(d.defaclacl) a
+                 WHERE a.grantee IN (SELECT oid FROM pr) OR d.defaclrole IN (SELECT oid FROM pr)),
+     'other_functions', (SELECT coalesce(jsonb_agg(jsonb_build_object('object', n.nspname||'.'||p.proname||'('||pg_get_function_identity_arguments(p.oid)||')',
+                     'grantee', pg_get_userbyid(a.grantee), 'privilege', a.privilege_type) ORDER BY 1), '[]'::jsonb)
+                 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace, aclexplode(p.proacl) a
+                 WHERE p.proacl IS NOT NULL AND a.grantee IN (SELECT oid FROM pr)
+                   AND NOT (n.nspname IN ('oms', 'oms_private') AND p.proname LIKE 'portal\_%')),
+     'schemas', (SELECT coalesce(jsonb_agg(jsonb_build_object('schema', n.nspname, 'grantee', pg_get_userbyid(a.grantee),
+                     'grantor', pg_get_userbyid(a.grantor), 'privilege', a.privilege_type, 'grantable', a.is_grantable)
+                     ORDER BY n.nspname, a.privilege_type), '[]'::jsonb)
+                 FROM pg_namespace n, aclexplode(n.nspacl) a
+                 WHERE n.nspacl IS NOT NULL AND a.grantee IN (SELECT oid FROM pr)),
+     'owned_objects', (SELECT count(*) FROM pg_shdepend d WHERE d.deptype = 'o' AND d.refclassid = 'pg_authid'::regclass
+                     AND d.refobjid IN (SELECT oid FROM pr)))),
  'api_owner_create', jsonb_build_object(
      'oms', has_schema_privilege('sam_oms_api', 'oms', 'CREATE'),
      'oms_private', has_schema_privilege('sam_oms_api', 'oms_private', 'CREATE'))

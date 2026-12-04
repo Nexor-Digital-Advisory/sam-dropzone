@@ -9,7 +9,7 @@ prefixes the entrypoint maps to closed categories ("Portal ...").
 from __future__ import annotations
 
 PROFILE = "oms010_portal_delta"
-PROFILE_VERSION = 4
+PROFILE_VERSION = 5
 VERSIONS_010 = ["001", "002", "003", "004", "005", "006", "007", "008", "009", "010"]
 SEARCH_PATH = ["search_path=pg_catalog, pg_temp"]
 PRIVATE_OWNER = "sam_oms_owner"   # oms_private helpers (pinned OMS-008 convention)
@@ -150,8 +150,13 @@ def _errors(snapshot: dict) -> list[str]:
                    "acl": [{"grantee": GROUP, "grantor": PRIVATE_OWNER, "privilege": "CONNECT", "grantable": False}]}
     if database != expected_db:
         errors.append("Portal reader database privileges differ (CONNECT via the group from sam_oms_owner only; no PUBLIC, CREATE, TEMP or other database)")
-    if snapshot.get("reader_table_grants") != 0:
-        errors.append("Portal reader has table privileges")
+    # Catalog-level view (aclexplode over pg_class/pg_attribute/pg_default_acl/pg_proc/pg_namespace), independent of the
+    # caller's enabled roles: the portal roles hold exactly USAGE on schema oms (from sam_oms_owner) and nothing else.
+    expected_grants = {"relations": [], "columns": [], "default_acls": [], "other_functions": [], "owned_objects": 0,
+                       "schemas": [{"schema": "oms", "grantee": GROUP, "grantor": PRIVATE_OWNER, "privilege": "USAGE",
+                                    "grantable": False}]}
+    if snapshot.get("reader_object_grants") != expected_grants:
+        errors.append("Portal reader has table, column, function, schema or default privileges beyond OMS-010")
     if snapshot.get("api_owner_create") != {"oms": False, "oms_private": False}:
         errors.append("Portal migration left CREATE with the API owner")
     return errors

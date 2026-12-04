@@ -17,10 +17,17 @@
 -- =============================================================================
 
 SET LOCAL search_path TO pg_catalog, pg_temp;
+-- Serialize every OMS-010a apply and roles rollback cluster-wide for this database (transaction-scoped advisory
+-- lock; requires psql -1): a concurrent run waits here and then sees the other's committed audit/roles state.
+SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext('sam.oms010a.portal_roles'));
 
 DO $pre$
 DECLARE v_login text := 'sam_login_portal_reader'; v_group text := 'sam_portal_reader';
 BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND pid = pg_backend_pid() AND granted
+                   AND objid = (pg_catalog.hashtext('sam.oms010a.portal_roles')::bigint & 4294967295)::oid) THEN
+    RAISE EXCEPTION 'SAM02: run with psql -1 (the serialization lock must be held for the whole transaction)' USING ERRCODE = 'SAM02';
+  END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = session_user AND (rolsuper OR rolcreaterole)) THEN
     RAISE EXCEPTION 'SAM02: 010a must run as a cluster administrator (live: sam_admin)' USING ERRCODE = 'SAM02';
   END IF;

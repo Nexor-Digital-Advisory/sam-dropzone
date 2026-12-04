@@ -141,8 +141,18 @@ def test_010a_preflight_runs_before_any_role_ddl():
                    "unexpected membership involving the portal roles", "unexpected settings on the portal roles",
                    "portal roles own objects", "OMS database owned by sam_oms_owner",
                    "existing portal role has a connection limit or expiry", "unexpected database privileges on the portal roles",
-                   "portal roles hold privileges on another database; refusing"):
+                   "portal roles hold privileges on another database; refusing",
+                   "run with psql -1 (the serialization lock must be held for the whole transaction)"):
         assert needle in text, needle
+
+
+def test_010a_and_roles_rollback_share_the_serialization_lock():
+    lock = "pg_advisory_xact_lock(pg_catalog.hashtext('sam.oms010a.portal_roles'))"
+    for path in (ROLES, ROLES_ROLLBACK):
+        text = body(path)
+        assert lock in text and text.index(lock) < text.index("DO $pre$"), path.name
+    roles = body(ROLES)
+    assert roles.index(lock) < min(m.start() for m in re.finditer(r"\b(CREATE|ALTER) ROLE\b", roles))
 
 
 def test_010a_grants_connect_as_owner_and_checks_settings():
@@ -181,9 +191,12 @@ def test_roles_rollback_requires_010_rollback_first():
                    "expected_migration_sha256 does not match the latest 010 reversal",
                    "010 was applied and reverted before; pass its sha256, not never-applied", "'matched_010_reversal_event'",
                    "already consumed by a roles rollback (no replay); use roles-only",
-                   "roles-only requires the latest 010 reversal to be already consumed", "'mode'"):
+                   "roles-only requires the latest 010 reversal to be already consumed", "'mode'",
+                   "run with psql -1 (the serialization lock must be held for the whole transaction)"):
         assert needle in text
-    audit = text.index("oms_private.append_audit(")
+    lock = "pg_advisory_xact_lock(pg_catalog.hashtext('sam.oms010a.portal_roles'))"
+    assert text.index(lock) < text.index("DO $pre$") < text.index("oms_private.append_audit(")
+    audit =text.index("oms_private.append_audit(")
     assert "'portal_roles.reverted'" in text and audit < text.index("DROP ROLE")
     assert text.index("REVOKE CONNECT ON DATABASE %I FROM sam_portal_reader") < text.index("DROP ROLE")
     assert re.findall(r"DROP ROLE IF EXISTS ([a-z_]+);", text) == ["sam_login_portal_reader", "sam_portal_reader"]
