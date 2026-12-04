@@ -1,0 +1,3 @@
+# Install ONLY into the project virtualenv (python -m venv .venv; .venv/bin/pip install -r requirements.txt).
+# Never apt/pip global. Pure-Python psycopg needs libpq at runtime; the binary extra bundles it.
+psycopg[binary]>=3.1,<3.3
