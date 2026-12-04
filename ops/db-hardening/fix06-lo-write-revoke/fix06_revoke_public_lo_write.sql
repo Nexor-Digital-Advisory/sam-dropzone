@@ -70,7 +70,9 @@ BEGIN
             WHERE pc.relnamespace = 'pg_catalog'::regnamespace AND pc.relkind = 'r' AND a.attnum > 0 AND NOT a.attisdropped
               AND a.atttypid IN ('regproc'::regtype, 'pg_node_tree'::regtype)
            UNION SELECT unnest(ARRAY['pg_proc', 'pg_largeobject_metadata', 'pg_cast', 'pg_trigger', 'pg_event_trigger', 'pg_language',
-                                     'pg_foreign_data_wrapper', 'pg_extension', 'pg_aggregate'])
+                                     'pg_foreign_data_wrapper', 'pg_extension', 'pg_aggregate',
+                                     -- role and schema metadata read by the guards (no concurrent role promotion/rename)
+                                     'pg_authid', 'pg_auth_members', 'pg_namespace'])
            ORDER BY 1 LOOP
     EXECUTE format('LOCK TABLE pg_catalog.%I IN SHARE MODE', t);
   END LOOP;
@@ -79,6 +81,8 @@ $catlocks$;
 -- END CATALOG LOCKS
 SELECT pg_catalog.set_config('sam.fix06_evidence_ref', :'evidence_ref', true),
        pg_catalog.set_config('sam.fix06_actor', :'actor_principal_id', true),
+       pg_catalog.set_config('sam.fix06_write', '["pg_catalog.lo_creat(integer)", "pg_catalog.lo_create(oid)", "pg_catalog.lo_from_bytea(oid,bytea)", "pg_catalog.lowrite(integer,bytea)", "pg_catalog.lo_put(oid,bigint,bytea)", "pg_catalog.lo_truncate(integer,integer)", "pg_catalog.lo_truncate64(integer,bigint)", "pg_catalog.lo_unlink(oid)"]', true),
+       pg_catalog.set_config('sam.fix06_default_acl', '[{"grantee": "PUBLIC", "grantor": "sam_admin", "grantable": false, "privilege": "EXECUTE"}, {"grantee": "sam_admin", "grantor": "sam_admin", "grantable": false, "privilege": "EXECUTE"}]', true),
        pg_catalog.set_config('sam.fix06_candidates',
          '["pg_catalog.lo_creat(integer)", "pg_catalog.lo_create(oid)", "pg_catalog.lo_from_bytea(oid,bytea)", "pg_catalog.lowrite(integer,bytea)", "pg_catalog.lo_put(oid,bigint,bytea)", "pg_catalog.lo_truncate(integer,integer)", "pg_catalog.lo_truncate64(integer,bigint)", "pg_catalog.lo_unlink(oid)", "pg_catalog.lo_import(text)", "pg_catalog.lo_import(text,oid)"]',
          true);
@@ -144,6 +148,10 @@ BEGIN
     END IF;
     pre := pre || jsonb_build_array(jsonb_build_object('function', c, 'proacl', (SELECT proacl::text FROM pg_proc WHERE oid = o),
                                                        'acl', acl, 'public_execute', pub));
+    -- Only what a rollback could restore exactly may be revoked: a write function with exactly the default ACL.
+    IF pub AND (NOT current_setting('sam.fix06_write')::jsonb ? c OR acl IS DISTINCT FROM current_setting('sam.fix06_default_acl')::jsonb) THEN
+      RAISE EXCEPTION 'FIX06: PUBLIC can execute % but its ACL is not restorable by FIX-06 (%); refusing', c, acl USING ERRCODE = 'SAM02';
+    END IF;
     IF pub THEN
       tgt := tgt || jsonb_build_array(c);
     END IF;
@@ -192,7 +200,7 @@ BEGIN
     UNION ALL
     SELECT 'routine body mentions a write function: ' || p.oid::regprocedure::text
       FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-     WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND p.prosqlbody IS NULL
+     WHERE p.oid >= 16384 AND p.prosqlbody IS NULL   -- every non-bootstrap routine, whatever its schema
        AND p.prosrc ~* '(lo_creat|lo_create|lo_from_bytea|lowrite|lo_put|lo_truncate|lo_truncate64|lo_unlink|lo_import)'
     UNION ALL
     SELECT 'aggregate uses a write function: ' || a.aggfnoid::regprocedure::text FROM pg_aggregate a
@@ -217,24 +225,24 @@ BEGIN
   -- Unscannable or wrapping code, and prepared transactions (which outlive pg_stat_activity), are refusal reasons too.
   IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'lo')
      OR EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-                 WHERE p.proname = 'lo_manage' AND n.nspname NOT IN ('pg_catalog', 'information_schema')) THEN
+                 WHERE p.proname = 'lo_manage' AND p.oid >= 16384) THEN
     reasons := reasons || 'the lo extension (lo_manage) is present'::text;
   END IF;
   IF EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-              WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')
+              WHERE p.oid >= 16384
                 AND p.prokind <> 'a'   -- aggregates are internal stubs; their support functions are checked via pg_aggregate
                 AND p.prolang IN (SELECT oid FROM pg_language WHERE lanname IN ('c', 'internal'))) THEN
     reasons := reasons || 'non-system C/internal routines exist and cannot be scanned for large-object writes'::text;
   END IF;
   IF EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace JOIN pg_roles r ON r.oid = p.proowner
-              WHERE p.prosecdef AND r.rolsuper AND n.nspname NOT IN ('pg_catalog', 'information_schema')) THEN
+              WHERE p.prosecdef AND r.rolsuper AND p.oid >= 16384) THEN
     reasons := reasons || 'superuser-owned SECURITY DEFINER routines exist (possible write wrappers)'::text;
   END IF;
   -- U& identifiers/strings are decoded at parse time, so an unparsed body using them cannot be matched textually.
   reasons := reasons || ARRAY(
     SELECT 'routine body uses Unicode escapes (U&) and cannot be scanned: ' || p.oid::regprocedure::text
       FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-     WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND p.prosqlbody IS NULL AND p.prosrc ~* 'u&');
+     WHERE p.oid >= 16384 AND p.prosqlbody IS NULL AND p.prosrc ~* 'u&');
   IF current_setting('max_prepared_transactions')::int > 0 OR EXISTS (SELECT 1 FROM pg_prepared_xacts) THEN
     reasons := reasons || 'prepared transactions are enabled or exist (max_prepared_transactions must be 0)'::text;
   END IF;

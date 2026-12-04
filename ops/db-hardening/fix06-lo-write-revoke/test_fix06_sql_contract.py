@@ -22,9 +22,13 @@ def body(path):
     return "\n".join(line for line in path.read_text(encoding="utf-8").splitlines() if not line.lstrip().startswith("--"))
 
 
-def candidates(path):
-    m = re.search(r"'(\[\"pg_catalog\.lo_creat\(integer\)\".*?\])'", body(path), re.S)
+def setting(path, name):
+    m = re.search(r"set_config\('sam\." + name + r"',\s*'(\[.*?\])',\s*true\)", body(path), re.S)
     return json.loads(m.group(1))
+
+
+def candidates(path):
+    return setting(path, "fix06_candidates")
 
 
 def test_candidate_list_is_the_write_functions_and_identical_everywhere():
@@ -58,17 +62,17 @@ def test_rollback_restores_only_the_recorded_set_to_public():
         assert msg in text, msg
     assert "ambiguous latest FIX-06 apply (duplicate txid)" in text and "occurred_at DESC" not in text
     assert candidates(ROLLBACK) == CANDIDATES
-    assert "current_setting('sam.fix06_candidates')::jsonb ? (x ->> 'function')" in text   # GRANT list re-filtered
+    assert "current_setting('sam.fix06_write')::jsonb ? (x ->> 'function')" in text   # GRANT list re-filtered (write functions only)
 
 
 def test_verify_status_requires_every_condition():
     text = body(VERIFY)
-    applied = re.search(r"CASE WHEN (.*?) THEN 'applied'", text, re.S).group(1)
+    applied = text[text.index("'status', CASE WHEN"):text.index("THEN 'applied'")]
     for cond in ("db_ok", "inventory_complete", "public_n = 0", "reach_n = 0", "lo_n = 0", "unrestored_apply"):
         assert cond in applied, cond
     assert "'inconsistent'" in text and "'failed'" in text
     assert "FROM applies ORDER BY tx DESC LIMIT 1" in text and "AS ambiguous" in text
-    for cond in ("scan_n = 0", "NOT ambiguous", "drift_n = 0"):
+    for cond in ("scan_n = 0", "NOT ambiguous", "drift_n = 0", "payload_ok"):
         assert cond in applied, cond
 
 
@@ -127,7 +131,8 @@ def test_apply_refuses_when_large_objects_or_code_depend_on_the_write_path():
 
 def test_verify_is_read_only():
     text = body(VERIFY)
-    assert text.lstrip().startswith("BEGIN TRANSACTION READ ONLY;") and text.rstrip().endswith("ROLLBACK;")
+    assert text.lstrip().startswith("BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY;") and text.rstrip().endswith("ROLLBACK;")
+    assert "\nSELECT pg_catalog.set_config" not in text          # one JSON object on stdout
     assert not re.search(r"\b(GRANT|REVOKE|INSERT|UPDATE|DELETE|CREATE|ALTER|DROP)\b", text)
 
 
@@ -187,7 +192,7 @@ def test_confirmation_waits_then_confirms_or_safely_restores():
     assert re.findall(r"GRANT [A-Z ]+ON FUNCTION %s TO (\w+)", text) == ["PUBLIC"]
     restore = text[text.index("DO $restore$"):text.index("$restore$;")]
     assert "IF current_setting('sam.fix06_outcome') = 'restored' THEN" in restore
-    assert "current_setting('sam.fix06_candidates')::jsonb ? (x ->> 'function')" in restore
+    assert "current_setting('sam.fix06_write')::jsonb ? (x ->> 'function')" in restore
 
 
 def test_apply_requires_confirmation_and_verify_knows_it():
@@ -225,7 +230,7 @@ def test_event_provenance_and_ambiguity():
     sel = fragment(CONFIRM, "APPLY EVENT SELECTION")
     assert sel == fragment(ROLLBACK, "APPLY EVENT SELECTION")
     assert "policy_ref = 'fix06_revoke_public_lo_write.sql' AND event_payload ->> 'session_user' = 'sam_admin'" in sel
-    assert "'^[0-9]{1,18}$'" in sel and "ambiguous latest FIX-06 apply (duplicate txid)" in sel
+    assert "'^[1-9][0-9]{0,17}$'" in sel and "ambiguous latest FIX-06 apply (duplicate txid)" in sel
     for path in (CONFIRM, ROLLBACK):
         text = body(path)
         assert "policy_ref IN ('fix06_revoke_public_lo_write_rollback.sql', 'fix06_confirm.sql')" in text, path.name
@@ -241,12 +246,79 @@ def test_confirmation_audit_is_bounded_with_a_minimal_fallback():
     text = body(CONFIRM)
     audit = text[text.index("DO $audit$"):text.index("$audit$;", text.index("DO $audit$") + 10)]
     assert "WHERE ord <= 10" in audit and "left(r, 160)" in audit
-    assert audit.count("oms_private.append_audit(") == 2 and "EXCEPTION WHEN OTHERS THEN" in audit
+    assert audit.count("oms_private.append_audit(") == 2 and "EXCEPTION WHEN SQLSTATE 'SAM03' THEN" in audit
     assert "truncated: full payload rejected by the audit helper" in audit
     assert text.index("DO $audit$") < text.index("DO $restore$")      # the audit cannot block the safe rollback
 
 
 def test_verify_reports_drift_against_the_recorded_post_apply_state():
     text = body(VERIFY)
-    assert "drift AS (" in text and "jsonb_array_elements(la.event_payload -> 'pre')" in text
+    assert "drift AS (" in text and "FROM pre_arr pa, jsonb_array_elements(pa.pre) e" in text
     assert "ACL drift since the latest apply on" in text and "|| current_setting('sam.fix06_reasons')::jsonb" in text
+
+
+DEFAULT_ACL = [{"grantee": "PUBLIC", "grantor": "sam_admin", "grantable": False, "privilege": "EXECUTE"},
+               {"grantee": "sam_admin", "grantor": "sam_admin", "grantable": False, "privilege": "EXECUTE"}]
+
+
+@pytest.mark.parametrize("path", [APPLY, ROLLBACK, CONFIRM, VERIFY])
+def test_restorable_contract_constants(path):
+    assert setting(path, "fix06_write") == WRITE
+    assert setting(path, "fix06_default_acl") == DEFAULT_ACL
+
+
+def test_restoration_never_grants_import_and_only_from_the_default_acl():
+    check = fragment(CONFIRM, "RESTORABLE CHECK")
+    assert check == fragment(ROLLBACK, "RESTORABLE CHECK")
+    assert "NOT current_setting('sam.fix06_write')::jsonb ? f" in check
+    assert "x -> 'acl' IS DISTINCT FROM current_setting('sam.fix06_default_acl')::jsonb" in check
+    for path, block in ((CONFIRM, "$restore$"), (ROLLBACK, "$grant$")):
+        text = body(path)
+        loop = text[text.index("DO " + block):text.index(block + ";")]
+        assert "current_setting('sam.fix06_write')::jsonb ? (x ->> 'function')" in loop, path.name
+        assert "x -> 'acl' = current_setting('sam.fix06_default_acl')::jsonb" in loop, path.name
+        assert "sam.fix06_candidates" not in loop, path.name                  # never the full list (lo_import)
+        assert text.index("records a pre-state that is not restorable") < text.index("DO " + block)
+    assert "lo_export" not in json.dumps(WRITE) and all("lo_import" not in f for f in WRITE)
+    apply = body(APPLY)
+    assert "but its ACL is not restorable by FIX-06" in apply                  # apply refuses what restore could not undo
+
+
+def test_scan_excludes_bootstrap_objects_by_oid_not_by_schema_name():
+    block = scan_block(APPLY)
+    assert "nspname NOT IN" not in block and block.count("p.oid >= 16384") == 5
+    for path in (APPLY, CONFIRM, VERIFY, ROLLBACK):
+        assert "nspname NOT IN ('pg_catalog', 'information_schema')" not in path.read_text(encoding="utf-8"), path.name
+
+
+def test_catalog_locks_include_role_and_schema_metadata():
+    block = fragment(APPLY, "CATALOG LOCKS")
+    for rel in ("pg_authid", "pg_auth_members", "pg_namespace"):
+        assert "'" + rel + "'" in block, rel
+
+
+def test_markers_and_txids_validated_identically():
+    txre = "'^[1-9][0-9]{0,17}$'"
+    for path in (CONFIRM, ROLLBACK, VERIFY):
+        text = body(path)
+        assert "'^[0-9]{1,18}$'" not in text, path.name                      # no leading zeros
+        assert txre in text, path.name
+    for path in (CONFIRM, ROLLBACK):
+        text = body(path)
+        assert text.count("AND event_payload ->> 'database' = current_database() AND event_payload ->> 'txid' ~ '^[1-9][0-9]{0,17}$'") >= 1
+    assert "event_payload ->> 'session_user' = 'sam_admin' AND event_payload ->> 'txid' ~ '^[1-9][0-9]{0,17}$'" in body(VERIFY)
+
+
+def test_verify_payload_validation_and_pending_status():
+    text = body(VERIFY)
+    assert "payload_ok AS (" in text and "latest apply payload invalid" in text
+    assert "WHERE (SELECT ok FROM payload_ok)" in text                         # drift only against a valid baseline
+    assert "CASE WHEN jsonb_typeof(la.event_payload -> 'pre') = 'array'" in text   # malformed -> invalid, never an error
+    pending = text[text.index("THEN 'applied'"):text.index("THEN 'pending_confirmation'")]
+    assert "scan_n" not in pending and "lo_n" not in pending                   # confirm decides; conditions listed in failed
+
+
+def test_confirmation_lows():
+    text = body(CONFIRM)
+    assert "EXCEPTION WHEN SQLSTATE 'SAM03' THEN" in text and "WHEN OTHERS" not in text
+    assert "'large_object_count', current_setting('sam.fix06_lo_n')::bigint" in text

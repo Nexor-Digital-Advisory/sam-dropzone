@@ -75,11 +75,14 @@ Superusers are not affected.
 - **Concurrent changes:** SHARE locks are held until commit on every catalog the dependency scan reads. That is
   every `pg_catalog` table with a `regproc` or `pg_node_tree` column, plus `pg_proc`, `pg_largeobject_metadata`,
   `pg_cast`, `pg_trigger`, `pg_event_trigger`, `pg_language`, `pg_foreign_data_wrapper`, `pg_extension` and
-  `pg_aggregate`. No DDL and no GRANT or REVOKE can add a caller or change an ACL between the scan and the commit.
+  `pg_aggregate`, and the role and schema metadata read by the guards: `pg_authid`, `pg_auth_members` and
+  `pg_namespace`. As a result no role can be promoted to superuser while the apply or the confirmation runs. No DDL and no GRANT or REVOKE can add a caller or change an ACL between the scan and the commit.
   The confirmation takes the same locks.
 - **Quiet window:** the apply refuses while any other client session holds a write transaction or waits on
   `pg_largeobject_metadata`. It checks this before the REVOKE and again before commit.
 - **Large objects:** it refuses when any large object exists.
+- **Bootstrap exclusion by OID (FIX-06e):** the scan skips only bootstrap objects (`oid < 16384`), never whole schemas.
+  A routine installed locally in `pg_catalog` or `information_schema` is scanned like any other.
 - **Unscannable code and prepared transactions:** these are reasons produced by the shared dependency scan, so the
   apply refuses on them, the confirmation restores on them and the verifier reports them. The cases are:
   - the `lo` extension or `lo_manage` is present;
@@ -146,6 +149,25 @@ routines, such as a view, can also add a caller while the apply runs.
 ACL drift since the apply is refused without changes. A confirmation that already ran is refused (no replay), and
 so is a confirmation of an apply that was restored.
 
+## Restorable contract (FIX-06e, HIGH `forged_prestate_grants_server_file_access`)
+
+Restoration, both in the rollback and in a failed confirmation, can only ever give PUBLIC back one of the 8 write
+functions. It never touches `lo_import` or `lo_export`, which read and write files on the server. It does so only
+when the recorded pre-state ACL of that function is exactly the allowed default ACL: owner `sam_admin` and PUBLIC
+EXECUTE, both granted by `sam_admin`, not grantable.
+
+This is enforced in three places:
+
+- **Before any restore.** A shared check, identical in the confirmation and the rollback, refuses an apply event
+  whose `revoked` list contains anything outside the 8 write functions, or whose PUBLIC-executable pre-state is not
+  exactly the default ACL.
+- **In the GRANT loops.** They re-filter on the 8 write functions and on the default ACL.
+- **At apply time.** The apply refuses when PUBLIC can execute a candidate whose ACL a rollback could not restore
+  exactly, for example `lo_import` granted to PUBLIC.
+
+As a result, a forged audit history can no longer turn a restore into a grant of server-side file access, nor into
+any ACL other than the PostgreSQL default.
+
 ## Rollback
 
 The rollback picks the latest apply by its recorded `txid`. It validates the event payload against the fixed
@@ -165,25 +187,32 @@ FIX-06 events count only when two conditions hold:
   caller-supplied key;
 - their `policy_ref` names the FIX-06 script that writes that event type.
 
-The latest apply is chosen by `txid`, which must be a valid bigint. A tie is refused as ambiguous. Restore and
-confirmation markers are subject to the same provenance check.
+The latest apply is chosen by `txid`, which must match `^[1-9][0-9]{0,17}$` (no leading zeros, so a textual tie is
+also a numeric tie). A tie is refused as ambiguous.
 
-## Residual risks (review d4459470 and 789f4234; MEDIUM/LOW, documented separately)
+Restore and confirmation markers are validated identically in the confirmation, the rollback and the verifier:
 
-| # | Finding | Status after FIX-06d | Residual |
+- the provenance check (`session_user` and `policy_ref`);
+- the same database;
+- a valid `txid`.
+
+## Residual risks (reviews d4459470, 789f4234 and 25c40bf8; documented separately)
+
+| # | Finding | Status after FIX-06e | Residual |
 |---|---|---|---|
-| M1 | prepared transactions | **Enforced** | The scan refuses or restores unless `max_prepared_transactions = 0` and no prepared transaction exists (live: 0). Checking `pg_prepared_xacts` alone would not be enough. |
-| M2 | concurrent dependency DDL | **Closed** | SHARE locks on every scanned catalog are held from the scan to the commit, in both the apply and the confirmation. |
-| M3 | event provenance and payload | **Mitigated** | Events are filtered by the helper-written `session_user` and by `policy_ref`. Residual: the `oms.audit_event` table owner (`sam_oms_owner`), or a superuser, can still insert a row directly with any payload. Note that `sam_oms_owner` has no authority over the candidate functions' ACLs; they belong to `sam_admin`. |
-| M4 | txid ordering after a cross-cluster logical restore | **Documented** | After such a restore, the old events' txids are not comparable with new ones. If the hardened ACL was restored, a new apply refuses ("nothing to revoke"), and a new event can still sort below the old history. Recovery is a manual, human-approved decision: run `fix06_verify.sql` and decide case by case; no automatic procedure is provided. |
-| M5 | txid validation and duplicates | **Closed** | `txid` must match `^[0-9]{1,18}$`, and a duplicate at the top is refused as ambiguous in the confirmation, the rollback and the verifier. |
-| M6 | verifier false `applied` | **Closed** | `applied` now requires the confirmation, a clean dependency scan (the same scan as the apply), an unambiguous provenance-checked apply and no ACL drift against the recorded post-apply state. |
-| — | unbounded lock waits | **Closed** | `lock_timeout = '30s'` in the apply, the confirmation and the rollback; a timeout aborts with no change. |
-| — | audit payload limit in the safe rollback | **Closed** | The payload is bounded, with a minimal fallback. |
-| L1 | `DROP OWNED` | Accepted | It only affects objects that already exist. The apply refuses when one exists, and the confirmation restores if one appears. |
+| H | forged pre-state → PUBLIC on `lo_import` | **Closed** | See "Restorable contract". |
+| M1 | prepared transactions | **Enforced** | Requires `max_prepared_transactions = 0` and no prepared transaction (live: 0). |
+| M2 | concurrent dependency DDL, role promotion | **Closed** | SHARE locks on every scanned catalog, including `pg_authid`, `pg_auth_members` and `pg_namespace`, from the scan to the commit, in both the apply and the confirmation. |
+| M3 | event provenance and markers | **Mitigated** | Events are filtered by the helper-written `session_user` and by `policy_ref`; markers by database and txid, identically on every path. Residual: the `oms.audit_event` owner (`sam_oms_owner`), or a superuser, can still insert rows directly. With the restorable contract, such a row can at worst block or trigger a restore to the PostgreSQL default ACL; it can never grant anything else. |
+| M4 | txid ordering after a cross-cluster logical restore | Documented | The old txids are not comparable with new ones. Recovery is a manual, human-approved decision based on `fix06_verify.sql`. |
+| M5 | txid validation, ties, leading zeros | **Closed** | `^[1-9][0-9]{0,17}$` everywhere, and a tie is refused (confirmation, rollback) or reported (verifier). |
+| M6 | verifier: snapshot, payload, pending status | **Closed** | One REPEATABLE READ snapshot. The payload is validated against the same contract as the confirmation and the rollback, and malformed values give `inconsistent`, never an error. Any unconfirmed apply is `pending_confirmation`, with its conditions listed. |
+| — | scan exclusion by schema name | **Closed** | Exclusion by bootstrap OID. |
+| L1 | `DROP OWNED` | Accepted | Only affects existing objects. The apply refuses when one exists, and the confirmation restores if one appears. |
 | L2 | verifier after a rollback to a partial baseline | Accepted | Reports `inconsistent`. Live has the full baseline (8/8). |
-| L3 | lock wait on the same catalog in another database | Accepted | Can cause a spurious refusal; the scripts fail closed and can be retried. |
-| L4 | dump/restore coverage | Partial | The full dump and restore keeps the revokes (D1). The harness ignores restore errors and does not check the `lo_import` ACLs or the audit lifecycle. A `--no-acl` or schema-filtered dump does not carry the revokes; re-run `fix06_verify.sql` after any restore. |
+| L3 | lock wait on the same catalog in another database | Accepted | Fails closed; retry. |
+| L4 | dump/restore coverage | Partial | The full dump and restore keeps the revokes (D1). A `--no-acl` or schema-filtered dump does not; re-run `fix06_verify.sql` after any restore. |
+| — | audit handler, large-object count, verifier output | **Closed** | Only `SAM03` (audit-helper rejections) is caught; the full large-object count is recorded; the verifier prints exactly one JSON object. |
 
 Further residual risk: SQL built dynamically by concatenating fragments of a function name inside `EXECUTE` cannot
 be detected by any scan. Live has 11 OMS plpgsql routines that mention `execute`, and none mentions a write
@@ -192,29 +221,23 @@ function.
 ## Validation on a clone of live
 
 The clone runs with `--network none`, on tmpfs, with `sam_admin` as the bootstrap superuser, as on live. Result:
-`fix06d-clone.log`, 88 PASS / 0 FAIL.
+`fix06e-clone.log`, 104 PASS / 0 FAIL.
 
-- **Refusals:**
-  - N1–N21, as before;
-  - N22: a plpgsql body that calls `U&"lo\005fcreate"`.
-- **Confirmation:**
-  - K0–K4, as before, including the reproduced post-commit race, which is restored safely;
-  - K5: apply and confirmation in one transaction are refused, and nothing changes;
-  - K6: a diagnostic that the audit helper rejects (a synthetic token-like view name) still leads to a restore, with
-    the minimal audit payload recorded;
-  - K7: a superuser SECURITY DEFINER routine that appears after the apply leads to a restore at confirmation;
-  - K8: a lock held for 36 s produces a lock timeout and no change.
-- **Verifier:**
-  - V1: it reports a stored caller;
-  - V2: it reports ACL drift from a named grant to another superuser;
-  - V3: it returns to `applied` once both are removed.
-- **Provenance:**
-  - P1: an apply event written by a non-`sam_admin` session is ignored;
-  - P2: a restore marker with a foreign `policy_ref` is ignored.
-- **Ambiguity:**
-  - F4: a duplicate top txid is refused;
-  - F5: the verifier reports the ambiguity.
-- **Earlier checks:** the held-open apply, concurrency, forgery, txid ordering and dump/restore checks still pass.
+New in FIX-06e:
 
-Static contract tests: `test_fix06_sql_contract.py`, 25 tests. They detect 8 targeted mutations of the FIX-06d
+- **H1:** a forged apply event, with valid provenance, recording `lo_import(text)` as PUBLIC-executable and revoked.
+  Both the rollback and the confirmation refuse it; `lo_import` is never granted, the ACL does not change, and the
+  verifier reports the invalid payload.
+- **H2:** a forged pre-state with a non-default ACL on a write function is refused, with no ACL change.
+- **N23:** a routine installed in `information_schema` is scanned and refused.
+- **N24:** the apply refuses when PUBLIC holds `lo_import`.
+- **A0d:** a role promotion is blocked while the apply holds its locks.
+- **K9:** an unconfirmed apply with a stored caller reports `pending_confirmation`, and the confirmation restores.
+- **L1:** the documented verifier command prints exactly one line.
+- **M3:** restore markers for another database, or without a valid txid, are ignored by every path.
+- **M4:** a txid with a leading zero is neither the latest apply nor a tie.
+
+Every earlier check (N1–N22, K0–K8, V1–V3, P1–P2, F1–F5, concurrency, dump/restore) still passes.
+
+Static contract tests: `test_fix06_sql_contract.py`, 35 tests. They detect 9 targeted mutations of the FIX-06e
 changes.

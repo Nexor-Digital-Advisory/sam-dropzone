@@ -32,6 +32,8 @@ LOCK TABLE pg_catalog.pg_proc IN SHARE MODE;
 SELECT pg_catalog.set_config('sam.fix06_expected_event', :'expected_apply_event_id', true),
        pg_catalog.set_config('sam.fix06_evidence_ref', :'rollback_evidence_ref', true),
        pg_catalog.set_config('sam.fix06_actor', :'rollback_actor_principal_id', true),
+       pg_catalog.set_config('sam.fix06_write', '["pg_catalog.lo_creat(integer)", "pg_catalog.lo_create(oid)", "pg_catalog.lo_from_bytea(oid,bytea)", "pg_catalog.lowrite(integer,bytea)", "pg_catalog.lo_put(oid,bigint,bytea)", "pg_catalog.lo_truncate(integer,integer)", "pg_catalog.lo_truncate64(integer,bigint)", "pg_catalog.lo_unlink(oid)"]', true),
+       pg_catalog.set_config('sam.fix06_default_acl', '[{"grantee": "PUBLIC", "grantor": "sam_admin", "grantable": false, "privilege": "EXECUTE"}, {"grantee": "sam_admin", "grantor": "sam_admin", "grantable": false, "privilege": "EXECUTE"}]', true),
        pg_catalog.set_config('sam.fix06_candidates',
          '["pg_catalog.lo_creat(integer)", "pg_catalog.lo_create(oid)", "pg_catalog.lo_from_bytea(oid,bytea)", "pg_catalog.lowrite(integer,bytea)", "pg_catalog.lo_put(oid,bigint,bytea)", "pg_catalog.lo_truncate(integer,integer)", "pg_catalog.lo_truncate64(integer,bigint)", "pg_catalog.lo_unlink(oid)", "pg_catalog.lo_import(text)", "pg_catalog.lo_import(text,oid)"]',
          true);
@@ -74,12 +76,12 @@ BEGIN
   SELECT id INTO latest FROM oms.audit_event
    WHERE event_type = 'large_object_write.public_revoked' AND object_type = 'database_acl'
      AND policy_ref = 'fix06_revoke_public_lo_write.sql' AND event_payload ->> 'session_user' = 'sam_admin'
-     AND event_payload ->> 'database' = current_database() AND event_payload ->> 'txid' ~ '^[0-9]{1,18}$'
-   ORDER BY CASE WHEN event_payload ->> 'txid' ~ '^[0-9]{1,18}$' THEN (event_payload ->> 'txid')::bigint END DESC NULLS LAST LIMIT 1;
+     AND event_payload ->> 'database' = current_database() AND event_payload ->> 'txid' ~ '^[1-9][0-9]{0,17}$'
+   ORDER BY CASE WHEN event_payload ->> 'txid' ~ '^[1-9][0-9]{0,17}$' THEN (event_payload ->> 'txid')::bigint END DESC NULLS LAST LIMIT 1;
   IF latest IS NOT NULL AND (SELECT count(*) FROM oms.audit_event x
         WHERE x.event_type = 'large_object_write.public_revoked' AND x.object_type = 'database_acl'
           AND x.policy_ref = 'fix06_revoke_public_lo_write.sql' AND x.event_payload ->> 'session_user' = 'sam_admin'
-          AND x.event_payload ->> 'database' = current_database()
+          AND x.event_payload ->> 'database' = current_database() AND x.event_payload ->> 'txid' ~ '^[1-9][0-9]{0,17}$'
           AND x.event_payload ->> 'txid' = (SELECT event_payload ->> 'txid' FROM oms.audit_event WHERE id = latest)) > 1 THEN
     RAISE EXCEPTION 'FIX06: ambiguous latest FIX-06 apply (duplicate txid); refusing' USING ERRCODE = 'SAM02';
   END IF;
@@ -93,6 +95,7 @@ BEGIN
   END IF;
   IF EXISTS (SELECT 1 FROM oms.audit_event WHERE event_type = 'large_object_write.public_restored'
                AND object_type = 'database_acl' AND event_payload ->> 'restores_event' = latest::text
+               AND event_payload ->> 'database' = current_database() AND event_payload ->> 'txid' ~ '^[1-9][0-9]{0,17}$'
                AND event_payload ->> 'session_user' = 'sam_admin'
                AND policy_ref IN ('fix06_revoke_public_lo_write_rollback.sql', 'fix06_confirm.sql')) THEN
     RAISE EXCEPTION 'FIX06: that apply was already rolled back (no replay)' USING ERRCODE = 'SAM02';
@@ -111,6 +114,19 @@ BEGIN
      OR ev ->> 'executed_by' IS DISTINCT FROM 'sam_admin' THEN
     RAISE EXCEPTION 'FIX06: apply event % payload is inconsistent with the fixed candidate list; refusing', latest USING ERRCODE = 'SAM02';
   END IF;
+  -- BEGIN RESTORABLE CHECK (identical in confirm and rollback)
+  -- A restore may only give PUBLIC back one of the 8 write functions, and only from exactly the allowed default ACL
+  -- (owner + PUBLIC EXECUTE, granted by sam_admin): a forged pre-state can never yield lo_import/lo_export or any
+  -- other grant.
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements_text(ev -> 'revoked') f WHERE NOT current_setting('sam.fix06_write')::jsonb ? f)
+     OR EXISTS (SELECT 1 FROM jsonb_array_elements(ev -> 'pre') x
+                 WHERE x ->> 'public_execute' = 'true'
+                   AND (NOT current_setting('sam.fix06_write')::jsonb ? (x ->> 'function')
+                        OR x -> 'acl' IS DISTINCT FROM current_setting('sam.fix06_default_acl')::jsonb)) THEN
+    RAISE EXCEPTION 'FIX06: apply event % records a pre-state that is not restorable (only the 8 write functions, from exactly the default ACL); refusing',
+      latest USING ERRCODE = 'SAM02';
+  END IF;
+  -- END RESTORABLE CHECK
   -- No drift since the apply: every recorded function is exactly at its post-apply ACL.
   FOR e IN SELECT jsonb_array_elements(ev -> 'pre') LOOP
     o := to_regprocedure(e ->> 'function');
@@ -162,7 +178,8 @@ BEGIN
   -- Only validated entries: members of the fixed candidate list recorded as PUBLIC-executable before the apply.
   FOR c IN SELECT x ->> 'function' FROM oms.audit_event, jsonb_array_elements(event_payload -> 'pre') x
             WHERE id = current_setting('sam.fix06_event')::uuid AND (x ->> 'public_execute')::boolean
-              AND current_setting('sam.fix06_candidates')::jsonb ? (x ->> 'function') LOOP
+              AND current_setting('sam.fix06_write')::jsonb ? (x ->> 'function')   -- never lo_import/lo_export
+              AND x -> 'acl' = current_setting('sam.fix06_default_acl')::jsonb LOOP
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO PUBLIC', to_regprocedure(c)::oid::regprocedure);
   END LOOP;
 END

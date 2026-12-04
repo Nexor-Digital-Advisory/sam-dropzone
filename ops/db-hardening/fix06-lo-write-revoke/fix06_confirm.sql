@@ -39,6 +39,8 @@ SELECT pg_catalog.set_config('sam.fix06_expected_event', :'expected_apply_event_
        pg_catalog.set_config('sam.fix06_evidence_ref', :'evidence_ref', true),
        pg_catalog.set_config('sam.fix06_actor', :'actor_principal_id', true),
        pg_catalog.set_config('sam.fix06_wait', :'confirm_wait_seconds', true),
+       pg_catalog.set_config('sam.fix06_write', '["pg_catalog.lo_creat(integer)", "pg_catalog.lo_create(oid)", "pg_catalog.lo_from_bytea(oid,bytea)", "pg_catalog.lowrite(integer,bytea)", "pg_catalog.lo_put(oid,bigint,bytea)", "pg_catalog.lo_truncate(integer,integer)", "pg_catalog.lo_truncate64(integer,bigint)", "pg_catalog.lo_unlink(oid)"]', true),
+       pg_catalog.set_config('sam.fix06_default_acl', '[{"grantee": "PUBLIC", "grantor": "sam_admin", "grantable": false, "privilege": "EXECUTE"}, {"grantee": "sam_admin", "grantor": "sam_admin", "grantable": false, "privilege": "EXECUTE"}]', true),
        pg_catalog.set_config('sam.fix06_candidates',
          '["pg_catalog.lo_creat(integer)", "pg_catalog.lo_create(oid)", "pg_catalog.lo_from_bytea(oid,bytea)", "pg_catalog.lowrite(integer,bytea)", "pg_catalog.lo_put(oid,bigint,bytea)", "pg_catalog.lo_truncate(integer,integer)", "pg_catalog.lo_truncate64(integer,bigint)", "pg_catalog.lo_unlink(oid)", "pg_catalog.lo_import(text)", "pg_catalog.lo_import(text,oid)"]',
          true);
@@ -84,12 +86,12 @@ BEGIN
   SELECT id INTO latest FROM oms.audit_event
    WHERE event_type = 'large_object_write.public_revoked' AND object_type = 'database_acl'
      AND policy_ref = 'fix06_revoke_public_lo_write.sql' AND event_payload ->> 'session_user' = 'sam_admin'
-     AND event_payload ->> 'database' = current_database() AND event_payload ->> 'txid' ~ '^[0-9]{1,18}$'
-   ORDER BY CASE WHEN event_payload ->> 'txid' ~ '^[0-9]{1,18}$' THEN (event_payload ->> 'txid')::bigint END DESC NULLS LAST LIMIT 1;
+     AND event_payload ->> 'database' = current_database() AND event_payload ->> 'txid' ~ '^[1-9][0-9]{0,17}$'
+   ORDER BY CASE WHEN event_payload ->> 'txid' ~ '^[1-9][0-9]{0,17}$' THEN (event_payload ->> 'txid')::bigint END DESC NULLS LAST LIMIT 1;
   IF latest IS NOT NULL AND (SELECT count(*) FROM oms.audit_event x
         WHERE x.event_type = 'large_object_write.public_revoked' AND x.object_type = 'database_acl'
           AND x.policy_ref = 'fix06_revoke_public_lo_write.sql' AND x.event_payload ->> 'session_user' = 'sam_admin'
-          AND x.event_payload ->> 'database' = current_database()
+          AND x.event_payload ->> 'database' = current_database() AND x.event_payload ->> 'txid' ~ '^[1-9][0-9]{0,17}$'
           AND x.event_payload ->> 'txid' = (SELECT event_payload ->> 'txid' FROM oms.audit_event WHERE id = latest)) > 1 THEN
     RAISE EXCEPTION 'FIX06: ambiguous latest FIX-06 apply (duplicate txid); refusing' USING ERRCODE = 'SAM02';
   END IF;
@@ -100,12 +102,14 @@ BEGIN
   END IF;
   IF EXISTS (SELECT 1 FROM oms.audit_event WHERE event_type = 'large_object_write.public_restored'
                AND object_type = 'database_acl' AND event_payload ->> 'restores_event' = latest::text
+               AND event_payload ->> 'database' = current_database() AND event_payload ->> 'txid' ~ '^[1-9][0-9]{0,17}$'
                AND event_payload ->> 'session_user' = 'sam_admin'
                AND policy_ref IN ('fix06_revoke_public_lo_write_rollback.sql', 'fix06_confirm.sql')) THEN
     RAISE EXCEPTION 'FIX06: that apply was already rolled back; nothing to confirm' USING ERRCODE = 'SAM02';
   END IF;
   IF EXISTS (SELECT 1 FROM oms.audit_event WHERE event_type = 'large_object_write.public_confirmed'
                AND object_type = 'database_acl' AND event_payload ->> 'confirms_event' = latest::text
+               AND event_payload ->> 'database' = current_database() AND event_payload ->> 'txid' ~ '^[1-9][0-9]{0,17}$'
                AND event_payload ->> 'session_user' = 'sam_admin' AND policy_ref = 'fix06_confirm.sql') THEN
     RAISE EXCEPTION 'FIX06: that apply is already confirmed (no replay)' USING ERRCODE = 'SAM02';
   END IF;
@@ -122,6 +126,19 @@ BEGIN
      OR ev ->> 'executed_by' IS DISTINCT FROM 'sam_admin' THEN
     RAISE EXCEPTION 'FIX06: apply event % payload is inconsistent with the fixed candidate list; refusing', latest USING ERRCODE = 'SAM02';
   END IF;
+  -- BEGIN RESTORABLE CHECK (identical in confirm and rollback)
+  -- A restore may only give PUBLIC back one of the 8 write functions, and only from exactly the allowed default ACL
+  -- (owner + PUBLIC EXECUTE, granted by sam_admin): a forged pre-state can never yield lo_import/lo_export or any
+  -- other grant.
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements_text(ev -> 'revoked') f WHERE NOT current_setting('sam.fix06_write')::jsonb ? f)
+     OR EXISTS (SELECT 1 FROM jsonb_array_elements(ev -> 'pre') x
+                 WHERE x ->> 'public_execute' = 'true'
+                   AND (NOT current_setting('sam.fix06_write')::jsonb ? (x ->> 'function')
+                        OR x -> 'acl' IS DISTINCT FROM current_setting('sam.fix06_default_acl')::jsonb)) THEN
+    RAISE EXCEPTION 'FIX06: apply event % records a pre-state that is not restorable (only the 8 write functions, from exactly the default ACL); refusing',
+      latest USING ERRCODE = 'SAM02';
+  END IF;
+  -- END RESTORABLE CHECK
   -- The apply must have COMMITTED in an earlier transaction: otherwise its REVOKE is not yet in force and nothing
   -- after this point would cover statements that pass the old EXECUTE check before that commit.
   IF (ev ->> 'txid')::bigint = pg_catalog.txid_current()
@@ -164,7 +181,9 @@ BEGIN
             WHERE pc.relnamespace = 'pg_catalog'::regnamespace AND pc.relkind = 'r' AND a.attnum > 0 AND NOT a.attisdropped
               AND a.atttypid IN ('regproc'::regtype, 'pg_node_tree'::regtype)
            UNION SELECT unnest(ARRAY['pg_proc', 'pg_largeobject_metadata', 'pg_cast', 'pg_trigger', 'pg_event_trigger', 'pg_language',
-                                     'pg_foreign_data_wrapper', 'pg_extension', 'pg_aggregate'])
+                                     'pg_foreign_data_wrapper', 'pg_extension', 'pg_aggregate',
+                                     -- role and schema metadata read by the guards (no concurrent role promotion/rename)
+                                     'pg_authid', 'pg_auth_members', 'pg_namespace'])
            ORDER BY 1 LOOP
     EXECUTE format('LOCK TABLE pg_catalog.%I IN SHARE MODE', t);
   END LOOP;
@@ -229,7 +248,7 @@ BEGIN
     UNION ALL
     SELECT 'routine body mentions a write function: ' || p.oid::regprocedure::text
       FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-     WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND p.prosqlbody IS NULL
+     WHERE p.oid >= 16384 AND p.prosqlbody IS NULL   -- every non-bootstrap routine, whatever its schema
        AND p.prosrc ~* '(lo_creat|lo_create|lo_from_bytea|lowrite|lo_put|lo_truncate|lo_truncate64|lo_unlink|lo_import)'
     UNION ALL
     SELECT 'aggregate uses a write function: ' || a.aggfnoid::regprocedure::text FROM pg_aggregate a
@@ -254,30 +273,31 @@ BEGIN
   -- Unscannable or wrapping code, and prepared transactions (which outlive pg_stat_activity), are refusal reasons too.
   IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'lo')
      OR EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-                 WHERE p.proname = 'lo_manage' AND n.nspname NOT IN ('pg_catalog', 'information_schema')) THEN
+                 WHERE p.proname = 'lo_manage' AND p.oid >= 16384) THEN
     reasons := reasons || 'the lo extension (lo_manage) is present'::text;
   END IF;
   IF EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-              WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')
+              WHERE p.oid >= 16384
                 AND p.prokind <> 'a'   -- aggregates are internal stubs; their support functions are checked via pg_aggregate
                 AND p.prolang IN (SELECT oid FROM pg_language WHERE lanname IN ('c', 'internal'))) THEN
     reasons := reasons || 'non-system C/internal routines exist and cannot be scanned for large-object writes'::text;
   END IF;
   IF EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace JOIN pg_roles r ON r.oid = p.proowner
-              WHERE p.prosecdef AND r.rolsuper AND n.nspname NOT IN ('pg_catalog', 'information_schema')) THEN
+              WHERE p.prosecdef AND r.rolsuper AND p.oid >= 16384) THEN
     reasons := reasons || 'superuser-owned SECURITY DEFINER routines exist (possible write wrappers)'::text;
   END IF;
   -- U& identifiers/strings are decoded at parse time, so an unparsed body using them cannot be matched textually.
   reasons := reasons || ARRAY(
     SELECT 'routine body uses Unicode escapes (U&) and cannot be scanned: ' || p.oid::regprocedure::text
       FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-     WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND p.prosqlbody IS NULL AND p.prosrc ~* 'u&');
+     WHERE p.oid >= 16384 AND p.prosqlbody IS NULL AND p.prosrc ~* 'u&');
   IF current_setting('max_prepared_transactions')::int > 0 OR EXISTS (SELECT 1 FROM pg_prepared_xacts) THEN
     reasons := reasons || 'prepared transactions are enabled or exist (max_prepared_transactions must be 0)'::text;
   END IF;
   -- END DEPENDENCY SCAN
   SELECT coalesce(jsonb_agg(jsonb_build_object('oid', m.oid, 'owner', pg_get_userbyid(m.lomowner)) ORDER BY m.oid), '[]'::jsonb)
     INTO lo FROM (SELECT * FROM pg_largeobject_metadata ORDER BY oid LIMIT 100) m;
+  PERFORM set_config('sam.fix06_lo_n', (SELECT count(*) FROM pg_largeobject_metadata)::text, true);   -- full count
   IF jsonb_array_length(lo) > 0 THEN
     reasons := reasons || ('large objects exist after the apply: ' || (SELECT count(*) FROM pg_largeobject_metadata));
   END IF;
@@ -308,7 +328,7 @@ BEGIN
     'restored', CASE current_setting('sam.fix06_outcome') WHEN 'confirmed' THEN NULL
                   ELSE (SELECT event_payload -> 'revoked' FROM oms.audit_event WHERE id = current_setting('sam.fix06_event')::uuid) END,
     'reason_count', jsonb_array_length(current_setting('sam.fix06_reasons')::jsonb),
-    'large_object_count', jsonb_array_length(current_setting('sam.fix06_lo')::jsonb),
+    'large_object_count', current_setting('sam.fix06_lo_n')::bigint,
     'waited_ms', current_setting('sam.fix06_waited_ms')::bigint);
   p_full := p_min || jsonb_build_object(
     'reasons', (SELECT coalesce(jsonb_agg(left(r, 160) ORDER BY ord), '[]'::jsonb)
@@ -320,7 +340,7 @@ BEGIN
     PERFORM oms_private.append_audit(pg_catalog.clock_timestamp(), current_setting('sam.fix06_actor')::uuid, etype, 'database_acl',
       NULL, why, 'fix06_confirm.sql', NULL, current_setting('sam.fix06_evidence_ref'), p_full);
     EXECUTE 'RESET ROLE';
-  EXCEPTION WHEN OTHERS THEN
+  EXCEPTION WHEN SQLSTATE 'SAM03' THEN   -- audit-helper rejections only; lock timeouts and other errors abort
     EXECUTE 'SET LOCAL ROLE sam_oms_owner';
     PERFORM oms_private.append_audit(pg_catalog.clock_timestamp(), current_setting('sam.fix06_actor')::uuid, etype, 'database_acl',
       NULL, why, 'fix06_confirm.sql', NULL, current_setting('sam.fix06_evidence_ref'),
@@ -336,7 +356,8 @@ BEGIN
   IF current_setting('sam.fix06_outcome') = 'restored' THEN
     FOR c IN SELECT x ->> 'function' FROM oms.audit_event, jsonb_array_elements(event_payload -> 'pre') x
               WHERE id = current_setting('sam.fix06_event')::uuid AND (x ->> 'public_execute')::boolean
-                AND current_setting('sam.fix06_candidates')::jsonb ? (x ->> 'function') LOOP
+                AND current_setting('sam.fix06_write')::jsonb ? (x ->> 'function')   -- never lo_import/lo_export
+                AND x -> 'acl' = current_setting('sam.fix06_default_acl')::jsonb LOOP
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO PUBLIC', to_regprocedure(c)::oid::regprocedure);
     END LOOP;
   END IF;
