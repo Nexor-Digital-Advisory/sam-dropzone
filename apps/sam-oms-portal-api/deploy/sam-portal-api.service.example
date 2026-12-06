@@ -1,0 +1,57 @@
+# DRAFT, NOT INSTALLED. Target: /etc/systemd/system/sam-portal-api.service
+# Prerequisites (all need human approval): OMS 010 proposal applied after
+# review, BSM secret + portal-api policy, user sam-portal-api, code under
+# /opt/sam/portal-api with its own .venv (psycopg inside the venv, never apt),
+# a tailnet-only `tailscale serve` route to the socket/port below.
+#
+# DEPLOYMENT BLOCKER: sam-postgres publishes no host port. From the host it is
+# reachable only at 172.18.0.2:5432 (bridge of network sam-private). Any
+# localhost:5432 setting (as in sam-controller.service) cannot connect. Do not
+# "fix" this by changing DNS/hosts; the address change must be reviewed.
+[Unit]
+Description=SAM OMS portal API (read-only, private)
+After=network-online.target sam-secrets-runtime.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=sam-portal-api
+Group=sam-portal-api
+WorkingDirectory=/opt/sam/portal-api
+ExecStart=/opt/sam/portal-api/.venv/bin/python -m sam_oms_portal_api
+Environment=PYTHONPATH=/opt/sam/portal-api/src
+Environment=SAM_PORTAL_DB_HOST=172.18.0.2
+Environment=SAM_PORTAL_DB_PORT=5432
+Environment=SAM_PORTAL_DB_NAME=sam_operational
+Environment=SAM_PORTAL_DB_USER=sam_login_portal_reader
+Environment=SAM_PORTAL_SOCKET=/run/sam-portal-api/api.sock
+Environment=SAM_PORTAL_SESSION_DB=/var/lib/sam-portal-api/sessions.db
+EnvironmentFile=/run/sam-secrets/portal-api.env
+RuntimeDirectory=sam-portal-api
+RuntimeDirectoryMode=0750
+StateDirectory=sam-portal-api
+StateDirectoryMode=0700
+UMask=0077
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+IPAddressDeny=any
+IPAddressAllow=172.18.0.2/32 localhost
+
+[Install]
+WantedBy=multi-user.target
