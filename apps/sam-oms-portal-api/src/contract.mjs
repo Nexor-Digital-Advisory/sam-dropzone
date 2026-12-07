@@ -34,15 +34,30 @@ export const DEFAULT_LIMIT = PAGINATION.default_limit;
 export const MAX_LIMIT = PAGINATION.page_limit_max;
 export const PAGE_ORDER = CONTRACT.$defs.pagination.properties.order.enum[0];
 
-/** Resources this story projects: the read operations the contract lists as
- * `snapshot_available` for projects and tasks. Everything else stays absent
- * rather than being approximated. */
-export const RESOURCES = Object.freeze(
-  Object.keys(CONTRACT['x-sam'].resource_defs).filter((name) =>
-    Object.hasOwn(CONTRACT['x-sam'].resource_defs[name], 'response') &&
-    ['projects', 'tasks'].includes(name),
-  ),
+/** Read operations the contract declares as `snapshot_available`.
+ *
+ * This is the authority for what the gateway may serve: an operation that is
+ * absent from this list (`settings.catalog`, the writes) stays unavailable
+ * rather than being approximated, and a new snapshot read is picked up without
+ * editing a second hardcoded list here. */
+export const SNAPSHOT_READ_OPERATIONS = Object.freeze(
+  CONTRACT['x-sam'].operations.filter((op) => op.kind === 'read' && op.availability === 'snapshot_available'),
 );
+
+/** Resources this story projects: every `snapshot_available` read whose
+ * response document the contract actually defines. Everything else stays
+ * absent rather than being approximated. */
+export const RESOURCES = Object.freeze([
+  ...new Set(SNAPSHOT_READ_OPERATIONS.map((op) => op.resource)),
+].filter((name) => defFor(name, 'response') !== null));
+
+/** True when the resource's contract document is a cursor-paginated collection.
+ * `supervision.overview` is a summary document with no pagination block, so it
+ * is built by a different projector even though it is read the same way. */
+export const isCollectionResource = (name) => {
+  const defName = defFor(name, 'response');
+  return defName !== null && Object.hasOwn(CONTRACT.$defs[defName].properties ?? {}, 'pagination');
+};
 
 export const isResource = (name) => RESOURCES.includes(name);
 

@@ -14,7 +14,9 @@ import {
   PIN,
   PROVENANCE_DELTAS,
   RESOURCES,
+  SNAPSHOT_READ_OPERATIONS,
   defFor,
+  isCollectionResource,
   unacknowledged,
   validateDocument,
 } from '../../apps/sam-oms-portal-api/src/contract.mjs';
@@ -69,7 +71,15 @@ test('the served contract is the candidate, read as data', () => {
   assert.equal(DEFAULT_LIMIT, 50);
   assert.equal(MAX_LIMIT, 200);
   assert.equal(PAGE_ORDER, 'updated_at_desc_id_asc');
-  assert.deepEqual([...RESOURCES], ['projects', 'tasks']);
+  assert.deepEqual([...RESOURCES], ['projects', 'tasks', 'supervision']);
+  assert.deepEqual(
+    SNAPSHOT_READ_OPERATIONS.map((op) => op.id),
+    ['projects.list', 'tasks.list', 'supervision.overview'],
+  );
+  assert.equal(isCollectionResource('projects'), true);
+  assert.equal(isCollectionResource('supervision'), false);
+  assert.equal(defFor('supervision', 'response'), 'supervisionResponse');
+  assert.equal(isCollectionResource('settings'), false);
   assert.equal(defFor('projects', 'response'), 'projectsResponse');
   assert.equal(defFor('tasks', 'response'), 'tasksResponse');
   assert.equal(defFor('agents', 'response'), null);
