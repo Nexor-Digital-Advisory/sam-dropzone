@@ -1,0 +1,16 @@
+{
+  "contract_version": "portal.v1",
+  "source_repository": "rodolfozamarripatirado/SAM",
+  "source_commit": "f1bc37e7b259f5f5e7337d0ac8e921018bf0e547",
+  "source_status": "READY FOR REVIEW",
+  "source_root": "contracts/portal/v1/",
+  "compatible_candidate": {
+    "source_commit": "508d78a2d5cf4532cce13216adcd00ac78b744bf",
+    "contract_sha256": "53f13e51125ec55d88d0a0fc0e671399daf244e9e8cd23d09eef3c33e3963242",
+    "delta": "metadata classification, manifest/ledger hashes and five DATA test assertions only; the parsed contract and every fixture are unchanged from source_commit",
+    "consumption": "recorded, not adopted: this copy stays byte-identical to source_commit because DATA asked consumers not to repin silently"
+  },
+  "copy_semantics": "byte-identical offline copy; hashes are pinned by contract-manifest.v1.json and re-checked by tests/portal-api/contract.test.mjs",
+  "replacement": "the loader prefers contracts/portal/v1/portal-contract.v1.json once DATA's commit reaches the base branch; this directory then becomes removable",
+  "not_authority": "DATA owns this contract. This copy is never edited here; an edit fails the hash test."
+}

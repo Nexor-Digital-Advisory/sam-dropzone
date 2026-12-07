@@ -1,0 +1,21 @@
+{
+  "name": "sam-oms-portal-api",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Contract-driven read gateway for portal.v1 projects/tasks. Synthetic doubles, session-required reads with server-derived scope; no database, not deployed.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/server.mjs",
+    "session:issue": "node src/issue-session.mjs",
+    "issuer:start": "node src/issuer-server.mjs",
+    "secret:init": "node src/rotate-secret.mjs --init",
+    "secret:rotate": "node src/rotate-secret.mjs --rotate",
+    "secret:finalize": "node src/rotate-secret.mjs --finalize",
+    "secret:rotate:apply": "node src/rotate-and-restart.mjs --action rotate",
+    "secret:finalize:apply": "node src/rotate-and-restart.mjs --action finalize",
+    "test": "node --test \"../../tests/portal-api/*.test.mjs\""
+  }
+}
