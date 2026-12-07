@@ -1,0 +1,37 @@
+[Unit]
+Description=SAM portal.v1 private session issuer (operator entry point)
+Documentation=file:/opt/sam/docs/handoffs/P6-04-handoff.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=sam-portal
+Group=sam-portal
+WorkingDirectory=/opt/sam/apps/sam-oms-portal-api
+EnvironmentFile=/etc/sam/portal-api.env
+ExecStart=/usr/bin/node src/issuer-server.mjs
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=15
+KillSignal=SIGTERM
+
+# Same hardening as the read gateway. The issuer also needs no write access.
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+MemoryMax=128M
+TasksMax=32
+
+[Install]
+WantedBy=multi-user.target
