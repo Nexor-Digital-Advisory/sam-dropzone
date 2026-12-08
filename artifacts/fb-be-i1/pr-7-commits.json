@@ -1,0 +1,20 @@
+[
+  {
+    "sha": "1605a7f3752abb5bde7a96ec13123f880f9f018c",
+    "message": "chore(portal-api): land review-pending portal.v1 Node baseline",
+    "author": "freebuff-vps",
+    "date": "2026-12-07T17:34:53Z"
+  },
+  {
+    "sha": "81425f506978f3fa2c8579b51bb4b0bad3a8edef",
+    "message": "feat(portal-api): serve the supervision.overview read operation",
+    "author": "freebuff-vps",
+    "date": "2026-12-07T17:36:19Z"
+  },
+  {
+    "sha": "d56383e104260241561ae37f5ed7f28296f515cd",
+    "message": "docs(fb-be-i1): record preflight, admission and story 01 evidence",
+    "author": "freebuff-vps",
+    "date": "2026-12-07T17:42:37Z"
+  }
+]

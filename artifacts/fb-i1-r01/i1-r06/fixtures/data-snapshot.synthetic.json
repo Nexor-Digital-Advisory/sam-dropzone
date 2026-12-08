@@ -1,0 +1,126 @@
+{
+  "schema_version": "1.0",
+  "captured_at": "2026-12-08T18:00:00Z",
+  "mode": "snapshot",
+  "read_only": true,
+  "source": "PostgreSQL OMS",
+  "accepted_production": false,
+  "authorization_boundary": "trusted operator snapshot; not database RLS or multiuser authentication",
+  "scope": {
+    "human_id": "70000000-0000-4000-8000-000000000020",
+    "workspace_id": "5b0f3c1e-9a44-4d7f-8b21-6c2ad0f4e001",
+    "role_codes": ["sponsor"],
+    "authorized_workspace_count": 1,
+    "label": "Operator-selected authorized workspace scope"
+  },
+  "overview": {
+    "workspaces": [
+      {
+        "id": "5b0f3c1e-9a44-4d7f-8b21-6c2ad0f4e001",
+        "code": "I1R06",
+        "name": "Banco aislado Backend-DATA",
+        "status": "active"
+      }
+    ],
+    "project_count": 2,
+    "task_count": 3,
+    "scoped_agent_count": 0,
+    "agent_registry_count": null,
+    "observed_healthy_agent_count": null,
+    "agent_status_basis": "declared registry status; observed health unknown",
+    "pending_approval_count": 0,
+    "open_blocker_count": 0,
+    "communication_count": 0,
+    "changelog_count": 0,
+    "row_limits": {
+      "workspaces": 100,
+      "projects": 200,
+      "tasks": 500,
+      "agents": 200,
+      "approvals": 200,
+      "blockers": 200,
+      "communications": 200,
+      "changelog": 300
+    },
+    "truncated": {
+      "workspaces": false,
+      "projects": false,
+      "tasks": false,
+      "agents": false,
+      "approvals": false,
+      "blockers": false,
+      "communications": false,
+      "changelog": false
+    }
+  },
+  "projects": [
+    {
+      "id": "9a1c2d30-4b5e-4f60-8a71-0b1c2d3e4001",
+      "workspace_id": "5b0f3c1e-9a44-4d7f-8b21-6c2ad0f4e001",
+      "code": "I1R06-A",
+      "name": "Proyecto activo del banco",
+      "status": "active",
+      "priority": "high",
+      "owner_label": "Equipo Backend",
+      "target_date": null,
+      "updated_at": "2026-12-06T10:00:00Z"
+    },
+    {
+      "id": "9a1c2d30-4b5e-4f60-8a71-0b1c2d3e4002",
+      "workspace_id": "5b0f3c1e-9a44-4d7f-8b21-6c2ad0f4e001",
+      "code": "I1R06-B",
+      "name": "Proyecto bloqueado del banco",
+      "status": "blocked",
+      "priority": "normal",
+      "owner_label": "Equipo DATA",
+      "target_date": "2026-12-01",
+      "updated_at": "2026-12-05T09:00:00Z"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "3d4e5f60-7a8b-4c9d-8e0f-1a2b3c4d5001",
+      "workspace_id": "5b0f3c1e-9a44-4d7f-8b21-6c2ad0f4e001",
+      "project_id": "9a1c2d30-4b5e-4f60-8a71-0b1c2d3e4001",
+      "code": "I1R06-T1",
+      "title": "Tarea en curso con fecha vencida",
+      "status": "in_progress",
+      "priority": "critical",
+      "work_type": "task",
+      "owner_label": "Equipo Backend",
+      "target_at": "2026-12-02T00:00:00Z",
+      "updated_at": "2026-12-07T08:00:00Z"
+    },
+    {
+      "id": "3d4e5f60-7a8b-4c9d-8e0f-1a2b3c4d5002",
+      "workspace_id": "5b0f3c1e-9a44-4d7f-8b21-6c2ad0f4e001",
+      "project_id": "9a1c2d30-4b5e-4f60-8a71-0b1c2d3e4002",
+      "code": "I1R06-T2",
+      "title": "Tarea bloqueada por fuente ausente",
+      "status": "blocked",
+      "priority": "high",
+      "work_type": "story",
+      "owner_label": "Equipo DATA",
+      "target_at": null,
+      "updated_at": "2026-12-06T12:00:00Z"
+    },
+    {
+      "id": "3d4e5f60-7a8b-4c9d-8e0f-1a2b3c4d5003",
+      "workspace_id": "5b0f3c1e-9a44-4d7f-8b21-6c2ad0f4e001",
+      "project_id": "9a1c2d30-4b5e-4f60-8a71-0b1c2d3e4001",
+      "code": "I1R06-T3",
+      "title": "Tarea cerrada con fecha vencida",
+      "status": "done",
+      "priority": "low",
+      "work_type": "task",
+      "owner_label": "Equipo Backend",
+      "target_at": "2026-11-20T00:00:00Z",
+      "updated_at": "2026-11-21T09:00:00Z"
+    }
+  ],
+  "agents": [],
+  "approvals": [],
+  "blockers": [],
+  "communications": [],
+  "changelog": []
+}
