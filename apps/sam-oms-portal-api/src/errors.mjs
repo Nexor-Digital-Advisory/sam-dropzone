@@ -47,6 +47,34 @@ export const rateLimited = (retryAfterSeconds) =>
 export const notFound = (message = 'Resource not found.') =>
   new HttpError({ status: 404, code: 'not_found', message });
 
+/** 503 for a resource the contract declares but this build does not serve.
+ *
+ * Deliberately not 404: "this deployment cannot answer right now" and "no such
+ * resource exists" are different facts, and the contract's error table gives
+ * them different codes. Conflating them would tell a client that
+ * `settings.catalog` does not exist, which is false.
+ */
+export const unavailable = (message = 'Resource is declared by the contract and not served by this build.') =>
+  new HttpError({ status: 503, code: 'unavailable', message, retryable: true });
+
+/** 400 when the request tries to name the acting identity or its scope.
+ *
+ * The contract resolves identity server-side; a client-supplied actor, role,
+ * capacity, approver or workspace is refused rather than ignored, because
+ * ignoring it hides a caller that believes it is scoping the read.
+ */
+export const forbiddenActorField = (field) =>
+  new HttpError({
+    status: 400,
+    code: 'forbidden_actor_field',
+    message: 'Actor, role and scope are derived from the session, not from the request.',
+    field,
+  });
+
+/** 400 for a query parameter the operation does not define. */
+export const unknownField = (field) =>
+  new HttpError({ status: 400, code: 'unknown_field', message: 'Unknown query parameter.', field });
+
 /** 405 for a non-GET method. The candidate's error table has no 405 entry, so
  * the response reuses `invalid_request` and advertises `Allow: GET`; the
  * mismatch is reported to DATA as delta D4. */

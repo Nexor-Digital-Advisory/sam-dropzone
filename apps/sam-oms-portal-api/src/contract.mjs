@@ -61,6 +61,16 @@ export const isCollectionResource = (name) => {
 
 export const isResource = (name) => RESOURCES.includes(name);
 
+/** Every resource the contract names in an operation, including the ones this
+ * build does not serve (`settings`, and every write target). Used to separate
+ * `404 not_found` (the contract has no such resource) from `503 unavailable`
+ * (it does, this deployment cannot answer). */
+export const DECLARED_RESOURCES = Object.freeze([
+  ...new Set(CONTRACT['x-sam'].operations.map((op) => op.resource).filter(Boolean)),
+]);
+
+export const isDeclaredResource = (name) => DECLARED_RESOURCES.includes(name);
+
 /** Definition name for `{resource, kind}`, or null when the contract has none. */
 export function defFor(resource, kind = 'response') {
   const kinds = CONTRACT['x-sam'].resource_defs[resource];

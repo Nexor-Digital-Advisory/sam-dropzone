@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 
 import { loadFixture } from './doubles.mjs';
 import { createApp } from './http.mjs';
+import { createRevocationRegistry } from './revocation.mjs';
 import { createSessionBoundary } from './session.mjs';
 import { createStore } from './store.mjs';
 
@@ -28,11 +29,20 @@ const SESSION_SECRET_PREVIOUS = process.env.PORTAL_API_SESSION_SECRET_PREVIOUS;
 const RATE_LIMIT = Number(process.env.PORTAL_API_RATE_LIMIT ?? 60);
 const RATE_WINDOW_MS = Number(process.env.PORTAL_API_RATE_WINDOW_MS ?? 60_000);
 
+/**
+ * File the selective revocation list is kept in. Optional: without it the list
+ * lives in this process only, and `revoke-session.mjs` cannot reach the service.
+ * The file holds session identifiers and principals, never tokens or secrets.
+ */
+const REVOCATIONS_PATH = process.env.PORTAL_API_REVOCATIONS;
+
 const { rows, provenance } = loadFixture();
 const store = createStore({ rows, provenance });
+const revoked = createRevocationRegistry({ path: REVOCATIONS_PATH ?? null });
 const session = createSessionBoundary({
   secret: SESSION_SECRET,
   previousSecret: SESSION_SECRET_PREVIOUS,
+  revoked,
 });
 const app = createApp({
   store,
@@ -61,6 +71,8 @@ server.listen(PORT, HOST, () => {
       auth: session.configured ? 'session_required' : 'closed',
       key_rotation: session.key_count > 1 ? 'dual' : 'single',
       accepted_keys: session.key_count,
+      revocations: revoked.size(),
+      revocations_persisted: revoked.storage() !== null,
       rate_limit: { limit: RATE_LIMIT, window_ms: RATE_WINDOW_MS },
     }),
   );

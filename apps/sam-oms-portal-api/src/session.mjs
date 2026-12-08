@@ -27,7 +27,7 @@
  * current, wait out the longest TTL, then drop `previous`. Removing the old
  * key revokes every token it signed immediately.
  */
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 
 import { unauthenticated } from './errors.mjs';
 
@@ -56,7 +56,19 @@ function safeEqual(a, b) {
  * `secret` is the current key; `previousSecret` (and the escape hatch
  * `secrets`) are accepted during a rotation window.
  */
-export function verifySignedSession(
+export function verifySignedSession(token, options = {}) {
+  const detailed = verifySignedSessionDetailed(token, options);
+  return detailed ? detailed.session : null;
+}
+
+/**
+ * Same verification, but also returns the signed claims.
+ *
+ * The boundary needs `jti` and `iat` to revalidate revocation on every request;
+ * the four-field session object stays exactly as it was, so nothing that reads
+ * a session has to change.
+ */
+export function verifySignedSessionDetailed(
   token,
   { secret, previousSecret, secrets, clock = () => Date.now() } = {},
 ) {
@@ -86,7 +98,7 @@ export function verifySignedSession(
   if (!claims || typeof claims !== 'object' || Array.isArray(claims)) return null;
 
   const now = Math.floor(clock() / 1000);
-  const { sub, workspace_id: workspaceId, role, iat, exp } = claims;
+  const { sub, workspace_id: workspaceId, role, iat, exp, jti } = claims;
   if (!UUID.test(String(sub))) return null;
   if (!UUID.test(String(workspaceId))) return null;
   if (typeof role !== 'string' || role.length === 0 || role.length > 64) return null;
@@ -98,12 +110,17 @@ export function verifySignedSession(
     if (iat - now > MAX_CLOCK_SKEW_SECONDS) return null;
   }
 
-  return Object.freeze({
-    principal_id: sub,
-    workspace_id: workspaceId,
-    role,
-    expires_at: new Date(exp * 1000).toISOString(),
-  });
+  if (jti !== undefined && (typeof jti !== 'string' || jti.length === 0 || jti.length > 128)) return null;
+
+  return {
+    session: Object.freeze({
+      principal_id: sub,
+      workspace_id: workspaceId,
+      role,
+      expires_at: new Date(exp * 1000).toISOString(),
+    }),
+    claims: Object.freeze({ sub, workspace_id: workspaceId, role, iat, exp, jti }),
+  };
 }
 
 /**
@@ -145,8 +162,12 @@ export function issueSignedSession({
   role = 'operator',
   ttlSeconds = 3600,
   clock = () => Date.now(),
+  sessionId = randomUUID(),
 } = {}) {
   requireSecret(secret);
+  if (typeof sessionId !== 'string' || sessionId.length === 0 || sessionId.length > 128) {
+    throw new TypeError('sessionId must be a non-empty string of at most 128 characters.');
+  }
   if (!UUID.test(String(principalId))) throw new TypeError('principalId must be a UUID.');
   if (!UUID.test(String(workspaceId))) throw new TypeError('workspaceId must be a UUID.');
   if (typeof role !== 'string' || role.length === 0 || role.length > 64) {
@@ -159,13 +180,16 @@ export function issueSignedSession({
   const iat = Math.floor(clock() / 1000);
   const exp = iat + ttlSeconds;
   const payload = Buffer.from(
-    JSON.stringify({ sub: principalId, workspace_id: workspaceId, role, iat, exp }),
+    JSON.stringify({ sub: principalId, workspace_id: workspaceId, role, iat, exp, jti: sessionId }),
     'utf8',
   ).toString('base64url');
   const signature = sign(secret, payload).toString('base64url');
 
   return Object.freeze({
     token: `${payload}.${signature}`,
+    // The identifier a revocation is expressed against. It is not a secret and
+    // carries no scope; the token is the credential.
+    session_id: sessionId,
     session: Object.freeze({
       principal_id: principalId,
       workspace_id: workspaceId,
@@ -180,6 +204,7 @@ export function createSessionBoundary({
   previousSecret,
   secrets,
   verifier,
+  revoked = null,
   clock = () => Date.now(),
 } = {}) {
   const keys = usableSecrets({ secret, previousSecret, secrets });
@@ -187,7 +212,7 @@ export function createSessionBoundary({
     typeof verifier === 'function'
       ? verifier
       : keys.length > 0
-        ? (token) => verifySignedSession(token, { secrets: keys, clock })
+        ? (token) => verifySignedSessionDetailed(token, { secrets: keys, clock })
         : null;
 
   const authenticate = (authorizationHeader) => {
@@ -197,9 +222,28 @@ export function createSessionBoundary({
     }
     const match = BEARER.exec(String(authorizationHeader ?? ''));
     if (!match) throw unauthenticated('Session is required.');
-    const session = verify(match[1]);
-    if (!session) throw unauthenticated('Session is not valid.');
+    const verified = verify(match[1]);
+    if (!verified) throw unauthenticated('Session is not valid.');
+    // A signed-token verifier answers `{ session, claims }`; an injected one may
+    // answer the bare session. Both are accepted so the boundary stays usable
+    // as a seam.
+    const session = verified.session ?? verified;
+    const claims = verified.claims ?? null;
     if (!UUID.test(String(session.workspace_id)) || !UUID.test(String(session.principal_id))) {
+      throw unauthenticated('Session is not valid.');
+    }
+    // Revocation is revalidated here, on every request, never cached: this is
+    // the only place where an already-issued token stops being accepted.
+    if (
+      revoked &&
+      revoked.isRevoked({
+        session_id: claims?.jti ?? null,
+        principal_id: session.principal_id,
+        issued_at: claims?.iat ?? null,
+      })
+    ) {
+      // Deliberately identical to an invalid signature: a revoked session and a
+      // forged one are indistinguishable from outside.
       throw unauthenticated('Session is not valid.');
     }
     return session;

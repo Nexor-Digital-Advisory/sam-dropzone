@@ -7,9 +7,19 @@ import {
   MAX_LIMIT,
   assertEmittable,
   defFor,
+  isDeclaredResource,
   isResource,
 } from './contract.mjs';
-import { HttpError, invalidRequest, methodNotAllowed, notFound, rateLimited } from './errors.mjs';
+import {
+  HttpError,
+  forbiddenActorField,
+  invalidRequest,
+  methodNotAllowed,
+  notFound,
+  rateLimited,
+  unavailable,
+  unknownField,
+} from './errors.mjs';
 import { createSessionBoundary } from './session.mjs';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -23,6 +33,43 @@ const SAFE_HEADERS = Object.freeze({
 
 /** Hard cap on anything a client may send as a body. Reads take none at all. */
 const MAX_BODY_BYTES = 16 * 1024;
+
+/** Query parameters this build defines. Anything else is `unknown_field`. */
+const ALLOWED_PARAMS = new Set(['limit', 'cursor']);
+
+/** Names a client may not use to scope a read itself. The contract resolves the
+ * acting identity and its scope server-side, so these are refused, not ignored:
+ * silently dropping them would let a caller believe it had narrowed the read. */
+const ACTOR_PARAMS = new Set([
+  'actor',
+  'actor_id',
+  'approver',
+  'approver_id',
+  'authority',
+  'authority_ref',
+  'capacity',
+  'principal',
+  'principal_id',
+  'role',
+  'roles',
+  'scope',
+  'session',
+  'session_id',
+  'sub',
+  'tenant',
+  'user',
+  'user_id',
+  'workspace',
+  'workspace_id',
+]);
+
+/** Rejects unknown and identity-bearing query parameters before any read. */
+function assertQuery(params) {
+  for (const name of params.keys()) {
+    if (ACTOR_PARAMS.has(name.toLowerCase())) throw forbiddenActorField(name);
+    if (!ALLOWED_PARAMS.has(name)) throw unknownField(name);
+  }
+}
 
 function parseLimit(params) {
   const raw = params.get('limit');
@@ -151,8 +198,19 @@ export function createApp({
 
         if (req.method !== 'GET') throw methodNotAllowed();
 
+        assertQuery(url.searchParams);
+
         const resource = segments[1];
-        if (segments.length !== 2 || !isResource(resource)) throw notFound('Resource not found.');
+        if (segments.length !== 2) throw notFound('Resource not found.');
+        if (!isResource(resource)) {
+          // A resource the contract names but this build does not serve is
+          // `unavailable` (503, retryable), not `not_found`: it exists, and
+          // saying otherwise would be false.
+          if (isDeclaredResource(resource)) {
+            throw unavailable(`${resource} is declared by the contract and not served by this build.`);
+          }
+          throw notFound('Resource not found.');
+        }
         route = `v1/${resource}`;
         const document = store.document(resource, {
           limit: parseLimit(url.searchParams),

@@ -10,6 +10,7 @@
   "scripts": {
     "start": "node src/server.mjs",
     "session:issue": "node src/issue-session.mjs",
+    "session:revoke": "node src/revoke-session.mjs",
     "issuer:start": "node src/issuer-server.mjs",
     "secret:init": "node src/rotate-secret.mjs --init",
     "secret:rotate": "node src/rotate-secret.mjs --rotate",
