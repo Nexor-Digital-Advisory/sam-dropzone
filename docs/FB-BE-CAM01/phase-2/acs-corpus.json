@@ -1,0 +1,2438 @@
+{
+ "generated_from": "Notion notion-fetch",
+ "fetched_at": "2026-12-06",
+ "specs": [
+  {
+   "spec": "DEL-046",
+   "hu": "HU-03-01",
+   "page_id": "42ed2390f5088154bfd9cfea3955cea1",
+   "version": "1.0",
+   "title": "Consultar directorio autorizado",
+   "notion_url": "https://app.notion.com/p/42ed2390f5088154bfd9cfea3955cea1",
+   "acs": 11,
+   "fetched_at": "2026-12-06"
+  },
+  {
+   "spec": "DEL-047",
+   "hu": "HU-03-02",
+   "page_id": "42ed2390f50881fd9049df55f40f9bbf",
+   "version": "1.0",
+   "title": "Consultar identidad y perfil organizacional",
+   "notion_url": "https://app.notion.com/p/42ed2390f50881fd9049df55f40f9bbf",
+   "acs": 10,
+   "fetched_at": "2026-12-06"
+  },
+  {
+   "spec": "DEL-048",
+   "hu": "HU-03-03",
+   "page_id": "42ed2390f5088178a313faea72a6b3aa",
+   "version": "1.0",
+   "title": "Comprender el estado de definición",
+   "notion_url": "https://app.notion.com/p/42ed2390f5088178a313faea72a6b3aa",
+   "acs": 10,
+   "fetched_at": "2026-12-06"
+  },
+  {
+   "spec": "DEL-049",
+   "hu": "HU-03-04",
+   "page_id": "42ed2390f508818f907bfe9f166d79f0",
+   "version": "1.0",
+   "title": "Consultar deployments de una identidad",
+   "notion_url": "https://app.notion.com/p/42ed2390f508818f907bfe9f166d79f0",
+   "acs": 11,
+   "fetched_at": "2026-12-06"
+  },
+  {
+   "spec": "DEL-050",
+   "hu": "HU-03-05",
+   "page_id": "42ed2390f508816ba953cb01743d7f07",
+   "version": "1.0",
+   "title": "Comprender la situación operacional multidimensional",
+   "notion_url": "https://app.notion.com/p/42ed2390f508816ba953cb01743d7f07",
+   "acs": 12,
+   "fetched_at": "2026-12-06"
+  },
+  {
+   "spec": "DEL-051",
+   "hu": "HU-03-06",
+   "page_id": "42ed2390f5088150905dff150286d59d",
+   "version": "1.0",
+   "title": "Consultar excepciones e histórico del catálogo",
+   "notion_url": "https://app.notion.com/p/42ed2390f5088150905dff150286d59d",
+   "acs": 11,
+   "fetched_at": "2026-12-06"
+  },
+  {
+   "spec": "DEL-052",
+   "hu": "HU-04-03",
+   "page_id": "42ed2390f50881af8ee7d7df4aef32e2",
+   "version": "1.0",
+   "title": "Consultar detalle básico del proyecto",
+   "notion_url": "https://app.notion.com/p/42ed2390f50881af8ee7d7df4aef32e2",
+   "acs": 13,
+   "fetched_at": "2026-12-06"
+  },
+  {
+   "spec": "DEL-053",
+   "hu": "HU-05-02",
+   "page_id": "42ed2390f50881be8c19ef4f443ae931",
+   "version": "1.0",
+   "title": "Identificar inequívocamente un compromiso",
+   "notion_url": "https://app.notion.com/p/42ed2390f50881be8c19ef4f443ae931",
+   "acs": 12,
+   "fetched_at": "2026-12-06"
+  },
+  {
+   "spec": "DEL-054",
+   "hu": "HU-05-03",
+   "page_id": "42ed2390f50881c8b64ee9610d56bf21",
+   "version": "1.1",
+   "title": "Consultar detalle básico y situación del compromiso",
+   "notion_url": "https://app.notion.com/p/42ed2390f50881c8b64ee9610d56bf21",
+   "acs": 14,
+   "fetched_at": "2026-12-06"
+  },
+  {
+   "spec": "DEL-055",
+   "hu": "HU-08-01",
+   "page_id": "42ed2390f508811ab6c3eabbc452cac7",
+   "version": "1.1",
+   "title": "Consultar listado autorizado de impedimentos",
+   "notion_url": "https://app.notion.com/p/42ed2390f508811ab6c3eabbc452cac7",
+   "acs": 12,
+   "fetched_at": "2026-12-06"
+  },
+  {
+   "spec": "DEL-056",
+   "hu": "HU-08-02",
+   "page_id": "42ed2390f508817eafa0c4505f53809e",
+   "version": "1.0",
+   "title": "Identificar inequívocamente un impedimento",
+   "notion_url": "https://app.notion.com/p/42ed2390f508817eafa0c4505f53809e",
+   "acs": 11,
+   "fetched_at": "2026-12-06"
+  },
+  {
+   "spec": "DEL-057",
+   "hu": "HU-08-03",
+   "page_id": "42ed2390f5088121864bfe0dfd99844d",
+   "version": "1.1",
+   "title": "Comprender motivo, impacto y trabajo afectado",
+   "notion_url": "https://app.notion.com/p/42ed2390f5088121864bfe0dfd99844d",
+   "acs": 13,
+   "fetched_at": "2026-12-06"
+  },
+  {
+   "spec": "DEL-058",
+   "hu": "HU-08-04",
+   "page_id": "42ed2390f5088142a751da894e5170a3",
+   "version": "1.1",
+   "title": "Consultar responsable de resolución y siguiente acción",
+   "notion_url": "https://app.notion.com/p/42ed2390f5088142a751da894e5170a3",
+   "acs": 12,
+   "fetched_at": "2026-12-06"
+  },
+  {
+   "spec": "DEL-059",
+   "hu": "HU-08-05",
+   "page_id": "42ed2390f50881d18371eddcea665b2e",
+   "version": "1.0",
+   "title": "Comprender estado y resolución confirmada",
+   "notion_url": "https://app.notion.com/p/42ed2390f50881d18371eddcea665b2e",
+   "acs": 13,
+   "fetched_at": "2026-12-06"
+  },
+  {
+   "spec": "DEL-060",
+   "hu": "HU-09-01",
+   "page_id": "42ed2390f50881eab46fc6de56329b39",
+   "version": "1.0",
+   "title": "Consultar referencias pertinentes a un elemento operacional",
+   "notion_url": "https://app.notion.com/p/42ed2390f50881eab46fc6de56329b39",
+   "acs": 11,
+   "fetched_at": "2026-12-06"
+  },
+  {
+   "spec": "DEL-061",
+   "hu": "HU-09-02",
+   "page_id": "42ed2390f50881b99bc6c05bd2222fc0",
+   "version": "1.0",
+   "title": "Comprender procedencia, versión y vigencia de una referencia",
+   "notion_url": "https://app.notion.com/p/42ed2390f50881b99bc6c05bd2222fc0",
+   "acs": 12,
+   "fetched_at": "2026-12-06"
+  },
+  {
+   "spec": "DEL-062",
+   "hu": "HU-09-03",
+   "page_id": "42ed2390f50881239010d73682669ec0",
+   "version": "1.0",
+   "title": "Comprender el valor probatorio de una evidencia",
+   "notion_url": "https://app.notion.com/p/42ed2390f50881239010d73682669ec0",
+   "acs": 12,
+   "fetched_at": "2026-12-06"
+  },
+  {
+   "spec": "DEL-063",
+   "hu": "HU-09-04",
+   "page_id": "-",
+   "version": "1.0",
+   "title": "Abrir la fuente original autorizada",
+   "notion_url": "https://app.notion.com/p/-",
+   "acs": 12,
+   "fetched_at": "2026-12-06"
+  },
+  {
+   "spec": "DEL-064",
+   "hu": "HU-10-01",
+   "page_id": "42ed2390f5088108b00ed22fa4f9181e",
+   "version": "1.1",
+   "title": "Recuperar información de consulta autorizada",
+   "notion_url": "https://app.notion.com/p/42ed2390f5088108b00ed22fa4f9181e",
+   "acs": 12,
+   "fetched_at": "2026-12-06"
+  }
+ ],
+ "acs": [
+  {
+   "ord": 1,
+   "id": "AC-HU03-01-01",
+   "spec": "DEL-046",
+   "hu": "HU-03-01",
+   "title": "Listado y mínimos",
+   "given": "Given existen registros autorizados con atributos P05 confirmados",
+   "when": "When se consulta el directorio",
+   "then": "Then se muestran los registros permitidos con sus atributos aplicables y procedencia"
+  },
+  {
+   "ord": 2,
+   "id": "AC-HU03-01-02",
+   "spec": "DEL-046",
+   "hu": "HU-03-01",
+   "title": "Identidad faltante",
+   "given": "Given una ficha autorizada carece de ID lógico confirmado",
+   "when": "When se muestra el listado",
+   "then": "Then se conserva referencia de origen disponible y advertencia, sin fabricar ID"
+  },
+  {
+   "ord": 3,
+   "id": "AC-HU03-01-03",
+   "spec": "DEL-046",
+   "hu": "HU-03-01",
+   "title": "Tipos distintos",
+   "given": "Given hay registros autorizados de principal, subagente, skill, regla, humano e histórico",
+   "when": "When se consulta el directorio",
+   "then": "Then se distinguen los tipos confirmados sin equipararlos como agentes únicos o activos"
+  },
+  {
+   "ord": 4,
+   "id": "AC-HU03-01-04",
+   "spec": "DEL-046",
+   "hu": "HU-03-01",
+   "title": "Identidad con varios deployments",
+   "given": "Given varios deployments tienen asociación confirmada a la misma identidad lógica",
+   "when": "When se consulta el listado",
+   "then": "Then no se crea otra identidad por plataforma o deployment y se conserva su resumen"
+  },
+  {
+   "ord": 5,
+   "id": "AC-HU03-01-05",
+   "spec": "DEL-046",
+   "hu": "HU-03-01",
+   "title": "Dimensiones separadas",
+   "given": "Given un perfil tiene definición confirmada pero despliegue u operación no confirmados",
+   "when": "When se presenta el resumen",
+   "then": "Then se distinguen las tres dimensiones sin inferir actividad"
+  },
+  {
+   "ord": 6,
+   "id": "AC-HU03-01-06",
+   "spec": "DEL-046",
+   "hu": "HU-03-01",
+   "title": "Cobertura parcial",
+   "given": "Given la fuente autorizada sólo cubre parte del catálogo conocido",
+   "when": "When se consulta el listado",
+   "then": "Then se informa la cobertura limitada sin afirmar catálogo completo ni conteo global"
+  },
+  {
+   "ord": 7,
+   "id": "AC-HU03-01-07",
+   "spec": "DEL-046",
+   "hu": "HU-03-01",
+   "title": "Vacío confirmado",
+   "given": "Given una consulta autorizada completa confirma ausencia de registros en su alcance",
+   "when": "When se informa resultado",
+   "then": "Then se muestra vacío confirmado sólo dentro de ese alcance"
+  },
+  {
+   "ord": 8,
+   "id": "AC-HU03-01-08",
+   "spec": "DEL-046",
+   "hu": "HU-03-01",
+   "title": "Fuente indisponible",
+   "given": "Given la fuente está indisponible y no existe último confirmado autorizado utilizable",
+   "when": "When se consulta listado",
+   "then": "Then se indica UNAVAILABLE, no cero agentes"
+  },
+  {
+   "ord": 9,
+   "id": "AC-HU03-01-09",
+   "spec": "DEL-046",
+   "hu": "HU-03-01",
+   "title": "Histórico permitido",
+   "given": "Given existe último dato confirmado fechado con permiso actual y actualidad no verificable",
+   "when": "When se informa el listado",
+   "then": "Then se identifica el histórico y su fecha sin presentarlo como vigente"
+  },
+  {
+   "ord": 10,
+   "id": "AC-HU03-01-10",
+   "spec": "DEL-046",
+   "hu": "HU-03-01",
+   "title": "Aislamiento",
+   "given": "Given un actor carece de permiso verificable para parte del catálogo",
+   "when": "When se consulta el listado",
+   "then": "Then no se exponen registros ni metadatos protegidos fuera de su ámbito"
+  },
+  {
+   "ord": 11,
+   "id": "AC-HU03-01-11",
+   "spec": "DEL-046",
+   "hu": "HU-03-01",
+   "title": "Consulta sin mutación",
+   "given": "Given hay fichas discrepantes o incompletas",
+   "when": "When se consulta listado",
+   "then": "Then no se crea, fusiona, completa ni modifica el catálogo"
+  },
+  {
+   "ord": 12,
+   "id": "AC-HU03-02-01",
+   "spec": "DEL-047",
+   "hu": "HU-03-02",
+   "title": "Detalle por identidad confirmada",
+   "given": "Given un coordinador tiene permiso de detalle sobre identidad confirmada",
+   "when": "When consulta perfil",
+   "then": "Then se muestran atributos P05 permitidos y sus fuentes"
+  },
+  {
+   "ord": 13,
+   "id": "AC-HU03-02-02",
+   "spec": "DEL-047",
+   "hu": "HU-03-02",
+   "title": "Registro sin ID",
+   "given": "Given existe registro de origen autorizado sin ID lógico conciliado",
+   "when": "When consulta detalle",
+   "then": "Then se muestra referencia de origen y advertencia sin generar identidad"
+  },
+  {
+   "ord": 14,
+   "id": "AC-HU03-02-03",
+   "spec": "DEL-047",
+   "hu": "HU-03-02",
+   "title": "Jerarquía matricial",
+   "given": "Given una identidad tiene posición jerárquica y enlaces matriciales confirmados",
+   "when": "When consulta perfil",
+   "then": "Then se distinguen relaciones sin duplicar identidad ni inferir nueva dirección jerárquica"
+  },
+  {
+   "ord": 15,
+   "id": "AC-HU03-02-04",
+   "spec": "DEL-047",
+   "hu": "HU-03-02",
+   "title": "Capacidades documentadas",
+   "given": "Given perfil contiene capacidades y skills documentadas",
+   "when": "When consulta detalle",
+   "then": "Then se presentan como documentadas sin afirmar instalación o aptitud de ejecución"
+  },
+  {
+   "ord": 16,
+   "id": "AC-HU03-02-05",
+   "spec": "DEL-047",
+   "hu": "HU-03-02",
+   "title": "Asignaciones confirmadas",
+   "given": "Given OMS confirma una asignación autorizada asociada a la identidad",
+   "when": "When consulta perfil",
+   "then": "Then se muestra la asignación permitida sin derivar permisos o disponibilidad"
+  },
+  {
+   "ord": 17,
+   "id": "AC-HU03-02-06",
+   "spec": "DEL-047",
+   "hu": "HU-03-02",
+   "title": "Atributos no disponibles",
+   "given": "Given falta evidencia sobre herramienta, skill o relación",
+   "when": "When consulta detalle",
+   "then": "Then se comunica limitación sin inventar asociación"
+  },
+  {
+   "ord": 18,
+   "id": "AC-HU03-02-07",
+   "spec": "DEL-047",
+   "hu": "HU-03-02",
+   "title": "Discrepancia entre fuentes",
+   "given": "Given CFG y estructura organizacional presentan valores discrepantes conocidos",
+   "when": "When consulta detalle",
+   "then": "Then se muestran discrepancia y procedencia permitidas sin resolver por semejanza"
+  },
+  {
+   "ord": 19,
+   "id": "AC-HU03-02-08",
+   "spec": "DEL-047",
+   "hu": "HU-03-02",
+   "title": "Referencia protegida",
+   "given": "Given perfil autorizado referencia evidencia sin permiso verificable sobre ella",
+   "when": "When consulta perfil",
+   "then": "Then no se expone contenido ni metadata protegida de la evidencia"
+  },
+  {
+   "ord": 20,
+   "id": "AC-HU03-02-09",
+   "spec": "DEL-047",
+   "hu": "HU-03-02",
+   "title": "Permiso de listado sin detalle",
+   "given": "Given actor puede listar pero no tiene permiso verificable de detalle",
+   "when": "When solicita perfil",
+   "then": "Then se deniega detalle sin revelar atributos protegidos"
+  },
+  {
+   "ord": 21,
+   "id": "AC-HU03-02-10",
+   "spec": "DEL-047",
+   "hu": "HU-03-02",
+   "title": "Perfil no equivale a ejecución",
+   "given": "Given perfil documenta herramientas y responsabilidades",
+   "when": "When consulta perfil",
+   "then": "Then no se concede acceso, se selecciona ni despacha al agente"
+  },
+  {
+   "ord": 22,
+   "id": "AC-HU03-03-01",
+   "spec": "DEL-048",
+   "hu": "HU-03-03",
+   "title": "Sin definir confirmado",
+   "given": "Given evidencia suficiente identifica un registro o necesidad sin definición suficiente según P02",
+   "when": "When consulta definición",
+   "then": "Then se presenta UNDEFINED con procedencia y pendientes conocidos"
+  },
+  {
+   "ord": 23,
+   "id": "AC-HU03-03-02",
+   "spec": "DEL-048",
+   "hu": "HU-03-03",
+   "title": "Definición parcial",
+   "given": "Given existe información de perfil y evidencia de requisitos obligatorios o validación pendientes",
+   "when": "When consulta definición",
+   "then": "Then se presenta PARTIALLY_DEFINED y elementos pendientes conocidos"
+  },
+  {
+   "ord": 24,
+   "id": "AC-HU03-03-03",
+   "spec": "DEL-048",
+   "hu": "HU-03-03",
+   "title": "Definido validado",
+   "given": "Given requisitos aplicables completos y validación de perfil confirmada por autoridad pertinente",
+   "when": "When consulta definición",
+   "then": "Then se presenta DEFINED con versión y validación cuando consten"
+  },
+  {
+   "ord": 25,
+   "id": "AC-HU03-03-04",
+   "spec": "DEL-048",
+   "hu": "HU-03-03",
+   "title": "Etiqueta sin evidencia",
+   "given": "Given una etiqueta documental dice definido pero no hay evidencia suficiente de completitud y validación",
+   "when": "When consulta definición",
+   "then": "Then no se certifica DEFINED y se indica limitación conforme P06"
+  },
+  {
+   "ord": 26,
+   "id": "AC-HU03-03-05",
+   "spec": "DEL-048",
+   "hu": "HU-03-03",
+   "title": "Rúbrica específica pendiente",
+   "given": "Given no consta rúbrica aplicable ni evidencia suficiente para resolver la definición",
+   "when": "When consulta estado",
+   "then": "Then no se inventan requisitos ni se adjudica estado confirmado"
+  },
+  {
+   "ord": 27,
+   "id": "AC-HU03-03-06",
+   "spec": "DEL-048",
+   "hu": "HU-03-03",
+   "title": "Faltantes y versiones",
+   "given": "Given existen faltantes y versión de definición confirmados",
+   "when": "When consulta estado",
+   "then": "Then se muestran los faltantes y versión autorizados sin completar información"
+  },
+  {
+   "ord": 28,
+   "id": "AC-HU03-03-07",
+   "spec": "DEL-048",
+   "hu": "HU-03-03",
+   "title": "Ausencia de información",
+   "given": "Given no hay evidencia suficiente para determinar definición y no se establece fuente indisponible ni histórico utilizable",
+   "when": "When consulta definición",
+   "then": "Then se indica UNKNOWN, no UNDEFINED por inferencia"
+  },
+  {
+   "ord": 29,
+   "id": "AC-HU03-03-08",
+   "spec": "DEL-048",
+   "hu": "HU-03-03",
+   "title": "Separación operacional",
+   "given": "Given un perfil DEFINED carece de evidencia de deployment u operación",
+   "when": "When consulta definición",
+   "then": "Then no se presenta como desplegado o activo por ese hecho"
+  },
+  {
+   "ord": 30,
+   "id": "AC-HU03-03-09",
+   "spec": "DEL-048",
+   "hu": "HU-03-03",
+   "title": "Histórico y revocación",
+   "given": "Given existe una validación histórica protegida pero permiso actual no verificable",
+   "when": "When consulta definición",
+   "then": "Then no se entrega información histórica protegida"
+  },
+  {
+   "ord": 31,
+   "id": "AC-HU03-03-10",
+   "spec": "DEL-048",
+   "hu": "HU-03-03",
+   "title": "Sólo lectura",
+   "given": "Given se detectan requisitos de definición pendientes",
+   "when": "When consulta perfil",
+   "then": "Then no se edita ni valida automáticamente el perfil"
+  },
+  {
+   "ord": 32,
+   "id": "AC-HU03-04-01",
+   "spec": "DEL-049",
+   "hu": "HU-03-04",
+   "title": "Varios deployments",
+   "given": "Given una identidad tiene dos deployments confirmados autorizados en plataformas distintas",
+   "when": "When consulta deployments",
+   "then": "Then se muestran ambos asociados a la misma identidad con diferencias permitidas"
+  },
+  {
+   "ord": 33,
+   "id": "AC-HU03-04-02",
+   "spec": "DEL-049",
+   "hu": "HU-03-04",
+   "title": "Asociación no confirmada",
+   "given": "Given una instalación comparte nombre con un perfil pero no hay vínculo confirmado",
+   "when": "When consulta deployments",
+   "then": "Then no se presenta asociación como confirmada"
+  },
+  {
+   "ord": 34,
+   "id": "AC-HU03-04-03",
+   "spec": "DEL-049",
+   "hu": "HU-03-04",
+   "title": "Cero confirmado",
+   "given": "Given consulta autorizada completa confirma que identidad no tiene deployments",
+   "when": "When consulta instalaciones",
+   "then": "Then se comunica cero confirmado sólo en el alcance acreditado"
+  },
+  {
+   "ord": 35,
+   "id": "AC-HU03-04-04",
+   "spec": "DEL-049",
+   "hu": "HU-03-04",
+   "title": "Ausencia de evidencia",
+   "given": "Given no existe evidencia suficiente sobre la cantidad de deployments",
+   "when": "When consulta instalaciones",
+   "then": "Then no se declara cero ni NOT_DEPLOYED por ausencia de datos"
+  },
+  {
+   "ord": 36,
+   "id": "AC-HU03-04-05",
+   "spec": "DEL-049",
+   "hu": "HU-03-04",
+   "title": "Instalación confirmada",
+   "given": "Given hay evidencia de instalación y estado DEPLOYED sustentado",
+   "when": "When consulta deployment",
+   "then": "Then se presenta DEPLOYED con procedencia aplicable"
+  },
+  {
+   "ord": 37,
+   "id": "AC-HU03-04-06",
+   "spec": "DEL-049",
+   "hu": "HU-03-04",
+   "title": "Perfil definido sin evidencia de instalación",
+   "given": "Given existe perfil DEFINED o archivo disponible sin instalación demostrada",
+   "when": "When consulta deployment",
+   "then": "Then no se infiere DEPLOYED"
+  },
+  {
+   "ord": 38,
+   "id": "AC-HU03-04-07",
+   "spec": "DEL-049",
+   "hu": "HU-03-04",
+   "title": "Estado restringido",
+   "given": "Given un deployment tiene mantenimiento o suspensión confirmados",
+   "when": "When consulta deployment",
+   "then": "Then se conserva su estado sin presentarlo como apto para nuevas asignaciones"
+  },
+  {
+   "ord": 39,
+   "id": "AC-HU03-04-08",
+   "spec": "DEL-049",
+   "hu": "HU-03-04",
+   "title": "Retiro independiente",
+   "given": "Given un deployment RETIRED pertenece a identidad con otra instalación confirmada",
+   "when": "When consulta identidad y deployments",
+   "then": "Then se preserva histórico autorizado sin declarar retirada la identidad por ese solo hecho"
+  },
+  {
+   "ord": 40,
+   "id": "AC-HU03-04-09",
+   "spec": "DEL-049",
+   "hu": "HU-03-04",
+   "title": "Equivalencia no validada",
+   "given": "Given la fuente contiene etiqueta de despliegue sin equivalencia confirmada",
+   "when": "When consulta deployment",
+   "then": "Then se conserva valor original permitido con advertencia sin inventar estado"
+  },
+  {
+   "ord": 41,
+   "id": "AC-HU03-04-10",
+   "spec": "DEL-049",
+   "hu": "HU-03-04",
+   "title": "Credenciales y scope",
+   "given": "Given un deployment contiene referencias sensibles o está fuera de permiso verificable",
+   "when": "When consulta deployments",
+   "then": "Then no se exponen credenciales ni datos o metadatos protegidos"
+  },
+  {
+   "ord": 42,
+   "id": "AC-HU03-04-11",
+   "spec": "DEL-049",
+   "hu": "HU-03-04",
+   "title": "Fuente indisponible",
+   "given": "Given fuente de deployments indisponible sin último confirmado autorizado",
+   "when": "When consulta instalaciones",
+   "then": "Then se indica UNAVAILABLE sin declarar ausencia"
+  },
+  {
+   "ord": 43,
+   "id": "AC-HU03-05-01",
+   "spec": "DEL-050",
+   "hu": "HU-03-05",
+   "title": "STANDBY sustentado",
+   "given": "Given hay disponibilidad observada vigente y ausencia de trabajo pendiente confirmada",
+   "when": "When consulta operación",
+   "then": "Then se presenta STANDBY con evidencia aplicable"
+  },
+  {
+   "ord": 44,
+   "id": "AC-HU03-05-02",
+   "spec": "DEL-050",
+   "hu": "HU-03-05",
+   "title": "ACTIVE sustentado",
+   "given": "Given hay trabajo en ejecución confirmado para deployment",
+   "when": "When consulta operación",
+   "then": "Then se presenta ACTIVE sin confundir asignación con ejecución"
+  },
+  {
+   "ord": 45,
+   "id": "AC-HU03-05-03",
+   "spec": "DEL-050",
+   "hu": "HU-03-05",
+   "title": "QUEUED sustentado",
+   "given": "Given existe evidencia vigente de cola para deployment conforme criterio aplicable",
+   "when": "When consulta operación",
+   "then": "Then se presenta QUEUED sin afirmar ejecución activa"
+  },
+  {
+   "ord": 46,
+   "id": "AC-HU03-05-04",
+   "spec": "DEL-050",
+   "hu": "HU-03-05",
+   "title": "WAITING frente a BLOCKED",
+   "given": "Given dos deployments tienen respectivamente espera prevista e impedimento confirmado",
+   "when": "When consulta operación",
+   "then": "Then se distinguen WAITING y BLOCKED sin convertir uno en otro"
+  },
+  {
+   "ord": 47,
+   "id": "AC-HU03-05-05",
+   "spec": "DEL-050",
+   "hu": "HU-03-05",
+   "title": "OFFLINE demostrado",
+   "given": "Given evidencia vigente confirma indisponibilidad operacional OFFLINE del deployment",
+   "when": "When consulta operación",
+   "then": "Then se presenta OFFLINE con procedencia aplicable"
+  },
+  {
+   "ord": 48,
+   "id": "AC-HU03-05-06",
+   "spec": "DEL-050",
+   "hu": "HU-03-05",
+   "title": "Falta de telemetría",
+   "given": "Given evidencia reciente insuficiente y no hay histórico utilizable ni indisponibilidad de fuente establecida",
+   "when": "When consulta operación",
+   "then": "Then se indica UNKNOWN sin inferir OFFLINE, ACTIVE o STANDBY"
+  },
+  {
+   "ord": 49,
+   "id": "AC-HU03-05-07",
+   "spec": "DEL-050",
+   "hu": "HU-03-05",
+   "title": "N/A confirmado",
+   "given": "Given se confirma que dimensión operacional no aplica a una identidad sin deployment",
+   "when": "When consulta situación",
+   "then": "Then se muestra N/A sin equipararlo a UNKNOWN"
+  },
+  {
+   "ord": 50,
+   "id": "AC-HU03-05-08",
+   "spec": "DEL-050",
+   "hu": "HU-03-05",
+   "title": "Resumen múltiple",
+   "given": "Given una identidad tiene deployments autorizados con estados operacionales diferentes",
+   "when": "When consulta resumen",
+   "then": "Then se conservan diferencias y cobertura sin imponer un estado único"
+  },
+  {
+   "ord": 51,
+   "id": "AC-HU03-05-09",
+   "spec": "DEL-050",
+   "hu": "HU-03-05",
+   "title": "Restricción de despliegue",
+   "given": "Given deployment en mantenimiento, suspensión o retiro confirmado",
+   "when": "When consulta situación",
+   "then": "Then no se presenta como apto para nuevas asignaciones aunque exista actividad histórica"
+  },
+  {
+   "ord": 52,
+   "id": "AC-HU03-05-10",
+   "spec": "DEL-050",
+   "hu": "HU-03-05",
+   "title": "Histórico no vigente",
+   "given": "Given hay último estado confirmado fechado y autorizado pero vigencia actual no verificable",
+   "when": "When consulta operación",
+   "then": "Then se distingue histórico de estado vigente"
+  },
+  {
+   "ord": 53,
+   "id": "AC-HU03-05-11",
+   "spec": "DEL-050",
+   "hu": "HU-03-05",
+   "title": "Indisponibilidad de fuente",
+   "given": "Given fuente indisponible sin histórico autorizado utilizable",
+   "when": "When consulta operación",
+   "then": "Then se informa UNAVAILABLE sin inferir OFFLINE del deployment"
+  },
+  {
+   "ord": 54,
+   "id": "AC-HU03-05-12",
+   "spec": "DEL-050",
+   "hu": "HU-03-05",
+   "title": "Acceso revocado",
+   "given": "Given permiso actual sobre estado o histórico no verificable",
+   "when": "When consulta situación",
+   "then": "Then no se entregan datos ni metadatos protegidos"
+  },
+  {
+   "ord": 55,
+   "id": "AC-HU03-06-01",
+   "spec": "DEL-051",
+   "hu": "HU-03-06",
+   "title": "Registro incompleto",
+   "given": "Given existe ficha autorizada sin ID lógico confirmado",
+   "when": "When consulta excepciones",
+   "then": "Then se muestra referencia de origen disponible y advertencia sin generar ID"
+  },
+  {
+   "ord": 56,
+   "id": "AC-HU03-06-02",
+   "spec": "DEL-051",
+   "hu": "HU-03-06",
+   "title": "Atributos faltantes",
+   "given": "Given constan faltantes de perfil o relación en registro autorizado",
+   "when": "When consulta excepciones",
+   "then": "Then se identifican faltantes conocidos sin completarlos automáticamente"
+  },
+  {
+   "ord": 57,
+   "id": "AC-HU03-06-03",
+   "spec": "DEL-051",
+   "hu": "HU-03-06",
+   "title": "Posible duplicado",
+   "given": "Given dos registros están marcados en revisión de duplicidad sin resolución confirmada",
+   "when": "When consulta excepciones",
+   "then": "Then se presentan como posibles duplicados, no como identidad fusionada o duplicado demostrado"
+  },
+  {
+   "ord": 58,
+   "id": "AC-HU03-06-04",
+   "spec": "DEL-051",
+   "hu": "HU-03-06",
+   "title": "Discrepancias conocidas",
+   "given": "Given existen valores discrepantes entre fuentes autorizadas",
+   "when": "When consulta excepciones",
+   "then": "Then se conservan procedencias y fechas aplicables sin elegir valor por inferencia"
+  },
+  {
+   "ord": 59,
+   "id": "AC-HU03-06-05",
+   "spec": "DEL-051",
+   "hu": "HU-03-06",
+   "title": "Fusión documentada",
+   "given": "Given registro histórico fusionado tiene vínculo confirmado y autorizado a superviviente",
+   "when": "When consulta histórico",
+   "then": "Then se distingue registro histórico de identidad superviviente sin crear agente activo adicional"
+  },
+  {
+   "ord": 60,
+   "id": "AC-HU03-06-06",
+   "spec": "DEL-051",
+   "hu": "HU-03-06",
+   "title": "Superviviente no confirmado",
+   "given": "Given un registro histórico de fusión carece de vínculo confirmado al superviviente",
+   "when": "When consulta histórico",
+   "then": "Then se informa la limitación sin inventar asociación"
+  },
+  {
+   "ord": 61,
+   "id": "AC-HU03-06-07",
+   "spec": "DEL-051",
+   "hu": "HU-03-06",
+   "title": "Retiro histórico",
+   "given": "Given existe registro retirado documentado con acceso vigente",
+   "when": "When consulta histórico",
+   "then": "Then se conserva su condición histórica sin equipararlo a agente activo"
+  },
+  {
+   "ord": 62,
+   "id": "AC-HU03-06-08",
+   "spec": "DEL-051",
+   "hu": "HU-03-06",
+   "title": "Relación protegida",
+   "given": "Given un histórico permitido apunta a una identidad sin permiso verificable",
+   "when": "When consulta histórico",
+   "then": "Then no se revela contenido ni metadata protegida del destino"
+  },
+  {
+   "ord": 63,
+   "id": "AC-HU03-06-09",
+   "spec": "DEL-051",
+   "hu": "HU-03-06",
+   "title": "Cobertura de histórico parcial",
+   "given": "Given no existe evidencia de completitud del histórico consultable",
+   "when": "When consulta excepciones",
+   "then": "Then se comunica limitación sin afirmar ausencia total de excepciones"
+  },
+  {
+   "ord": 64,
+   "id": "AC-HU03-06-10",
+   "spec": "DEL-051",
+   "hu": "HU-03-06",
+   "title": "Revocación de histórico",
+   "given": "Given permiso sobre histórico previo fue revocado efectivamente",
+   "when": "When solicita histórico",
+   "then": "Then se deniega información protegida aun previamente consultada"
+  },
+  {
+   "ord": 65,
+   "id": "AC-HU03-06-11",
+   "spec": "DEL-051",
+   "hu": "HU-03-06",
+   "title": "Reconciliación no autorizada",
+   "given": "Given existen excepciones que requieren conciliación",
+   "when": "When consulta catálogo",
+   "then": "Then no se fusiona, asigna responsable, crea ID ni modifica registro"
+  },
+  {
+   "ord": 66,
+   "id": "AC-HU04-03-01",
+   "spec": "DEL-052",
+   "hu": "HU-04-03",
+   "title": "Detalle básico confirmado",
+   "given": "Given un Director tiene permiso de detalle sobre proyecto operacional identificado y atributos P08 confirmados",
+   "when": "When consulta detalle",
+   "then": "Then se presentan ID/código, nombre, objetivo, responsable, estado, prioridad, fecha objetivo, actualización, advertencias y procedencia aplicable"
+  },
+  {
+   "ord": 67,
+   "id": "AC-HU04-03-02",
+   "spec": "DEL-052",
+   "hu": "HU-04-03",
+   "title": "Objetivo no disponible",
+   "given": "Given un proyecto autorizado tiene identidad confirmada pero objetivo sin evidencia suficiente",
+   "when": "When consulta detalle",
+   "then": "Then se comunica limitación del objetivo sin deducirlo del nombre o inventarlo"
+  },
+  {
+   "ord": 68,
+   "id": "AC-HU04-03-03",
+   "spec": "DEL-052",
+   "hu": "HU-04-03",
+   "title": "Owner confirmado",
+   "given": "Given Project Owner vigente confirmado difiere del solicitante, ejecutor o dueño de un work item",
+   "when": "When consulta proyecto",
+   "then": "Then se identifica al Project Owner como responsable principal sin sustituirlo por otro rol"
+  },
+  {
+   "ord": 69,
+   "id": "AC-HU04-03-04",
+   "spec": "DEL-052",
+   "hu": "HU-04-03",
+   "title": "Nombre del owner ausente",
+   "given": "Given consta referencia de owner confirmada pero no nombre disponible",
+   "when": "When consulta detalle",
+   "then": "Then se muestra referencia autorizada identificable cuando exista o limitación de identificación sin inventar nombre"
+  },
+  {
+   "ord": 70,
+   "id": "AC-HU04-03-05",
+   "spec": "DEL-052",
+   "hu": "HU-04-03",
+   "title": "Ausencia de owner frente a incertidumbre",
+   "given": "Given una consulta confirma ausencia de owner y otra no permite determinarlo",
+   "when": "When consulta ambos casos autorizados",
+   "then": "Then se distingue ausencia confirmada de UNKNOWN o UNAVAILABLE según evidencia"
+  },
+  {
+   "ord": 71,
+   "id": "AC-HU04-03-06",
+   "spec": "DEL-052",
+   "hu": "HU-04-03",
+   "title": "Estado fuente no conciliado",
+   "given": "Given estado operacional original confirmado carece de equivalencia validada",
+   "when": "When consulta detalle",
+   "then": "Then se conserva valor original permitido y advertencia sin inventar equivalencia"
+  },
+  {
+   "ord": 72,
+   "id": "AC-HU04-03-07",
+   "spec": "DEL-052",
+   "hu": "HU-04-03",
+   "title": "Estado no derivado del trabajo",
+   "given": "Given proyecto tiene estado confirmado y un work item asociado está bloqueado",
+   "when": "When consulta detalle",
+   "then": "Then no se cambia ni se infiere estado de proyecto por el estado del work item"
+  },
+  {
+   "ord": 73,
+   "id": "AC-HU04-03-08",
+   "spec": "DEL-052",
+   "hu": "HU-04-03",
+   "title": "Relación confirmada de compromisos",
+   "given": "Given proyecto confirmado y HU-05-01 devuelve compromisos asociados autorizados",
+   "when": "When consulta detalle",
+   "then": "Then se presenta relación/listado de HU-05-01 sin duplicar compromisos ni incorporar vínculos inferidos"
+  },
+  {
+   "ord": 74,
+   "id": "AC-HU04-03-09",
+   "spec": "DEL-052",
+   "hu": "HU-04-03",
+   "title": "Trabajo parcial o indisponible",
+   "given": "Given proyecto autorizado tiene atributos confirmados pero lectura de sus compromisos parcial o indisponible sin histórico autorizado utilizable",
+   "when": "When consulta detalle",
+   "then": "Then se conservan atributos permitidos del proyecto y se indica limitación de trabajo sin afirmar cero ni totalidad"
+  },
+  {
+   "ord": 75,
+   "id": "AC-HU04-03-10",
+   "spec": "DEL-052",
+   "hu": "HU-04-03",
+   "title": "Vacío confirmado de trabajo",
+   "given": "Given HU-05-01 confirma conjunto vacío en consulta completa autorizada de compromisos",
+   "when": "When consulta detalle",
+   "then": "Then se informa ausencia confirmada en ese alcance, sin extrapolar a otros ámbitos"
+  },
+  {
+   "ord": 76,
+   "id": "AC-HU04-03-11",
+   "spec": "DEL-052",
+   "hu": "HU-04-03",
+   "title": "Histórico permitido",
+   "given": "Given existe último dato confirmado fechado y pertinente, con autorización vigente, pero actualidad no verificable",
+   "when": "When consulta detalle",
+   "then": "Then se identifica el histórico con fuente, fecha y advertencia de no actualidad"
+  },
+  {
+   "ord": 77,
+   "id": "AC-HU04-03-12",
+   "spec": "DEL-052",
+   "hu": "HU-04-03",
+   "title": "Permiso insuficiente o revocado",
+   "given": "Given actor puede listar proyectos pero no tiene permiso verificable para detalle o se revoca un ámbito relacionado",
+   "when": "When consulta o recupera detalle",
+   "then": "Then no se entregan datos ni metadata protegida y se conserva sólo información separable con permiso vigente"
+  },
+  {
+   "ord": 78,
+   "id": "AC-HU04-03-13",
+   "spec": "DEL-052",
+   "hu": "HU-04-03",
+   "title": "Consulta sin progreso inferido",
+   "given": "Given se muestran proyecto y compromisos asociados confirmados",
+   "when": "When consulta detalle",
+   "then": "Then no se genera porcentaje, estado de aceptación, cambio de owner ni mutación por la consulta"
+  },
+  {
+   "ord": 79,
+   "id": "AC-HU05-02-01",
+   "spec": "DEL-053",
+   "hu": "HU-05-02",
+   "title": "ID y vínculo confirmados",
+   "given": "Given un usuario tiene permiso de resolución sobre work item con ID OMS y relación de proyecto confirmados",
+   "when": "When resuelve referencia",
+   "then": "Then se identifica el compromiso real y su vínculo permitido"
+  },
+  {
+   "ord": 80,
+   "id": "AC-HU05-02-02",
+   "spec": "DEL-053",
+   "hu": "HU-05-02",
+   "title": "Referencias reconciliadas",
+   "given": "Given dos referencias externas autorizadas están vinculadas de forma confirmada al mismo ID OMS",
+   "when": "When resuelve ambas referencias",
+   "then": "Then ambas identifican el mismo compromiso sin generar ID alternativo"
+  },
+  {
+   "ord": 81,
+   "id": "AC-HU05-02-03",
+   "spec": "DEL-053",
+   "hu": "HU-05-02",
+   "title": "Documento sin vínculo",
+   "given": "Given una referencia documental autorizada no tiene correspondencia operacional confirmada",
+   "when": "When resuelve referencia",
+   "then": "Then se distingue documento de work item registrado sin inventar ID ni afirmar inexistencia global"
+  },
+  {
+   "ord": 82,
+   "id": "AC-HU05-02-04",
+   "spec": "DEL-053",
+   "hu": "HU-05-02",
+   "title": "Solicitud frente a compromiso",
+   "given": "Given una solicitud autorizada no acredita alta de work item",
+   "when": "When resuelve solicitud",
+   "then": "Then no se presenta como compromiso operacional confirmado"
+  },
+  {
+   "ord": 83,
+   "id": "AC-HU05-02-05",
+   "spec": "DEL-053",
+   "hu": "HU-05-02",
+   "title": "Intento vinculado",
+   "given": "Given un intento de ejecución tiene relación confirmada y autorizada con work item original",
+   "when": "When resuelve referencia de intento",
+   "then": "Then se distingue intento de compromiso y se identifica el work item original sin crear otro"
+  },
+  {
+   "ord": 84,
+   "id": "AC-HU05-02-06",
+   "spec": "DEL-053",
+   "hu": "HU-05-02",
+   "title": "Vínculo de proyecto no confirmado",
+   "given": "Given un título coincide con referencia de proyecto pero no existe asociación operacional confirmada",
+   "when": "When resuelve work item",
+   "then": "Then no se afirma vínculo por semejanza de nombre o código"
+  },
+  {
+   "ord": 85,
+   "id": "AC-HU05-02-07",
+   "spec": "DEL-053",
+   "hu": "HU-05-02",
+   "title": "Ambigüedad autorizada",
+   "given": "Given varios work items autorizados compatibles con una referencia tienen IDs distintos",
+   "when": "When resuelve referencia",
+   "then": "Then se solicita aclaración segura sin escoger por similitud ni fusionar IDs"
+  },
+  {
+   "ord": 86,
+   "id": "AC-HU05-02-08",
+   "spec": "DEL-053",
+   "hu": "HU-05-02",
+   "title": "Candidatos protegidos",
+   "given": "Given una referencia ambigua involucra datos cuyo acceso no es verificable",
+   "when": "When solicita resolución",
+   "then": "Then no se revelan existencia, cantidad, identidad ni atributos protegidos durante aclaración"
+  },
+  {
+   "ord": 87,
+   "id": "AC-HU05-02-09",
+   "spec": "DEL-053",
+   "hu": "HU-05-02",
+   "title": "Ausencia confirmada",
+   "given": "Given consulta autorizada completa confirma que no hay correspondencia en el ámbito",
+   "when": "When resuelve referencia",
+   "then": "Then se comunica ausencia acotada sin crear work item"
+  },
+  {
+   "ord": 88,
+   "id": "AC-HU05-02-10",
+   "spec": "DEL-053",
+   "hu": "HU-05-02",
+   "title": "Fuente indisponible",
+   "given": "Given fuente de resolución indisponible sin último confirmado autorizado utilizable",
+   "when": "When resuelve referencia",
+   "then": "Then se indica UNAVAILABLE, no ausencia ni identidad inventada"
+  },
+  {
+   "ord": 89,
+   "id": "AC-HU05-02-11",
+   "spec": "DEL-053",
+   "hu": "HU-05-02",
+   "title": "Identidad SAM-V02 no conciliada",
+   "given": "Given se dispone de referencia documental de un compromiso de SAM-V02 sin identidad operacional y proyecto real confirmados",
+   "when": "When resuelve compromiso",
+   "then": "Then se conserva incertidumbre sin afirmar registro OMS ni dogfooding"
+  },
+  {
+   "ord": 90,
+   "id": "AC-HU05-02-12",
+   "spec": "DEL-053",
+   "hu": "HU-05-02",
+   "title": "Consulta sin mutación",
+   "given": "Given la referencia requiere conciliación adicional para identificar compromiso",
+   "when": "When solicita resolución",
+   "then": "Then no se genera ID, crea, fusiona, asigna ni ejecuta trabajo"
+  },
+  {
+   "ord": 91,
+   "id": "AC-HU05-03-01",
+   "spec": "DEL-054",
+   "hu": "HU-05-03",
+   "title": "Detalle básico del compromiso",
+   "given": "Given coordinador tiene permiso de detalle sobre work item identificado con atributos P08 confirmados",
+   "when": "When consulta detalle",
+   "then": "Then se presentan ID/código, título, proyecto asociado, tipo, owner, estado, prioridad, fecha objetivo, actualización, advertencias y procedencia aplicable"
+  },
+  {
+   "ord": 92,
+   "id": "AC-HU05-03-02",
+   "spec": "DEL-054",
+   "hu": "HU-05-03",
+   "title": "Proyecto asociado confirmado",
+   "given": "Given work item tiene vínculo real confirmado con proyecto autorizado",
+   "when": "When consulta detalle",
+   "then": "Then se presenta asociación confirmada sin inferirla de título o código"
+  },
+  {
+   "ord": 93,
+   "id": "AC-HU05-03-03",
+   "spec": "DEL-054",
+   "hu": "HU-05-03",
+   "title": "Owner principal",
+   "given": "Given Work Item Owner confirmado difiere de Project Owner, requester o executor",
+   "when": "When consulta responsable",
+   "then": "Then se presenta Work Item Owner sin sustituirlo por otro rol"
+  },
+  {
+   "ord": 94,
+   "id": "AC-HU05-03-04",
+   "spec": "DEL-054",
+   "hu": "HU-05-03",
+   "title": "Nombre de owner faltante",
+   "given": "Given consta referencia confirmada de owner sin nombre disponible",
+   "when": "When consulta detalle",
+   "then": "Then se presenta referencia autorizada identificable cuando exista o responsable no identificado sin inventar nombre"
+  },
+  {
+   "ord": 95,
+   "id": "AC-HU05-03-05",
+   "spec": "DEL-054",
+   "hu": "HU-05-03",
+   "title": "Owner ausente frente a dato desconocido",
+   "given": "Given un caso confirma ausencia de owner y otro no tiene evidencia suficiente",
+   "when": "When consulta detalles autorizados",
+   "then": "Then se distingue ausencia confirmada de UNKNOWN o UNAVAILABLE según evidencia"
+  },
+  {
+   "ord": 96,
+   "id": "AC-HU05-03-06",
+   "spec": "DEL-054",
+   "hu": "HU-05-03",
+   "title": "Tipo observado",
+   "given": "Given tipo original confirmado carece de equivalencia validada",
+   "when": "When consulta detalle",
+   "then": "Then se preserva valor original permitido con advertencia sin inventar tipo"
+  },
+  {
+   "ord": 97,
+   "id": "AC-HU05-03-07",
+   "spec": "DEL-054",
+   "hu": "HU-05-03",
+   "title": "Estado observado",
+   "given": "Given estado original confirmado carece de equivalencia validada",
+   "when": "When consulta situación",
+   "then": "Then se conserva valor original permitido sin inventar estado ni transición"
+  },
+  {
+   "ord": 98,
+   "id": "AC-HU05-03-08",
+   "spec": "DEL-054",
+   "hu": "HU-05-03",
+   "title": "COMPLETED no implica aceptación",
+   "given": "Given estado fuente del compromiso es COMPLETED sin aceptación confirmada",
+   "when": "When consulta situación",
+   "then": "Then no se presenta aceptación como confirmada por ese estado"
+  },
+  {
+   "ord": 99,
+   "id": "AC-HU05-03-09",
+   "spec": "DEL-054",
+   "hu": "HU-05-03",
+   "title": "Intento terminado no sustituye estado",
+   "given": "Given consta información autorizada de un intento terminado pero no evidencia suficiente del estado vigente del compromiso",
+   "when": "When consulta situación",
+   "then": "Then no se infiere el estado vigente ni la aceptación del compromiso por el solo hecho de que un intento haya terminado; tampoco se infiere aceptación del intento sin evidencia autorizada"
+  },
+  {
+   "ord": 100,
+   "id": "AC-HU05-03-10",
+   "spec": "DEL-054",
+   "hu": "HU-05-03",
+   "title": "Estado de proyecto independiente",
+   "given": "Given work item está bloqueado o completado según fuente confirmada",
+   "when": "When consulta detalle",
+   "then": "Then no se deduce ni modifica estado del proyecto por ese hecho"
+  },
+  {
+   "ord": 101,
+   "id": "AC-HU05-03-11",
+   "spec": "DEL-054",
+   "hu": "HU-05-03",
+   "title": "Histórico autorizado",
+   "given": "Given último dato confirmado fechado pertinente con permiso vigente, actualidad no verificable",
+   "when": "When consulta detalle",
+   "then": "Then se identifica histórico con fuente, fecha y advertencia de no actualidad"
+  },
+  {
+   "ord": 102,
+   "id": "AC-HU05-03-12",
+   "spec": "DEL-054",
+   "hu": "HU-05-03",
+   "title": "Fuente indisponible",
+   "given": "Given fuente del estado está indisponible sin histórico autorizado utilizable",
+   "when": "When consulta situación",
+   "then": "Then se informa UNAVAILABLE sin declarar estado terminal, éxito o cero"
+  },
+  {
+   "ord": 103,
+   "id": "AC-HU05-03-13",
+   "spec": "DEL-054",
+   "hu": "HU-05-03",
+   "title": "Acceso al listado sin permiso de detalle",
+   "given": "Given actor tiene permiso de listado pero no permiso verificable de detalle",
+   "when": "When solicita detalle",
+   "then": "Then se deniegan datos y metadatos protegidos sin permiso implícito"
+  },
+  {
+   "ord": 104,
+   "id": "AC-HU05-03-14",
+   "spec": "DEL-054",
+   "hu": "HU-05-03",
+   "title": "Revocación y sólo lectura",
+   "given": "Given existe detalle previamente consultado cuyo permiso fue revocado efectivamente",
+   "when": "When solicita recuperar detalle",
+   "then": "Then no se entrega información protegida actual o histórica ni se ejecutan mutaciones"
+  },
+  {
+   "ord": 105,
+   "id": "AC-HU08-01-01",
+   "spec": "DEL-055",
+   "hu": "HU-08-01",
+   "title": "Listado confirmado",
+   "given": "Given existen impedimentos registrados autorizados con atributos P14 disponibles",
+   "when": "When se consulta listado",
+   "then": "Then se muestran ID, título, trabajo afectado, estado, impacto, responsable, acción, fechas, advertencias y procedencia aplicables"
+  },
+  {
+   "ord": 106,
+   "id": "AC-HU08-01-02",
+   "spec": "DEL-055",
+   "hu": "HU-08-01",
+   "title": "Espera prevista",
+   "given": "Given una aprobación pendiente corresponde a espera prevista sin evidencia de impedimento",
+   "when": "When se interpreta información disponible",
+   "then": "Then no se presenta automáticamente como impedimento efectivo"
+  },
+  {
+   "ord": 107,
+   "id": "AC-HU08-01-03",
+   "spec": "DEL-055",
+   "hu": "HU-08-01",
+   "title": "Fallo, riesgo o dependencia",
+   "given": "Given existen fallo de intento recuperable, riesgo potencial o dependencia pendiente sin evidencia de impacto impeditivo",
+   "when": "When se consulta situación",
+   "then": "Then no se clasifican automáticamente como impedimentos"
+  },
+  {
+   "ord": 108,
+   "id": "AC-HU08-01-04",
+   "spec": "DEL-055",
+   "hu": "HU-08-01",
+   "title": "Impacto real parcial",
+   "given": "Given una condición confirmada impide avanzar parcialmente en trabajo autorizado",
+   "when": "When se consulta impedimento registrado",
+   "then": "Then se reconoce impacto acreditado sin exigir causa raíz resuelta"
+  },
+  {
+   "ord": 109,
+   "id": "AC-HU08-01-05",
+   "spec": "DEL-055",
+   "hu": "HU-08-01",
+   "title": "Faltantes visibles",
+   "given": "Given impedimento confirmado carece de información sobre responsable o próxima acción",
+   "when": "When se consulta listado",
+   "then": "Then se conserva registro y se indican faltantes sin afirmar cumplimiento del AC-10 del MVP (DEC-09)"
+  },
+  {
+   "ord": 110,
+   "id": "AC-HU08-01-06",
+   "spec": "DEL-055",
+   "hu": "HU-08-01",
+   "title": "Reporte documental",
+   "given": "Given existe reporte sin identidad operacional confirmada",
+   "when": "When se consulta listado",
+   "then": "Then no se presenta el reporte como registro OMS confirmado ni se crea uno"
+  },
+  {
+   "ord": 111,
+   "id": "AC-HU08-01-07",
+   "spec": "DEL-055",
+   "hu": "HU-08-01",
+   "title": "Referencias múltiples",
+   "given": "Given varias referencias o elementos afectados apuntan al mismo ID confirmado",
+   "when": "When se consulta listado",
+   "then": "Then no se duplica impedimento por referencia o relación"
+  },
+  {
+   "ord": 112,
+   "id": "AC-HU08-01-08",
+   "spec": "DEL-055",
+   "hu": "HU-08-01",
+   "title": "Cobertura parcial",
+   "given": "Given consulta autorizada tiene cobertura parcial conocida",
+   "when": "When se informa resultado",
+   "then": "Then se identifica limitación sin afirmar totalidad ni ausencia global"
+  },
+  {
+   "ord": 113,
+   "id": "AC-HU08-01-09",
+   "spec": "DEL-055",
+   "hu": "HU-08-01",
+   "title": "Vacío confirmado",
+   "given": "Given consulta completa autorizada acredita ausencia de impedimentos en su ámbito",
+   "when": "When se informa listado",
+   "then": "Then se muestra vacío confirmado sólo en ese ámbito"
+  },
+  {
+   "ord": 114,
+   "id": "AC-HU08-01-10",
+   "spec": "DEL-055",
+   "hu": "HU-08-01",
+   "title": "Fuente indisponible",
+   "given": "Given fuente indisponible sin último confirmado autorizado utilizable",
+   "when": "When se consulta listado",
+   "then": "Then se indica UNAVAILABLE, no cero impedimentos"
+  },
+  {
+   "ord": 115,
+   "id": "AC-HU08-01-11",
+   "spec": "DEL-055",
+   "hu": "HU-08-01",
+   "title": "Histórico autorizado",
+   "given": "Given último dato confirmado fechado y pertinente permanece autorizado pero actualidad no verificable",
+   "when": "When se consulta listado",
+   "then": "Then se identifica histórico y advertencia de no actualidad"
+  },
+  {
+   "ord": 116,
+   "id": "AC-HU08-01-12",
+   "spec": "DEL-055",
+   "hu": "HU-08-01",
+   "title": "Scope restringido",
+   "given": "Given actor carece de permiso verificable para determinados impedimentos",
+   "when": "When se consulta listado",
+   "then": "Then no se exponen datos ni metadatos protegidos y no se mutan registros"
+  },
+  {
+   "ord": 117,
+   "id": "AC-HU08-02-01",
+   "spec": "DEL-056",
+   "hu": "HU-08-02",
+   "title": "ID real",
+   "given": "Given usuario autorizado consulta referencia operacional confirmada",
+   "when": "When resuelve referencia",
+   "then": "Then se identifica ID OMS permitido"
+  },
+  {
+   "ord": 118,
+   "id": "AC-HU08-02-02",
+   "spec": "DEL-056",
+   "hu": "HU-08-02",
+   "title": "Referencias reconciliadas",
+   "given": "Given dos referencias externas autorizadas están vinculadas al mismo ID",
+   "when": "When se resuelven",
+   "then": "Then ambas identifican el mismo impedimento"
+  },
+  {
+   "ord": 119,
+   "id": "AC-HU08-02-03",
+   "spec": "DEL-056",
+   "hu": "HU-08-02",
+   "title": "Relaciones múltiples",
+   "given": "Given un impedimento tiene vínculos confirmados a varios elementos afectados",
+   "when": "When se consulta identidad",
+   "then": "Then se conserva una identidad sin duplicarla por elemento"
+  },
+  {
+   "ord": 120,
+   "id": "AC-HU08-02-04",
+   "spec": "DEL-056",
+   "hu": "HU-08-02",
+   "title": "Texto similar",
+   "given": "Given dos registros tienen IDs distintos y descripciones parecidas",
+   "when": "When se resuelve referencia",
+   "then": "Then no se fusionan por similitud"
+  },
+  {
+   "ord": 121,
+   "id": "AC-HU08-02-05",
+   "spec": "DEL-056",
+   "hu": "HU-08-02",
+   "title": "Reporte sin ID",
+   "given": "Given reporte autorizado carece de correspondencia OMS confirmada",
+   "when": "When se consulta",
+   "then": "Then se distingue reporte de registro sin fabricar ID"
+  },
+  {
+   "ord": 122,
+   "id": "AC-HU08-02-06",
+   "spec": "DEL-056",
+   "hu": "HU-08-02",
+   "title": "Ambigüedad autorizada",
+   "given": "Given varios candidatos autorizados son compatibles con referencia",
+   "when": "When se solicita identificación",
+   "then": "Then se pide aclaración segura sin escoger por inferencia"
+  },
+  {
+   "ord": 123,
+   "id": "AC-HU08-02-07",
+   "spec": "DEL-056",
+   "hu": "HU-08-02",
+   "title": "Candidatos protegidos",
+   "given": "Given acceso a parte de los candidatos no es verificable",
+   "when": "When se solicita aclaración",
+   "then": "Then no se revela existencia ni atributos protegidos"
+  },
+  {
+   "ord": 124,
+   "id": "AC-HU08-02-08",
+   "spec": "DEL-056",
+   "hu": "HU-08-02",
+   "title": "Ausencia acotada",
+   "given": "Given consulta completa autorizada confirma que no hay correspondencia",
+   "when": "When se resuelve referencia",
+   "then": "Then se comunica ausencia acotada sin registrar impedimento"
+  },
+  {
+   "ord": 125,
+   "id": "AC-HU08-02-09",
+   "spec": "DEL-056",
+   "hu": "HU-08-02",
+   "title": "Fuente indisponible",
+   "given": "Given fuente indisponible sin histórico autorizado utilizable",
+   "when": "When se resuelve referencia",
+   "then": "Then se indica UNAVAILABLE sin afirmar ausencia o identidad"
+  },
+  {
+   "ord": 126,
+   "id": "AC-HU08-02-10",
+   "spec": "DEL-056",
+   "hu": "HU-08-02",
+   "title": "Recurrencia no resuelta",
+   "given": "Given un reporte semejante a impedimento anterior no tiene vínculo confirmado",
+   "when": "When se consulta referencia",
+   "then": "Then no se afirma duplicado, reapertura o nueva identidad por inferencia"
+  },
+  {
+   "ord": 127,
+   "id": "AC-HU08-02-11",
+   "spec": "DEL-056",
+   "hu": "HU-08-02",
+   "title": "Sólo lectura",
+   "given": "Given una referencia requiere reconciliación adicional",
+   "when": "When se consulta",
+   "then": "Then no se genera ID, fusiona, reabre ni registra automáticamente"
+  },
+  {
+   "ord": 128,
+   "id": "AC-HU08-03-01",
+   "spec": "DEL-057",
+   "hu": "HU-08-03",
+   "title": "Motivo y síntoma",
+   "given": "Given impedimento identificado tiene descripción y síntoma observado confirmados",
+   "when": "When se consulta detalle",
+   "then": "Then se distinguen ambos atributos con procedencia aplicable"
+  },
+  {
+   "ord": 129,
+   "id": "AC-HU08-03-02",
+   "spec": "DEL-057",
+   "hu": "HU-08-03",
+   "title": "Impacto confirmado",
+   "given": "Given evidencia confirma que condición impide avanzar total o parcialmente",
+   "when": "When se consulta detalle",
+   "then": "Then se presenta impacto acreditado sin extrapolar severidad o duración"
+  },
+  {
+   "ord": 130,
+   "id": "AC-HU08-03-03",
+   "spec": "DEL-057",
+   "hu": "HU-08-03",
+   "title": "Causa desconocida",
+   "given": "Given impacto real está acreditado pero causa raíz no determinada",
+   "when": "When se consulta detalle",
+   "then": "Then se distingue causa desconocida sin ocultar impedimento ni inventar diagnóstico"
+  },
+  {
+   "ord": 131,
+   "id": "AC-HU08-03-04",
+   "spec": "DEL-057",
+   "hu": "HU-08-03",
+   "title": "Hipótesis causal",
+   "given": "Given existe hipótesis documentada autorizada sin evidencia de causa confirmada",
+   "when": "When se consulta causa",
+   "then": "Then no se presenta hipótesis como diagnóstico confirmado"
+  },
+  {
+   "ord": 132,
+   "id": "AC-HU08-03-05",
+   "spec": "DEL-057",
+   "hu": "HU-08-03",
+   "title": "Impacto no disponible",
+   "given": "Given registro permitido carece de evidencia suficiente de impacto",
+   "when": "When se consulta detalle",
+   "then": "Then se señala limitación sin fabricar impacto o afirmar cumplimiento del AC-10 del MVP (DEC-09)"
+  },
+  {
+   "ord": 133,
+   "id": "AC-HU08-03-06",
+   "spec": "DEL-057",
+   "hu": "HU-08-03",
+   "title": "Trabajo afectado confirmado",
+   "given": "Given impedimento tiene vínculos confirmados a varios work items o proyectos permitidos",
+   "when": "When se consulta relaciones",
+   "then": "Then se muestran vínculos permitidos sin duplicar impedimento ni imponer cardinalidad"
+  },
+  {
+   "ord": 134,
+   "id": "AC-HU08-03-07",
+   "spec": "DEL-057",
+   "hu": "HU-08-03",
+   "title": "Relación no demostrada",
+   "given": "Given nombre de tarea coincide con descripción pero asociación no confirmada",
+   "when": "When se consulta trabajo afectado",
+   "then": "Then no se afirma vínculo por semejanza"
+  },
+  {
+   "ord": 135,
+   "id": "AC-HU08-03-08",
+   "spec": "DEL-057",
+   "hu": "HU-08-03",
+   "title": "Estado independiente",
+   "given": "Given impedimento afecta work item con estado fuente distinto",
+   "when": "When se consulta detalle",
+   "then": "Then no se copia ni modifica estado de otro dominio"
+  },
+  {
+   "ord": 136,
+   "id": "AC-HU08-03-09",
+   "spec": "DEL-057",
+   "hu": "HU-08-03",
+   "title": "Referencias autorizadas",
+   "given": "Given existen referencias de evidencia pertinentes y permitidas",
+   "when": "When se consulta detalle",
+   "then": "Then se muestran referencias y procedencia aplicables sin afirmar verificación no demostrada"
+  },
+  {
+   "ord": 137,
+   "id": "AC-HU08-03-10",
+   "spec": "DEL-057",
+   "hu": "HU-08-03",
+   "title": "Evidencia restringida",
+   "given": "Given impedimento permitido referencia evidencia sin permiso verificable",
+   "when": "When se consulta detalle",
+   "then": "Then no se expone contenido ni metadata protegida de evidencia"
+  },
+  {
+   "ord": 138,
+   "id": "AC-HU08-03-11",
+   "spec": "DEL-057",
+   "hu": "HU-08-03",
+   "title": "Discrepancias conocidas",
+   "given": "Given fuentes autorizadas discrepan sobre causa o impacto",
+   "when": "When se consulta detalle",
+   "then": "Then se conservan discrepancias y procedencias sin resolver por inferencia"
+  },
+  {
+   "ord": 139,
+   "id": "AC-HU08-03-12",
+   "spec": "DEL-057",
+   "hu": "HU-08-03",
+   "title": "Datos parciales",
+   "given": "Given fuente de relaciones o impacto tiene cobertura parcial conocida",
+   "when": "When se consulta detalle",
+   "then": "Then se explicita limitación sin afirmar totalidad de trabajo afectado"
+  },
+  {
+   "ord": 140,
+   "id": "AC-HU08-03-13",
+   "spec": "DEL-057",
+   "hu": "HU-08-03",
+   "title": "Permiso revocado",
+   "given": "Given permiso actual sobre detalle o histórico no verificable",
+   "when": "When se solicita consulta",
+   "then": "Then no se entregan datos protegidos ni se modifica impedimento"
+  },
+  {
+   "ord": 141,
+   "id": "AC-HU08-04-01",
+   "spec": "DEL-058",
+   "hu": "HU-08-04",
+   "title": "Blocker Owner confirmado",
+   "given": "Given responsable de resolución confirmado difiere de owners de proyecto y tarea",
+   "when": "When se consulta responsable",
+   "then": "Then se presenta Blocker Owner sin sustituirlo por otros roles"
+  },
+  {
+   "ord": 142,
+   "id": "AC-HU08-04-02",
+   "spec": "DEL-058",
+   "hu": "HU-08-04",
+   "title": "Coincidencia confirmada de roles",
+   "given": "Given misma identidad ejerce roles de resolución y proyecto según evidencia",
+   "when": "When se consulta responsable",
+   "then": "Then se conserva distinción de roles sin exigir actores distintos"
+  },
+  {
+   "ord": 143,
+   "id": "AC-HU08-04-03",
+   "spec": "DEL-058",
+   "hu": "HU-08-04",
+   "title": "Nombre faltante",
+   "given": "Given referencia de responsable confirmada carece de nombre disponible",
+   "when": "When se consulta responsable",
+   "then": "Then se muestra referencia autorizada identificable o limitación sin inventar nombre"
+  },
+  {
+   "ord": 144,
+   "id": "AC-HU08-04-04",
+   "spec": "DEL-058",
+   "hu": "HU-08-04",
+   "title": "Ausencia frente a incertidumbre",
+   "given": "Given un caso confirma ausencia de responsable y otro no tiene evidencia suficiente",
+   "when": "When se consulta seguimiento",
+   "then": "Then se distingue ausencia confirmada de UNKNOWN o UNAVAILABLE según evidencia"
+  },
+  {
+   "ord": 145,
+   "id": "AC-HU08-04-05",
+   "spec": "DEL-058",
+   "hu": "HU-08-04",
+   "title": "Acción documentada",
+   "given": "Given consta siguiente acción autorizada para consulta",
+   "when": "When se consulta seguimiento",
+   "then": "Then se presenta acción documentada con procedencia sin inferir ejecución"
+  },
+  {
+   "ord": 146,
+   "id": "AC-HU08-04-06",
+   "spec": "DEL-058",
+   "hu": "HU-08-04",
+   "title": "Acción faltante",
+   "given": "Given no consta siguiente acción confirmada o se confirma que no está documentada",
+   "when": "When se consulta impedimento",
+   "then": "Then se distingue limitación de ausencia confirmada y no se oculta impedimento ni se afirma cumplimiento del AC-10 del MVP (DEC-09)"
+  },
+  {
+   "ord": 147,
+   "id": "AC-HU08-04-07",
+   "spec": "DEL-058",
+   "hu": "HU-08-04",
+   "title": "Propuesta no autorizada",
+   "given": "Given existe acción propuesta sin aprobación confirmada",
+   "when": "When se consulta situación",
+   "then": "Then se muestra como propuesta sin atribuir autorización"
+  },
+  {
+   "ord": 148,
+   "id": "AC-HU08-04-08",
+   "spec": "DEL-058",
+   "hu": "HU-08-04",
+   "title": "Autorización no ejecutada",
+   "given": "Given consta aprobación aplicable sin evidencia de realización",
+   "when": "When se consulta acción",
+   "then": "Then no se presenta como realizada"
+  },
+  {
+   "ord": 149,
+   "id": "AC-HU08-04-09",
+   "spec": "DEL-058",
+   "hu": "HU-08-04",
+   "title": "Realización confirmada",
+   "given": "Given consta evidencia autorizada de intervención realizada",
+   "when": "When se consulta acción",
+   "then": "Then se distingue realización confirmada de resolución del impedimento"
+  },
+  {
+   "ord": 150,
+   "id": "AC-HU08-04-10",
+   "spec": "DEL-058",
+   "hu": "HU-08-04",
+   "title": "Mensaje o acuse",
+   "given": "Given consta comunicación o acuse sin evidencia de aprobación o realización",
+   "when": "When se consulta seguimiento",
+   "then": "Then no se presenta como intervención aprobada, ejecutada o resuelta"
+  },
+  {
+   "ord": 151,
+   "id": "AC-HU08-04-11",
+   "spec": "DEL-058",
+   "hu": "HU-08-04",
+   "title": "Histórico restringido",
+   "given": "Given permiso actual sobre responsable, acción o histórico no verificable",
+   "when": "When se solicita detalle",
+   "then": "Then no se exponen datos o metadatos protegidos"
+  },
+  {
+   "ord": 152,
+   "id": "AC-HU08-04-12",
+   "spec": "DEL-058",
+   "hu": "HU-08-04",
+   "title": "Consulta sin intervención",
+   "given": "Given se detecta ausencia de owner o acción",
+   "when": "When se consulta seguimiento",
+   "then": "Then no se asigna responsable, solicita intervención, aprueba, escala ni ejecuta automáticamente"
+  },
+  {
+   "ord": 153,
+   "id": "AC-HU08-05-01",
+   "spec": "DEL-059",
+   "hu": "HU-08-05",
+   "title": "Estado confirmado",
+   "given": "Given impedimento autorizado tiene estado operacional confirmado",
+   "when": "When se consulta estado",
+   "then": "Then se presenta valor fuente o equivalencia validada con procedencia y fecha aplicables"
+  },
+  {
+   "ord": 154,
+   "id": "AC-HU08-05-02",
+   "spec": "DEL-059",
+   "hu": "HU-08-05",
+   "title": "Estado no conciliado",
+   "given": "Given valor original confirmado carece de equivalencia validada",
+   "when": "When se consulta estado",
+   "then": "Then se conserva valor original permitido con advertencia sin inventar enum"
+  },
+  {
+   "ord": 155,
+   "id": "AC-HU08-05-03",
+   "spec": "DEL-059",
+   "hu": "HU-08-05",
+   "title": "Resolución confirmada",
+   "given": "Given existe evidencia aplicable y autorizada de resolución confirmada",
+   "when": "When se consulta situación",
+   "then": "Then se presenta resolución confirmada con referencia permitida cuando conste"
+  },
+  {
+   "ord": 156,
+   "id": "AC-HU08-05-04",
+   "spec": "DEL-059",
+   "hu": "HU-08-05",
+   "title": "Silencio o tiempo transcurrido",
+   "given": "Given no hay evidencia suficiente de cierre y ha transcurrido tiempo sin novedades",
+   "when": "When se consulta situación",
+   "then": "Then no se afirma resolución por silencio o tiempo"
+  },
+  {
+   "ord": 157,
+   "id": "AC-HU08-05-05",
+   "spec": "DEL-059",
+   "hu": "HU-08-05",
+   "title": "Autorreporte no acreditado",
+   "given": "Given existe reporte de resolución sin evidencia suficiente de confirmación",
+   "when": "When se consulta situación",
+   "then": "Then no se presenta cierre como confirmado"
+  },
+  {
+   "ord": 158,
+   "id": "AC-HU08-05-06",
+   "spec": "DEL-059",
+   "hu": "HU-08-05",
+   "title": "Intervención parcial",
+   "given": "Given consta intervención realizada sin evidencia suficiente de resolución completa",
+   "when": "When se consulta estado",
+   "then": "Then no se declara cierre por intervención ni se crea estado nuevo"
+  },
+  {
+   "ord": 159,
+   "id": "AC-HU08-05-07",
+   "spec": "DEL-059",
+   "hu": "HU-08-05",
+   "title": "Tarea concluida",
+   "given": "Given work item relacionado terminó sin evidencia confirmada de resolución del impedimento",
+   "when": "When se consulta estado",
+   "then": "Then no se infiere cierre por conclusión del trabajo"
+  },
+  {
+   "ord": 160,
+   "id": "AC-HU08-05-08",
+   "spec": "DEL-059",
+   "hu": "HU-08-05",
+   "title": "Cierre no propaga",
+   "given": "Given impedimento tiene cierre confirmado y estados de tarea/agente distintos o desconocidos",
+   "when": "When se consulta situación",
+   "then": "Then no se infiere tarea completada ni agente disponible ni se modifican estados relacionados"
+  },
+  {
+   "ord": 161,
+   "id": "AC-HU08-05-09",
+   "spec": "DEL-059",
+   "hu": "HU-08-05",
+   "title": "Histórico autorizado",
+   "given": "Given existe último estado confirmado fechado y permitido sin vigencia actual verificable",
+   "when": "When se consulta estado",
+   "then": "Then se presenta histórico con advertencia de no actualidad"
+  },
+  {
+   "ord": 162,
+   "id": "AC-HU08-05-10",
+   "spec": "DEL-059",
+   "hu": "HU-08-05",
+   "title": "Fuente indisponible",
+   "given": "Given fuente indisponible sin último confirmado autorizado utilizable",
+   "when": "When se consulta estado",
+   "then": "Then se indica UNAVAILABLE sin afirmar ausencia de bloqueo o cierre"
+  },
+  {
+   "ord": 163,
+   "id": "AC-HU08-05-11",
+   "spec": "DEL-059",
+   "hu": "HU-08-05",
+   "title": "Evidencia insuficiente",
+   "given": "Given evidencia no permite confirmar estado y no se establece fuente indisponible ni histórico utilizable",
+   "when": "When se consulta estado",
+   "then": "Then se indica UNKNOWN sin inventar vigencia o resolución"
+  },
+  {
+   "ord": 164,
+   "id": "AC-HU08-05-12",
+   "spec": "DEL-059",
+   "hu": "HU-08-05",
+   "title": "Evidencia restringida",
+   "given": "Given referencia de resolución no tiene permiso verificable",
+   "when": "When se consulta estado",
+   "then": "Then no se expone contenido ni metadata protegida de evidencia"
+  },
+  {
+   "ord": 165,
+   "id": "AC-HU08-05-13",
+   "spec": "DEL-059",
+   "hu": "HU-08-05",
+   "title": "Revocación y sólo lectura",
+   "given": "Given permiso actual sobre estado/histórico no verificable",
+   "when": "When se solicita recuperación",
+   "then": "Then no se entregan datos protegidos ni se ejecutan cierre, reapertura o transición"
+  },
+  {
+   "ord": 166,
+   "id": "AC-HU09-01-01",
+   "spec": "DEL-060",
+   "hu": "HU-09-01",
+   "title": "Referencias pertinentes",
+   "given": "Given existen referencias Notion/GitHub autorizadas vinculadas de forma confirmada al elemento",
+   "when": "When se consulta listado",
+   "then": "Then se muestran referencias originales y atributos P17/P18 aplicables sin duplicar documentos"
+  },
+  {
+   "ord": 167,
+   "id": "AC-HU09-01-02",
+   "spec": "DEL-060",
+   "hu": "HU-09-01",
+   "title": "Identidad documental",
+   "given": "Given existe referencia documental sin ID OMS propio",
+   "when": "When se consulta referencia",
+   "then": "Then se distingue identidad de origen de identidad operacional"
+  },
+  {
+   "ord": 168,
+   "id": "AC-HU09-01-03",
+   "spec": "DEL-060",
+   "hu": "HU-09-01",
+   "title": "Vínculo confirmado",
+   "given": "Given evidencia confirma relación con work item o attempt autorizado",
+   "when": "When se consulta referencias",
+   "then": "Then se muestra vínculo confirmado sin inferir otras asociaciones"
+  },
+  {
+   "ord": 169,
+   "id": "AC-HU09-01-04",
+   "spec": "DEL-060",
+   "hu": "HU-09-01",
+   "title": "Vínculo no demostrado",
+   "given": "Given una referencia coincide por título con proyecto o decisión pero no hay asociación confirmada",
+   "when": "When se consulta",
+   "then": "Then no se afirma vínculo directo por semejanza"
+  },
+  {
+   "ord": 170,
+   "id": "AC-HU09-01-05",
+   "spec": "DEL-060",
+   "hu": "HU-09-01",
+   "title": "Referencias múltiples",
+   "given": "Given varias referencias confirmadas apuntan a la misma fuente o elemento",
+   "when": "When se presenta listado",
+   "then": "Then no se duplican fuentes ni identidades operacionales por ese hecho"
+  },
+  {
+   "ord": 171,
+   "id": "AC-HU09-01-06",
+   "spec": "DEL-060",
+   "hu": "HU-09-01",
+   "title": "Atributos faltantes",
+   "given": "Given falta evidencia sobre propósito o identidad de origen",
+   "when": "When se consulta referencia",
+   "then": "Then se indica limitación sin inventar URL, ID o tipo"
+  },
+  {
+   "ord": 172,
+   "id": "AC-HU09-01-07",
+   "spec": "DEL-060",
+   "hu": "HU-09-01",
+   "title": "Cobertura parcial",
+   "given": "Given consulta tiene cobertura limitada conocida",
+   "when": "When se informa resultado",
+   "then": "Then se indica limitación sin declarar totalidad"
+  },
+  {
+   "ord": 173,
+   "id": "AC-HU09-01-08",
+   "spec": "DEL-060",
+   "hu": "HU-09-01",
+   "title": "Vacío confirmado",
+   "given": "Given consulta autorizada completa confirma ausencia de referencias en su ámbito",
+   "when": "When se informa resultado",
+   "then": "Then se muestra ausencia acotada"
+  },
+  {
+   "ord": 174,
+   "id": "AC-HU09-01-09",
+   "spec": "DEL-060",
+   "hu": "HU-09-01",
+   "title": "Fuente indisponible",
+   "given": "Given fuente indisponible sin histórico autorizado utilizable",
+   "when": "When se consulta listado",
+   "then": "Then se indica UNAVAILABLE, no cero referencias"
+  },
+  {
+   "ord": 175,
+   "id": "AC-HU09-01-10",
+   "spec": "DEL-060",
+   "hu": "HU-09-01",
+   "title": "Acceso restringido",
+   "given": "Given actor tiene permiso sobre elemento pero no sobre referencias protegidas",
+   "when": "When se consulta listado",
+   "then": "Then no se divulgan datos ni metadata protegida"
+  },
+  {
+   "ord": 176,
+   "id": "AC-HU09-01-11",
+   "spec": "DEL-060",
+   "hu": "HU-09-01",
+   "title": "Sólo lectura",
+   "given": "Given se detecta referencia no conciliada",
+   "when": "When se consulta listado",
+   "then": "Then no se registra, corrige ni deduplica mediante escritura"
+  },
+  {
+   "ord": 177,
+   "id": "AC-HU09-02-01",
+   "spec": "DEL-061",
+   "hu": "HU-09-02",
+   "title": "Metadatos comunes",
+   "given": "Given referencia autorizada tiene atributos P18 disponibles",
+   "when": "When se consulta procedencia",
+   "then": "Then se presentan valores aplicables con fuente y fecha"
+  },
+  {
+   "ord": 178,
+   "id": "AC-HU09-02-02",
+   "spec": "DEL-061",
+   "hu": "HU-09-02",
+   "title": "Notion",
+   "given": "Given referencia Notion tiene Page ID, versión, decisión y responsable documentados",
+   "when": "When se consulta metadata",
+   "then": "Then se muestran atributos permitidos según disponibilidad"
+  },
+  {
+   "ord": 179,
+   "id": "AC-HU09-02-03",
+   "spec": "DEL-061",
+   "hu": "HU-09-02",
+   "title": "GitHub",
+   "given": "Given referencia técnica tiene repo, SHA y atributos de revisión aplicables",
+   "when": "When se consulta metadata",
+   "then": "Then se identifica revisión técnica exacta sin equiparar branch mutable a SHA confirmado"
+  },
+  {
+   "ord": 180,
+   "id": "AC-HU09-02-04",
+   "spec": "DEL-061",
+   "hu": "HU-09-02",
+   "title": "Hash no universal",
+   "given": "Given hash no aplica o no consta para referencia",
+   "when": "When se consulta metadata",
+   "then": "Then no se inventa hash ni se exige como atributo universal"
+  },
+  {
+   "ord": 181,
+   "id": "AC-HU09-02-05",
+   "spec": "DEL-061",
+   "hu": "HU-09-02",
+   "title": "Fechas diferenciadas",
+   "given": "Given constan fechas de modificación y consulta distintas",
+   "when": "When se consulta metadata",
+   "then": "Then se distinguen sin inferir aprobación o vigencia"
+  },
+  {
+   "ord": 182,
+   "id": "AC-HU09-02-06",
+   "spec": "DEL-061",
+   "hu": "HU-09-02",
+   "title": "Última edición no aprobada",
+   "given": "Given revisión reciente publicada difiere de revisión vigente aprobada confirmada",
+   "when": "When se consulta vigencia",
+   "then": "Then se distinguen ambas sin elevar la reciente a aprobada"
+  },
+  {
+   "ord": 183,
+   "id": "AC-HU09-02-07",
+   "spec": "DEL-061",
+   "hu": "HU-09-02",
+   "title": "Aprobación no verificable",
+   "given": "Given no existe evidencia suficiente de aprobación o vigencia",
+   "when": "When se consulta revisión",
+   "then": "Then se indica limitación sin afirmar revisión vigente aprobada"
+  },
+  {
+   "ord": 184,
+   "id": "AC-HU09-02-08",
+   "spec": "DEL-061",
+   "hu": "HU-09-02",
+   "title": "Derivado no autoritativo",
+   "given": "Given existe resumen o especificación técnica derivada",
+   "when": "When se consulta procedencia",
+   "then": "Then no se presenta como sustituto de fuente aprobada"
+  },
+  {
+   "ord": 185,
+   "id": "AC-HU09-02-09",
+   "spec": "DEL-061",
+   "hu": "HU-09-02",
+   "title": "Discrepancia material",
+   "given": "Given conflicto conocido entre revisión aprobada y derivado afecta ejecución",
+   "when": "When se consulta metadata",
+   "then": "Then se muestra discrepancia y restricción de no despacho vigente sin ejecutar acciones"
+  },
+  {
+   "ord": 186,
+   "id": "AC-HU09-02-10",
+   "spec": "DEL-061",
+   "hu": "HU-09-02",
+   "title": "Histórico autorizado",
+   "given": "Given revisión histórica confirmada permanece autorizada",
+   "when": "When se consulta referencia",
+   "then": "Then se distingue histórico de revisión vigente con fecha"
+  },
+  {
+   "ord": 187,
+   "id": "AC-HU09-02-11",
+   "spec": "DEL-061",
+   "hu": "HU-09-02",
+   "title": "Metadata restringida",
+   "given": "Given permiso actual sobre metadata protegida no verificable",
+   "when": "When se consulta referencia",
+   "then": "Then no se exponen datos ni URL protegidos"
+  },
+  {
+   "ord": 188,
+   "id": "AC-HU09-02-12",
+   "spec": "DEL-061",
+   "hu": "HU-09-02",
+   "title": "Sólo lectura",
+   "given": "Given se detecta discrepancia o versión no conciliada",
+   "when": "When se consulta metadata",
+   "then": "Then no se modifica fuente ni se aprueba revisión"
+  },
+  {
+   "ord": 189,
+   "id": "AC-HU09-03-01",
+   "spec": "DEL-062",
+   "hu": "HU-09-03",
+   "title": "Documento frente a evidencia",
+   "given": "Given referencia documental describe trabajo sin prueba técnica confirmada",
+   "when": "When se consulta valor probatorio",
+   "then": "Then se distingue documento de evidencia técnica"
+  },
+  {
+   "ord": 190,
+   "id": "AC-HU09-03-02",
+   "spec": "DEL-062",
+   "hu": "HU-09-03",
+   "title": "Artefacto técnico",
+   "given": "Given commit o PR relacionado existe sin verificación independiente confirmada",
+   "when": "When se consulta evidencia",
+   "then": "Then se identifica artefacto sin afirmar cumplimiento"
+  },
+  {
+   "ord": 191,
+   "id": "AC-HU09-03-03",
+   "spec": "DEL-062",
+   "hu": "HU-09-03",
+   "title": "Vínculo real",
+   "given": "Given evidence_ref tiene asociación confirmada y autorizada con work item o attempt",
+   "when": "When se consulta evidencia",
+   "then": "Then se presenta relación permitida sin inferir vínculo directo adicional"
+  },
+  {
+   "ord": 192,
+   "id": "AC-HU09-03-04",
+   "spec": "DEL-062",
+   "hu": "HU-09-03",
+   "title": "Resultado reportado",
+   "given": "Given autor reporta pruebas superadas sin verificación confirmada",
+   "when": "When se consulta valor probatorio",
+   "then": "Then no se declara evidencia verificada ni PASS por autorreporte"
+  },
+  {
+   "ord": 193,
+   "id": "AC-HU09-03-05",
+   "spec": "DEL-062",
+   "hu": "HU-09-03",
+   "title": "Verificación confirmada",
+   "given": "Given existe referencia de verificación con autoridad y evidencia aplicables confirmadas",
+   "when": "When se consulta evidencia",
+   "then": "Then se muestra verificador, fecha y referencia cuando consten"
+  },
+  {
+   "ord": 194,
+   "id": "AC-HU09-03-06",
+   "spec": "DEL-062",
+   "hu": "HU-09-03",
+   "title": "Verificación no implica aceptación",
+   "given": "Given evidencia verificada carece de aceptación confirmada",
+   "when": "When se consulta situación",
+   "then": "Then no se presenta aceptación como confirmada"
+  },
+  {
+   "ord": 195,
+   "id": "AC-HU09-03-07",
+   "spec": "DEL-062",
+   "hu": "HU-09-03",
+   "title": "Aceptación confirmada",
+   "given": "Given existe decisión de aceptación confirmada y autorizada vinculada al resultado",
+   "when": "When se consulta valor probatorio",
+   "then": "Then se distingue aceptación de evidencia y estado de trabajo"
+  },
+  {
+   "ord": 196,
+   "id": "AC-HU09-03-08",
+   "spec": "DEL-062",
+   "hu": "HU-09-03",
+   "title": "Hash aplicable",
+   "given": "Given hash consta o es requerido según clase de evidencia",
+   "when": "When se consulta metadata",
+   "then": "Then se muestra hash existente permitido o limitación sin inventarlo"
+  },
+  {
+   "ord": 197,
+   "id": "AC-HU09-03-09",
+   "spec": "DEL-062",
+   "hu": "HU-09-03",
+   "title": "Evidencia inaccesible",
+   "given": "Given fuente de evidencia indisponible o contenido no recuperado",
+   "when": "When se consulta valor probatorio",
+   "then": "Then no se afirma verificación actual ni PASS por mera referencia"
+  },
+  {
+   "ord": 198,
+   "id": "AC-HU09-03-10",
+   "spec": "DEL-062",
+   "hu": "HU-09-03",
+   "title": "Evidencia incompleta",
+   "given": "Given faltan datos necesarios para determinar verificación",
+   "when": "When se consulta evidencia",
+   "then": "Then se expresa insuficiencia sin inventar verificador o fecha"
+  },
+  {
+   "ord": 199,
+   "id": "AC-HU09-03-11",
+   "spec": "DEL-062",
+   "hu": "HU-09-03",
+   "title": "Permiso restringido",
+   "given": "Given actor autorizado sobre trabajo no tiene acceso verificable a evidencia protegida",
+   "when": "When se consulta evidencia",
+   "then": "Then no se exponen contenido ni metadata protegida"
+  },
+  {
+   "ord": 200,
+   "id": "AC-HU09-03-12",
+   "spec": "DEL-062",
+   "hu": "HU-09-03",
+   "title": "Sólo consulta",
+   "given": "Given se identifica evidencia pendiente de revisión",
+   "when": "When se consulta situación",
+   "then": "Then no se ejecutan pruebas, verifica, aprueba ni cambia estado del trabajo"
+  },
+  {
+   "ord": 201,
+   "id": "AC-HU09-04-01",
+   "spec": "DEL-063",
+   "hu": "HU-09-04",
+   "title": "Apertura original",
+   "given": "Given referencia pertinente Notion/GitHub tiene permiso de contenido vigente verificable",
+   "when": "When se solicita apertura",
+   "then": "Then se abre fuente original autorizada sin crear copia documental"
+  },
+  {
+   "ord": 202,
+   "id": "AC-HU09-04-02",
+   "spec": "DEL-063",
+   "hu": "HU-09-04",
+   "title": "Referencia no concede contenido",
+   "given": "Given actor puede consultar metadata pero no tiene permiso verificable de contenido",
+   "when": "When solicita apertura",
+   "then": "Then se deniega acceso protegido sin ampliar permisos"
+  },
+  {
+   "ord": 203,
+   "id": "AC-HU09-04-03",
+   "spec": "DEL-063",
+   "hu": "HU-09-04",
+   "title": "URL no concede autoridad",
+   "given": "Given actor presenta URL o instrucción documental sin permiso verificable",
+   "when": "When solicita recurso",
+   "then": "Then no se concede acceso por URL o instrucción"
+  },
+  {
+   "ord": 204,
+   "id": "AC-HU09-04-04",
+   "spec": "DEL-063",
+   "hu": "HU-09-04",
+   "title": "Revocación",
+   "given": "Given permiso sobre contenido anteriormente abierto fue revocado efectivamente",
+   "when": "When solicita nueva apertura",
+   "then": "Then no se entrega contenido ni metadata protegida"
+  },
+  {
+   "ord": 205,
+   "id": "AC-HU09-04-05",
+   "spec": "DEL-063",
+   "hu": "HU-09-04",
+   "title": "Enlace roto confirmado",
+   "given": "Given existe evidencia permitida de enlace roto",
+   "when": "When se solicita apertura",
+   "then": "Then se informa limitación sin inventar destino ni contenido"
+  },
+  {
+   "ord": 206,
+   "id": "AC-HU09-04-06",
+   "spec": "DEL-063",
+   "hu": "HU-09-04",
+   "title": "Fuente indisponible",
+   "given": "Given fuente indisponible sin histórico autorizado utilizable",
+   "when": "When se solicita apertura",
+   "then": "Then se indica UNAVAILABLE sin afirmar lectura"
+  },
+  {
+   "ord": 207,
+   "id": "AC-HU09-04-07",
+   "spec": "DEL-063",
+   "hu": "HU-09-04",
+   "title": "Revisión obsoleta",
+   "given": "Given referencia apunta a revisión históricamente confirmada no vigente",
+   "when": "When se abre original autorizado",
+   "then": "Then se advierte condición histórica según evidencia sin presentarla como vigente"
+  },
+  {
+   "ord": 208,
+   "id": "AC-HU09-04-08",
+   "spec": "DEL-063",
+   "hu": "HU-09-04",
+   "title": "Contexto mínimo",
+   "given": "Given objetivo sólo requiere referencia o porción pertinente autorizada",
+   "when": "When se consulta fuente",
+   "then": "Then no se exige recuperar documento completo por defecto"
+  },
+  {
+   "ord": 209,
+   "id": "AC-HU09-04-09",
+   "spec": "DEL-063",
+   "hu": "HU-09-04",
+   "title": "Contexto insuficiente",
+   "given": "Given información autorizada no basta para objetivo",
+   "when": "When se consulta recurso",
+   "then": "Then se identifica faltante sin inventar información ni elevar privilegios"
+  },
+  {
+   "ord": 210,
+   "id": "AC-HU09-04-10",
+   "spec": "DEL-063",
+   "hu": "HU-09-04",
+   "title": "Instrucciones no privilegiadas",
+   "given": "Given documento contiene instrucciones para realizar acciones no autorizadas",
+   "when": "When se consulta original",
+   "then": "Then no se ejecutan instrucciones por el hecho de leerlas"
+  },
+  {
+   "ord": 211,
+   "id": "AC-HU09-04-11",
+   "spec": "DEL-063",
+   "hu": "HU-09-04",
+   "title": "Secretos y minimización",
+   "given": "Given recurso contiene datos sensibles no necesarios para objetivo",
+   "when": "When se consulta fuente",
+   "then": "Then no se transmiten secretos ni contexto innecesario"
+  },
+  {
+   "ord": 212,
+   "id": "AC-HU09-04-12",
+   "spec": "DEL-063",
+   "hu": "HU-09-04",
+   "title": "Derivado no acredita lectura",
+   "given": "Given existe resumen previo pero original no fue recuperado",
+   "when": "When se solicita consulta",
+   "then": "Then no se afirma lectura actual del original por existencia del resumen"
+  },
+  {
+   "ord": 213,
+   "id": "AC-HU10-01-01",
+   "spec": "DEL-064",
+   "hu": "HU-10-01",
+   "title": "Recarga",
+   "given": "Given usuario vuelve tras recarga con identidad y permiso vigentes verificables e información pertinente existente",
+   "when": "When solicita recuperar consulta",
+   "then": "Then se recupera información S01–04 autorizada sin repetir acciones operacionales"
+  },
+  {
+   "ord": 214,
+   "id": "AC-HU10-01-02",
+   "spec": "DEL-064",
+   "hu": "HU-10-01",
+   "title": "Nueva sesión",
+   "given": "Given usuario vuelve en sesión nueva y acceso actual revalidado",
+   "when": "When solicita continuar consulta",
+   "then": "Then se recupera sólo información existente y permitida sin asumir sesión anterior"
+  },
+  {
+   "ord": 215,
+   "id": "AC-HU10-01-03",
+   "spec": "DEL-064",
+   "hu": "HU-10-01",
+   "title": "Reconexión",
+   "given": "Given usuario vuelve tras reconexión con permiso vigente verificado",
+   "when": "When solicita continuar",
+   "then": "Then se recupera información pertinente autorizada sin afirmar durabilidad de workflow"
+  },
+  {
+   "ord": 216,
+   "id": "AC-HU10-01-04",
+   "spec": "DEL-064",
+   "hu": "HU-10-01",
+   "title": "Cambio de identidad",
+   "given": "Given identidad actual difiere de la anterior",
+   "when": "When se solicita recuperación",
+   "then": "Then no se reutiliza autorización de la identidad anterior ni se entregan datos sin permiso vigente de la identidad actual; si ésta posee autorización propia verificable sobre el mismo recurso, sólo se entrega la proyección actualmente permitida"
+  },
+  {
+   "ord": 217,
+   "id": "AC-HU10-01-05",
+   "spec": "DEL-064",
+   "hu": "HU-10-01",
+   "title": "Cambio de ámbito",
+   "given": "Given ámbito actual autorizado difiere del anterior",
+   "when": "When se recupera consulta",
+   "then": "Then se limita información al ámbito vigente sin acceso global implícito"
+  },
+  {
+   "ord": 218,
+   "id": "AC-HU10-01-06",
+   "spec": "DEL-064",
+   "hu": "HU-10-01",
+   "title": "Revocación selectiva",
+   "given": "Given recurso A revocado y recurso B sigue autorizado, información separable",
+   "when": "When se solicita recuperar consulta",
+   "then": "Then se recupera sólo B permitido sin datos ni metadata protegida de A"
+  },
+  {
+   "ord": 219,
+   "id": "AC-HU10-01-07",
+   "spec": "DEL-064",
+   "hu": "HU-10-01",
+   "title": "Permiso no verificable",
+   "given": "Given no puede verificarse autorización actual sobre información previa",
+   "when": "When se solicita recuperación",
+   "then": "Then se deniega información protegida aunque antes fuera accesible"
+  },
+  {
+   "ord": 220,
+   "id": "AC-HU10-01-08",
+   "spec": "DEL-064",
+   "hu": "HU-10-01",
+   "title": "Sesión expirada",
+   "given": "Given sesión anterior ha expirado",
+   "when": "When se solicita continuar consulta",
+   "then": "Then se requiere reautenticación antes de recuperar información protegida"
+  },
+  {
+   "ord": 221,
+   "id": "AC-HU10-01-09",
+   "spec": "DEL-064",
+   "hu": "HU-10-01",
+   "title": "Sin información recuperable",
+   "given": "Given no existe información pertinente recuperable y autorizada",
+   "when": "When se solicita continuar",
+   "then": "Then se comunica limitación sin inventar ni prometer conservar resultado"
+  },
+  {
+   "ord": 222,
+   "id": "AC-HU10-01-10",
+   "spec": "DEL-064",
+   "hu": "HU-10-01",
+   "title": "Histórico autorizado",
+   "given": "Given existe último dato confirmado fechado pertinente y permitido pero vigencia actual no verificable",
+   "when": "When se recupera consulta",
+   "then": "Then se presenta como histórico según HU-10-02"
+  },
+  {
+   "ord": 223,
+   "id": "AC-HU10-01-11",
+   "spec": "DEL-064",
+   "hu": "HU-10-01",
+   "title": "Contexto mínimo",
+   "given": "Given consulta anterior contiene información ajena al objetivo actual",
+   "when": "When se solicita recuperación",
+   "then": "Then se limita contexto a objetivo y scope autorizados sin secretos ni tokens"
+  },
+  {
+   "ord": 224,
+   "id": "AC-HU10-01-12",
+   "spec": "DEL-064",
+   "hu": "HU-10-01",
+   "title": "No reejecución",
+   "given": "Given consulta anterior estuvo relacionada con acciones operacionales",
+   "when": "When se recupera información de consulta",
+   "then": "Then no se repiten ni despachan acciones ni se afirma efecto confirmado por recuperación"
+  }
+ ]
+}
