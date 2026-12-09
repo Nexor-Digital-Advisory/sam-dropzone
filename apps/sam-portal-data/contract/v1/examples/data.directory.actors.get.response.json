@@ -1,0 +1,45 @@
+{
+  "contract_version": "portal-data.v1",
+  "operation": "data.directory.actors.get",
+  "resource": "directory",
+  "state": "confirmed",
+  "generated_at": "2026-12-08T00:00:00Z",
+  "authority": "server_derived_membership",
+  "provenance": {
+    "source": "oms.principal+oms.agent_profile",
+    "observed_at": null,
+    "workspace_id": "90000000-0000-4000-8000-000000000010"
+  },
+  "warnings": [],
+  "data": {
+    "matched_by": "agent_profile_id",
+    "actor": {
+      "kind": "agent",
+      "principal_id": "90000000-0000-4000-8000-000000000503",
+      "agent_profile_id": "90000000-0000-4000-8000-000000000601",
+      "name": {
+        "state": "confirmed",
+        "value": "Agent Alpha",
+        "reason": null,
+        "basis": "scoped_rows"
+      },
+      "definition": {
+        "state": "confirmed",
+        "value": {
+          "outcome": "met",
+          "rubric_ref": "rubric:agent-v1",
+          "evidence_ref": "evidence:agent-v1",
+          "assessed_at": "2026-11-30T00:00:00Z"
+        },
+        "reason": null,
+        "basis": "accredited_assessment"
+      },
+      "deployment_count": {
+        "state": "confirmed",
+        "value": 1,
+        "reason": null,
+        "basis": "oms.agent_deployment"
+      }
+    }
+  }
+}

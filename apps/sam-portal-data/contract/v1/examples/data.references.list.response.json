@@ -1,0 +1,88 @@
+{
+  "contract_version": "portal-data.v1",
+  "operation": "data.references.list",
+  "resource": "references",
+  "state": "confirmed",
+  "generated_at": "2026-12-08T00:00:00Z",
+  "authority": "server_derived_membership",
+  "provenance": {
+    "source": "oms.document_ref+oms.evidence_ref",
+    "observed_at": null,
+    "workspace_id": "90000000-0000-4000-8000-000000000010"
+  },
+  "warnings": [
+    "work_item_document_link_unknown"
+  ],
+  "items": [
+    {
+      "id": "90000000-0000-4000-8000-000000000d01",
+      "title": {
+        "state": "confirmed",
+        "value": "Synthetic specification",
+        "reason": null,
+        "basis": "scoped_rows"
+      },
+      "document_type": {
+        "state": "confirmed",
+        "value": "spec",
+        "reason": null,
+        "basis": "scoped_rows"
+      },
+      "external_system": {
+        "state": "confirmed",
+        "value": "notion",
+        "reason": null,
+        "basis": "scoped_rows"
+      },
+      "canonical_url": {
+        "state": "confirmed",
+        "value": "https://www.notion.so/synthetic/doc-1",
+        "reason": null,
+        "basis": "scoped_rows"
+      },
+      "status": {
+        "state": "confirmed",
+        "value": "active",
+        "reason": null,
+        "basis": "scoped_rows"
+      }
+    },
+    {
+      "id": "90000000-0000-4000-8000-000000000d02",
+      "title": {
+        "state": "confirmed",
+        "value": "Synthetic excluded reference",
+        "reason": null,
+        "basis": "scoped_rows"
+      },
+      "document_type": {
+        "state": "confirmed",
+        "value": "reference",
+        "reason": null,
+        "basis": "scoped_rows"
+      },
+      "external_system": {
+        "state": "confirmed",
+        "value": "notion",
+        "reason": null,
+        "basis": "scoped_rows"
+      },
+      "canonical_url": {
+        "state": "confirmed",
+        "value": "https://github.com/synthetic/doc-2",
+        "reason": null,
+        "basis": "scoped_rows"
+      },
+      "status": {
+        "state": "confirmed",
+        "value": "active",
+        "reason": null,
+        "basis": "scoped_rows"
+      }
+    }
+  ],
+  "counts": {
+    "total": 3,
+    "basis": "scoped_rows"
+  }
+}

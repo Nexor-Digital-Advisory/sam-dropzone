@@ -1,0 +1,43 @@
+{
+  "contract_version": "portal.v1.1",
+  "operation": "data.directory.deployments.list",
+  "resource": "directory",
+  "state": "confirmed",
+  "generated_at": "2026-12-08T00:00:00Z",
+  "authority": "server_derived_membership",
+  "provenance": {
+    "source": "oms.agent_deployment",
+    "observed_at": null,
+    "workspace_id": "90000000-0000-4000-8000-000000000010"
+  },
+  "warnings": [],
+  "items": [
+    {
+      "id": "90000000-0000-4000-8000-000000000701",
+      "agent_profile_id": "90000000-0000-4000-8000-000000000601",
+      "deployment_code": "dep-alpha-1",
+      "status": {
+        "state": "confirmed",
+        "value": "active",
+        "reason": null,
+        "basis": "scoped_rows"
+      },
+      "observed_at": {
+        "state": "confirmed",
+        "value": "2026-12-01T00:00:00Z",
+        "reason": null,
+        "basis": "scoped_rows"
+      },
+      "freshness": {
+        "state": "confirmed",
+        "observed_at": "2026-12-01T00:00:00Z",
+        "age_ms": 604800000,
+        "stale": null
+      }
+    }
+  ],
+  "counts": {
+    "total": 1,
+    "basis": "scoped_rows"
+  }
+}

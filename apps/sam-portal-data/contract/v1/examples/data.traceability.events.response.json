@@ -1,0 +1,84 @@
+{
+  "contract_version": "portal-data.v1",
+  "operation": "data.traceability.events",
+  "resource": "events",
+  "state": "confirmed",
+  "generated_at": "2026-12-08T00:00:00Z",
+  "authority": "server_derived_membership",
+  "provenance": {
+    "source": "oms.work_item_event",
+    "observed_at": null,
+    "workspace_id": "90000000-0000-4000-8000-000000000010"
+  },
+  "warnings": [],
+  "items": [
+    {
+      "id": "90000000-0000-4000-8000-000000000c01",
+      "event_type": "status_changed",
+      "occurred_at": "2026-11-23T10:00:00Z",
+      "attribution": {
+        "state": "confirmed",
+        "value": {
+          "principal_id": "90000000-0000-4000-8000-000000000501",
+          "display_name": "Synthetic Human",
+          "principal_type": "human"
+        },
+        "reason": null,
+        "basis": "scoped_rows"
+      },
+      "payload": {
+        "state": "confirmed",
+        "value": {
+          "note": "synthetic"
+        },
+        "reason": null,
+        "basis": "scoped_rows"
+      },
+      "minimised": true
+    },
+    {
+      "id": "90000000-0000-4000-8000-000000000c02",
+      "event_type": "assignment_recorded",
+      "occurred_at": "2026-11-23T11:00:00Z",
+      "attribution": {
+        "state": "absent",
+        "value": null,
+        "reason": "no_actor_recorded",
+        "basis": null
+      },
+      "payload": {
+        "state": "absent",
+        "value": null,
+        "reason": "no_event_data",
+        "basis": null
+      },
+      "minimised": true
+    },
+    {
+      "id": "90000000-0000-4000-8000-000000000c03",
+      "event_type": "note",
+      "occurred_at": "2026-11-23T12:00:00Z",
+      "attribution": {
+        "state": "confirmed",
+        "value": {
+          "principal_id": "90000000-0000-4000-8000-000000000501",
+          "display_name": "Synthetic Human",
+          "principal_type": "human"
+        },
+        "reason": null,
+        "basis": "scoped_rows"
+      },
+      "payload": {
+        "state": "withheld",
+        "value": null,
+        "reason": "payload_contains_secret_material",
+        "basis": null
+      },
+      "minimised": true
+    }
+  ],
+  "counts": {
+    "total": 3,
+    "basis": "scoped_rows"
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "contract_version": "portal.v1.1",
+  "operation": "data.authorization.scope",
+  "resource": "authorization",
+  "state": "confirmed",
+  "generated_at": "2026-12-08T00:00:00Z",
+  "authority": "server_derived_membership",
+  "provenance": {
+    "source": "server_derived_membership",
+    "observed_at": null,
+    "workspace_id": "90000000-0000-4000-8000-000000000010"
+  },
+  "warnings": [],
+  "data": {
+    "granted": true,
+    "allowed": 2,
+    "excluded": {
+      "out_of_scope": 0,
+      "revoked": 0
+    },
+    "scope": {
+      "workspace_id": "90000000-0000-4000-8000-000000000010"
+    }
+  }
+}

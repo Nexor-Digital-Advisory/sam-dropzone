@@ -1,0 +1,28 @@
+{
+  "contract_version": "portal-data.v1",
+  "operation": "data.identity.principal",
+  "resource": "principal",
+  "state": "confirmed",
+  "generated_at": "2026-12-08T00:00:00Z",
+  "authority": "server_verifier",
+  "provenance": {
+    "source": "synthetic:fixture",
+    "observed_at": null,
+    "workspace_id": null
+  },
+  "warnings": [],
+  "data": {
+    "principal_id": "90000000-0000-4000-8000-000000000501",
+    "actor_kind": "human",
+    "authorization": "pending",
+    "authenticated_at": null,
+    "valid_until": "2099-01-01T00:00:00Z",
+    "attribution": {
+      "principal_id": "90000000-0000-4000-8000-000000000501",
+      "actor_kind": "human",
+      "logical_id": null,
+      "deployment_id": null
+    },
+    "minimised": true
+  }
+}

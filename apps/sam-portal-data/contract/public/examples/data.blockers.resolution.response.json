@@ -1,0 +1,53 @@
+{
+  "contract_version": "portal.v1.1",
+  "operation": "data.blockers.resolution",
+  "resource": "blockers",
+  "state": "confirmed",
+  "generated_at": "2026-12-08T00:00:00Z",
+  "authority": "server_derived_membership",
+  "provenance": {
+    "source": "oms.blocker",
+    "observed_at": null,
+    "workspace_id": "90000000-0000-4000-8000-000000000010"
+  },
+  "warnings": [],
+  "data": {
+    "action": {
+      "state": "confirmed",
+      "value": 0,
+      "reason": null,
+      "basis": "scoped_rows"
+    },
+    "result": {
+      "state": "confirmed",
+      "value": "Synthetic resolution recorded.",
+      "reason": null,
+      "basis": "scoped_rows"
+    },
+    "closure": {
+      "state": "confirmed",
+      "value": true,
+      "reason": null,
+      "basis": "oms.blocker.resolved_at+status"
+    },
+    "status": {
+      "state": "confirmed",
+      "value": "resolved",
+      "reason": null,
+      "basis": "scoped_rows"
+    },
+    "resolved_at": {
+      "state": "confirmed",
+      "value": "2026-11-18T00:00:00Z",
+      "reason": null,
+      "basis": "scoped_rows"
+    },
+    "evidence_ref": {
+      "state": "confirmed",
+      "value": "evidence:blocker-2",
+      "reason": null,
+      "basis": "scoped_rows"
+    },
+    "distinct": true
+  }
+}

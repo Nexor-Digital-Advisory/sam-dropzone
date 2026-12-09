@@ -1,0 +1,23 @@
+{
+  "contract_version": "portal-data.v1",
+  "operation": "data.references.open",
+  "resource": "references",
+  "state": "authorized",
+  "generated_at": "2026-12-08T00:00:00Z",
+  "authority": "open_policy",
+  "provenance": {
+    "source": "oms.document_ref",
+    "observed_at": null,
+    "workspace_id": "90000000-0000-4000-8000-000000000010"
+  },
+  "warnings": [],
+  "data": {
+    "state": "authorized",
+    "href": "https://www.notion.so/synthetic/doc-1",
+    "document_id": "90000000-0000-4000-8000-000000000d01",
+    "classification": "internal",
+    "checked_at": "2026-12-08T00:00:00.000Z",
+    "basis": "independent_reauthorization",
+    "cached": false
+  }
+}

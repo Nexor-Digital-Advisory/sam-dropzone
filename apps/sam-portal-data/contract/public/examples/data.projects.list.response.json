@@ -1,0 +1,67 @@
+{
+  "contract_version": "portal.v1.1",
+  "operation": "data.projects.list",
+  "resource": "projects",
+  "state": "confirmed",
+  "generated_at": "2026-12-08T00:00:00Z",
+  "authority": "server_derived_membership",
+  "provenance": {
+    "source": "portal.v1",
+    "observed_at": null,
+    "workspace_id": "90000000-0000-4000-8000-000000000010"
+  },
+  "warnings": [],
+  "items": [
+    {
+      "id": "90000000-0000-4000-8000-000000000101",
+      "code": "PRJ-DEMO-A",
+      "name": "Fictional portal project",
+      "status": "active",
+      "priority": "high",
+      "owner": {
+        "state": "unknown",
+        "ref": null,
+        "label": null,
+        "label_authorized": null,
+        "evidence_ref": null,
+        "identity_proven": false,
+        "executor_used_as_owner": false
+      },
+      "updated_at": "2026-11-26T08:40:00Z"
+    },
+    {
+      "id": "90000000-0000-4000-8000-000000000102",
+      "code": "PRJ-DEMO-B",
+      "name": "Fictional blocked project",
+      "status": "blocked",
+      "priority": "critical",
+      "owner": {
+        "state": "confirmed_unnamed",
+        "ref": "90000000-0000-4000-8000-000000000301",
+        "label": null,
+        "label_authorized": null,
+        "evidence_ref": null,
+        "identity_proven": true,
+        "executor_used_as_owner": false
+      },
+      "updated_at": "2026-11-26T08:20:00Z"
+    }
+  ],
+  "counts": {
+    "total": 2,
+    "basis": "scoped_rows"
+  },
+  "coverage": {
+    "coverage": "complete",
+    "complete": true,
+    "partial": false,
+    "total": 2
+  },
+  "pagination": {
+    "limit": 50,
+    "returned": 2,
+    "has_more": false,
+    "next_cursor": null,
+    "order": "updated_at_desc_id_asc"
+  }
+}

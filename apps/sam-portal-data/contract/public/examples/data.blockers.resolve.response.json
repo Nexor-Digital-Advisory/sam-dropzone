@@ -1,0 +1,35 @@
+{
+  "contract_version": "portal.v1.1",
+  "operation": "data.blockers.resolve",
+  "resource": "blockers",
+  "state": "confirmed",
+  "generated_at": "2026-12-08T00:00:00Z",
+  "authority": "server_derived_membership",
+  "provenance": {
+    "source": "oms.blocker",
+    "observed_at": null,
+    "workspace_id": "90000000-0000-4000-8000-000000000010"
+  },
+  "warnings": [],
+  "data": {
+    "matched_by": "id",
+    "blocker": {
+      "id": "90000000-0000-4000-8000-000000000b01",
+      "title": "Synthetic access blocker",
+      "blocker_type": "access",
+      "status": "open",
+      "owner": {
+        "state": "confirmed_named",
+        "ref": "90000000-0000-4000-8000-000000000501",
+        "label": "Synthetic Human",
+        "label_authorized": true,
+        "evidence_ref": null,
+        "identity_proven": true,
+        "executor_used_as_owner": false
+      },
+      "work_item_id": "90000000-0000-4000-8000-000000000201",
+      "project_id": "90000000-0000-4000-8000-000000000101",
+      "opened_at": "2026-11-20T00:00:00Z"
+    }
+  }
+}

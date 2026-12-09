@@ -1,0 +1,26 @@
+{
+  "contract_version": "portal-data.v1",
+  "operation": "data.blockers.ownership",
+  "resource": "blockers",
+  "state": "confirmed",
+  "generated_at": "2026-12-08T00:00:00Z",
+  "authority": "server_derived_membership",
+  "provenance": {
+    "source": "oms.blocker",
+    "observed_at": null,
+    "workspace_id": "90000000-0000-4000-8000-000000000010"
+  },
+  "warnings": [],
+  "data": {
+    "owner": {
+      "state": "confirmed_named",
+      "ref": "90000000-0000-4000-8000-000000000501",
+      "label": "Synthetic Human",
+      "label_authorized": true,
+      "evidence_ref": null,
+      "identity_proven": true,
+      "executor_used_as_owner": false
+    },
+    "inferred": false
+  }
+}

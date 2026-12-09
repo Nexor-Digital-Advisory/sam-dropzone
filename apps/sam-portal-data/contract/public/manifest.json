@@ -54,7 +54,7 @@
     "examples/data.informational.states.request.json": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
     "examples/data.informational.states.response.json": "53f3cac3b562671494b24e4f84be08beb264b762c205d8bfeacaed483132e210",
     "examples/data.projects.detail.request.json": "bd6586d40cd4cd20b7c5411535ed5efa9df9cd5aba526c03a444a16b05c6da1b",
-    "examples/data.projects.detail.response.json": "09a25702f456cf87aa35015d8287df6a78eda5b489518c9486e5dd57e265faae",
+    "examples/data.projects.detail.response.json": "790c21cb5237c46f887657df8b528060230631014b1eb3309fd160fcafc486cf",
     "examples/data.projects.list.request.json": "e97ae2b512caad76330d6cbf496fba5a8970ffa09fbd11fdc543ffa7c0d3a739",
     "examples/data.projects.list.response.json": "7f533a13b52ffef34dea90c92d148a80607b1eb9cd0308b9b77abd5d4d3abdec",
     "examples/data.projects.resolve.request.json": "22f53438dc19c6641eb4d023b013a7cdf83c10270ed536269ae103491b9fd295",

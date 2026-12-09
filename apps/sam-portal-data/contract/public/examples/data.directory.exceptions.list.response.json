@@ -1,0 +1,47 @@
+{
+  "contract_version": "portal.v1.1",
+  "operation": "data.directory.exceptions.list",
+  "resource": "directory",
+  "state": "confirmed",
+  "generated_at": "2026-12-08T00:00:00Z",
+  "authority": "server_derived_membership",
+  "provenance": {
+    "source": "oms.agent_profile+oms.agent_deployment",
+    "observed_at": null,
+    "workspace_id": "90000000-0000-4000-8000-000000000010"
+  },
+  "warnings": [],
+  "items": [
+    {
+      "id": "conflict:multiple-active-deployments:90000000-0000-4000-8000-000000000602",
+      "kind": "conflict",
+      "subject_type": "agent_profile",
+      "subject_id": "90000000-0000-4000-8000-000000000602",
+      "detail": "More than one active deployment is recorded for this logical identity.",
+      "survivor": null,
+      "merged": false
+    },
+    {
+      "id": "orphan:principal:90000000-0000-4000-8000-000000000602",
+      "kind": "orphan",
+      "subject_type": "agent_profile",
+      "subject_id": "90000000-0000-4000-8000-000000000602",
+      "detail": "The logical identity has no principal that this source can confirm.",
+      "survivor": null,
+      "merged": false
+    },
+    {
+      "id": "conflict:retired-with-deployment:90000000-0000-4000-8000-000000000602",
+      "kind": "conflict",
+      "subject_type": "agent_profile",
+      "subject_id": "90000000-0000-4000-8000-000000000602",
+      "detail": "A retired logical identity still has an active deployment.",
+      "survivor": null,
+      "merged": false
+    }
+  ],
+  "counts": {
+    "total": 3,
+    "basis": "scoped_rows"
+  }
+}

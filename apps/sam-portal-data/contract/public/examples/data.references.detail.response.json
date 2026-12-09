@@ -1,0 +1,261 @@
+{
+  "contract_version": "portal.v1.1",
+  "operation": "data.references.detail",
+  "resource": "references",
+  "state": "confirmed",
+  "generated_at": "2026-12-08T00:00:00Z",
+  "authority": "server_derived_membership",
+  "provenance": {
+    "source": "oms.document_ref+oms.document_version",
+    "observed_at": null,
+    "workspace_id": "90000000-0000-4000-8000-000000000010"
+  },
+  "warnings": [],
+  "data": {
+    "document": {
+      "id": "90000000-0000-4000-8000-000000000d01",
+      "title": {
+        "state": "confirmed",
+        "value": "Synthetic specification",
+        "reason": null,
+        "basis": "scoped_rows"
+      },
+      "document_type": {
+        "state": "confirmed",
+        "value": "spec",
+        "reason": null,
+        "basis": "scoped_rows"
+      },
+      "external_system": {
+        "state": "confirmed",
+        "value": "notion",
+        "reason": null,
+        "basis": "scoped_rows"
+      },
+      "external_id": {
+        "state": "confirmed",
+        "value": "doc-1",
+        "reason": null,
+        "basis": "scoped_rows"
+      },
+      "canonical_url": {
+        "state": "confirmed",
+        "value": "https://www.notion.so/synthetic/doc-1",
+        "reason": null,
+        "basis": "scoped_rows"
+      },
+      "status": {
+        "state": "confirmed",
+        "value": "active",
+        "reason": null,
+        "basis": "scoped_rows"
+      },
+      "classification": {
+        "state": "confirmed",
+        "value": "internal",
+        "reason": null,
+        "basis": "scoped_rows"
+      },
+      "owner": {
+        "state": "confirmed",
+        "value": "90000000-0000-4000-8000-000000000501",
+        "reason": null,
+        "basis": "scoped_rows"
+      },
+      "last_seen_edited_at": {
+        "state": "confirmed",
+        "value": "2026-11-25T00:00:00Z",
+        "reason": null,
+        "basis": "scoped_rows"
+      },
+      "freshness": {
+        "state": "confirmed",
+        "observed_at": "2026-11-25T00:00:00Z",
+        "age_ms": 1123200000,
+        "stale": null
+      }
+    },
+    "current": {
+      "state": "confirmed",
+      "value": {
+        "id": "90000000-0000-4000-8000-000000000d13",
+        "version_label": "v3",
+        "content_hash": {
+          "state": "confirmed",
+          "value": "sha256:v3",
+          "reason": null,
+          "basis": "scoped_rows"
+        },
+        "captured_at": {
+          "state": "confirmed",
+          "value": "2026-11-25T01:00:00Z",
+          "reason": null,
+          "basis": "scoped_rows"
+        },
+        "source_edited_at": {
+          "state": "confirmed",
+          "value": "2026-11-24T00:00:00Z",
+          "reason": null,
+          "basis": "scoped_rows"
+        },
+        "approved": {
+          "state": "confirmed",
+          "value": false,
+          "reason": null,
+          "basis": "scoped_rows"
+        },
+        "supersedes_id": {
+          "state": "confirmed",
+          "value": "90000000-0000-4000-8000-000000000d12",
+          "reason": null,
+          "basis": "scoped_rows"
+        }
+      },
+      "reason": null,
+      "basis": "scoped_rows"
+    },
+    "approved": {
+      "state": "confirmed",
+      "value": {
+        "id": "90000000-0000-4000-8000-000000000d11",
+        "document_ref_id": "90000000-0000-4000-8000-000000000d01",
+        "version_label": "v1",
+        "content_hash": "sha256:v1",
+        "source_edited_at": "2026-11-01T00:00:00Z",
+        "captured_at": "2026-11-01T01:00:00Z",
+        "approved": true,
+        "supersedes_id": null
+      },
+      "reason": null,
+      "basis": "oms.document_version.approved"
+    },
+    "vigent": {
+      "state": "confirmed",
+      "value": true,
+      "basis": "oms.document_version.supersedes_id"
+    },
+    "recent_is_approved": {
+      "state": "confirmed",
+      "value": false,
+      "reason": null,
+      "basis": "scoped_rows"
+    },
+    "multiple_approved": false,
+    "versions": {
+      "state": "confirmed",
+      "items": [
+        {
+          "id": "90000000-0000-4000-8000-000000000d13",
+          "version_label": "v3",
+          "content_hash": {
+            "state": "confirmed",
+            "value": "sha256:v3",
+            "reason": null,
+            "basis": "scoped_rows"
+          },
+          "captured_at": {
+            "state": "confirmed",
+            "value": "2026-11-25T01:00:00Z",
+            "reason": null,
+            "basis": "scoped_rows"
+          },
+          "source_edited_at": {
+            "state": "confirmed",
+            "value": "2026-11-24T00:00:00Z",
+            "reason": null,
+            "basis": "scoped_rows"
+          },
+          "approved": {
+            "state": "confirmed",
+            "value": false,
+            "reason": null,
+            "basis": "scoped_rows"
+          },
+          "supersedes_id": {
+            "state": "confirmed",
+            "value": "90000000-0000-4000-8000-000000000d12",
+            "reason": null,
+            "basis": "scoped_rows"
+          }
+        },
+        {
+          "id": "90000000-0000-4000-8000-000000000d12",
+          "version_label": "v2",
+          "content_hash": {
+            "state": "confirmed",
+            "value": "sha256:v2",
+            "reason": null,
+            "basis": "scoped_rows"
+          },
+          "captured_at": {
+            "state": "confirmed",
+            "value": "2026-11-20T01:00:00Z",
+            "reason": null,
+            "basis": "scoped_rows"
+          },
+          "source_edited_at": {
+            "state": "confirmed",
+            "value": "2026-11-19T00:00:00Z",
+            "reason": null,
+            "basis": "scoped_rows"
+          },
+          "approved": {
+            "state": "confirmed",
+            "value": false,
+            "reason": null,
+            "basis": "scoped_rows"
+          },
+          "supersedes_id": {
+            "state": "confirmed",
+            "value": "90000000-0000-4000-8000-000000000d11",
+            "reason": null,
+            "basis": "scoped_rows"
+          }
+        },
+        {
+          "id": "90000000-0000-4000-8000-000000000d11",
+          "version_label": "v1",
+          "content_hash": {
+            "state": "confirmed",
+            "value": "sha256:v1",
+            "reason": null,
+            "basis": "scoped_rows"
+          },
+          "captured_at": {
+            "state": "confirmed",
+            "value": "2026-11-01T01:00:00Z",
+            "reason": null,
+            "basis": "scoped_rows"
+          },
+          "source_edited_at": {
+            "state": "confirmed",
+            "value": "2026-11-01T00:00:00Z",
+            "reason": null,
+            "basis": "scoped_rows"
+          },
+          "approved": {
+            "state": "confirmed",
+            "value": true,
+            "reason": null,
+            "basis": "scoped_rows"
+          },
+          "supersedes_id": {
+            "state": "absent",
+            "value": null,
+            "reason": "no_supersedes",
+            "basis": null
+          }
+        }
+      ],
+      "total": 3,
+      "basis": "scoped_rows",
+      "source": "oms.document_version",
+      "coverage": "complete",
+      "complete": true,
+      "partial": false,
+      "absence": "confirmed",
+      "confirmedEmpty": false,
+      "withheld_count": 0
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "name": "@sam/portal-data",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Read-only DATA layer for SAM v0.2 I1: the internal portal-data.v1 schema, the public portal.v1.1 contract, OpenAPI 3.1, readers, policies and executables. No writes, no migrations, no network.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test",
+    "contract": "node scripts/build-contract.mjs",
+    "contract:check": "node scripts/build-contract.mjs --check",
+    "backend": "node scripts/verify-backend.mjs",
+    "deliver": "node scripts/deliver-vps.mjs",
+    "evidence": "node scripts/render-evidence.mjs"
+  }
+}

@@ -1,0 +1,79 @@
+{
+  "contract_version": "portal-data.v1",
+  "operation": "data.blockers.detail",
+  "resource": "blockers",
+  "state": "confirmed",
+  "generated_at": "2026-12-08T00:00:00Z",
+  "authority": "server_derived_membership",
+  "provenance": {
+    "source": "oms.blocker",
+    "observed_at": null,
+    "workspace_id": "90000000-0000-4000-8000-000000000010"
+  },
+  "warnings": [],
+  "data": {
+    "blocker": {
+      "id": "90000000-0000-4000-8000-000000000b01",
+      "title": "Synthetic access blocker",
+      "blocker_type": "access",
+      "status": "open",
+      "owner": {
+        "state": "confirmed_named",
+        "ref": "90000000-0000-4000-8000-000000000501",
+        "label": "Synthetic Human",
+        "label_authorized": true,
+        "evidence_ref": null,
+        "identity_proven": true,
+        "executor_used_as_owner": false
+      },
+      "work_item_id": "90000000-0000-4000-8000-000000000201",
+      "project_id": "90000000-0000-4000-8000-000000000101",
+      "opened_at": "2026-11-20T00:00:00Z"
+    },
+    "reason": {
+      "blocker_type": {
+        "state": "confirmed",
+        "value": "access",
+        "reason": null,
+        "basis": "scoped_rows"
+      },
+      "details": {
+        "state": "confirmed",
+        "value": "Access to the synthetic environment is pending.",
+        "reason": null,
+        "basis": "scoped_rows"
+      }
+    },
+    "impact": {
+      "affected": {
+        "state": "confirmed",
+        "value": [
+          {
+            "relation_type": "blocks",
+            "other_work_item_id": "90000000-0000-4000-8000-000000000202"
+          }
+        ],
+        "reason": null,
+        "basis": "oms.work_item_relation"
+      },
+      "cardinality": {
+        "state": "confirmed",
+        "value": 1,
+        "reason": null,
+        "basis": "scoped_rows"
+      },
+      "declared_impact": {
+        "state": "unknown",
+        "value": null,
+        "reason": "no_impact_field_in_schema",
+        "basis": null
+      }
+    },
+    "project": {
+      "state": "confirmed",
+      "value": "90000000-0000-4000-8000-000000000101",
+      "reason": null,
+      "basis": "scoped_rows"
+    }
+  }
+}

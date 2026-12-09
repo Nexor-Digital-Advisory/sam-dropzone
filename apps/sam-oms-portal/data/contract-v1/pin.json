@@ -1,0 +1,12 @@
+{
+  "contract": "portal.v1",
+  "commit": "f1bc37e7b259f5f5e7337d0ac8e921018bf0e547",
+  "branch": "sam/freebuff/data/pv1-data-08",
+  "schema": "contracts/portal/v1/portal-contract.v1.json",
+  "status": "provisional — DATA is not accepted; this commit is pinned and the branch is not followed",
+  "fixtures": {
+    "projects.response.json": "748eb94636c93fa878f12081843d65797918468e502ba3a84d59c2cdf9561b12",
+    "tasks.response.json": "f5948712bd31460e511e7a6395aced796c97068342bceca7594ee8cbcf1d99a8"
+  },
+  "note": "Synthetic portal.v1 fixtures. Every identifier is reserved for tests and no record was read from the OMS. Real reads remain pending accepted DATA and SVC-03."
+}

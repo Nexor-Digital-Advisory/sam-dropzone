@@ -1,0 +1,26 @@
+{
+  "contract_version": "portal.v1.1",
+  "operation": "data.recovery.read",
+  "resource": "projects",
+  "state": "refreshed",
+  "generated_at": "2026-12-08T00:00:00Z",
+  "authority": "server_derived_membership",
+  "provenance": {
+    "source": "postgresql:oms",
+    "observed_at": null,
+    "workspace_id": "90000000-0000-4000-8000-000000000010"
+  },
+  "warnings": [],
+  "data": {
+    "state": "refreshed",
+    "resource": "projects",
+    "cache": false,
+    "stored": false,
+    "revalidated_at": 1796688000000,
+    "generated_at": "2026-11-26T09:00:00Z"
+  },
+  "counts": {
+    "total": 2,
+    "basis": "scoped_rows"
+  }
+}

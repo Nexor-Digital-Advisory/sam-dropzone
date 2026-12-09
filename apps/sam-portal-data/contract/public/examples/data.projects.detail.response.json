@@ -1,0 +1,74 @@
+{
+  "contract_version": "portal.v1.1",
+  "operation": "data.projects.detail",
+  "resource": "projects",
+  "state": "confirmed",
+  "generated_at": "2026-12-08T00:00:00Z",
+  "authority": "server_derived_membership",
+  "provenance": {
+    "source": "portal.v1",
+    "observed_at": null,
+    "workspace_id": "90000000-0000-4000-8000-000000000010"
+  },
+  "warnings": [],
+  "data": {
+    "project": {
+      "id": "90000000-0000-4000-8000-000000000101",
+      "code": "PRJ-DEMO-A",
+      "name": "Fictional portal project",
+      "status": "active",
+      "priority": "high",
+      "owner": {
+        "state": "unknown",
+        "ref": null,
+        "label": null,
+        "label_authorized": null,
+        "evidence_ref": null,
+        "identity_proven": false,
+        "executor_used_as_owner": false
+      },
+      "updated_at": "2026-11-26T08:40:00Z"
+    },
+    "relations": {
+      "tasks": {
+        "state": "confirmed",
+        "items": [
+          {
+            "id": "90000000-0000-4000-8000-000000000201",
+            "title": "Draft the fictional review checklist",
+            "status": "in_progress",
+            "priority": "high",
+            "relation": {
+              "state": "confirmed",
+              "value": "90000000-0000-4000-8000-000000000101",
+              "reason": null,
+              "basis": "portal.v1 task.project_id"
+            }
+          }
+        ],
+        "total": 1,
+        "basis": "scoped_rows",
+        "source": "postgresql:oms",
+        "coverage": "complete",
+        "complete": true,
+        "partial": false,
+        "absence": "confirmed",
+        "confirmedEmpty": false,
+        "withheld_count": 0
+      },
+      "blockers": {
+        "state": "confirmed",
+        "items": [],
+        "total": 0,
+        "basis": "scoped_rows",
+        "source": "oms.blocker",
+        "coverage": "complete",
+        "complete": true,
+        "partial": false,
+        "absence": "absent",
+        "confirmedEmpty": true,
+        "withheld_count": 0
+      }
+    }
+  }
+}
