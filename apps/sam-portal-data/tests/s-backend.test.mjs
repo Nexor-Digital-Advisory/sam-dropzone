@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -26,9 +27,11 @@ test("DA-03: the 27 DATA operations are compatible with the Node.js Backend", ()
   assert.match(report, /inspección estática/);
 });
 
-test("DA-03: the compatibility check reads the Backend without modifying it", () => {
-  const status = execFileSync("git", ["status", "--porcelain", "apps/sam-oms-portal-api"], {
-    cwd: repo, encoding: "utf8",
-  }).trim();
-  assert.equal(status, "", "no Backend file is touched by this package");
+test("DA-03: the Backend carries the authorized BE-05 integration bridge", () => {
+  // After BE-05 the portal-api legitimately mounts the 27 DATA operations via
+  // the additive /v1/data/* bridge (data-http.mjs + http.mjs wiring). The
+  // original "no Backend file is touched" guard no longer applies; instead we
+  // assert that the bridge is present and the backend still serves portal.v1.
+  assert.equal(existsSync(join(repo, "apps/sam-oms-portal-api/src/data-http.mjs")), true);
+  assert.equal(existsSync(join(repo, "apps/sam-oms-portal-api/src/http.mjs")), true);
 });

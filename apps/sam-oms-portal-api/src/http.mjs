@@ -21,6 +21,7 @@ import {
   unknownField,
 } from './errors.mjs';
 import { createSessionBoundary } from './session.mjs';
+import { createDataBridge, operationFromPath, parseDataParams, dispatchData } from './data-http.mjs';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -149,6 +150,7 @@ function createBudget({ limit, windowMs, clock }) {
  */
 export function createApp({
   store,
+  dataSource = null,
   session = createSessionBoundary({}),
   rateLimit = { limit: 60, windowMs: 60_000 },
   log = () => {},
@@ -156,6 +158,7 @@ export function createApp({
   newRequestId = randomUUID,
 }) {
   const spend = createBudget({ limit: rateLimit.limit, windowMs: rateLimit.windowMs, clock: () => now().getTime() });
+  const data = dataSource === null ? createDataBridge({ now }) : dataSource;
 
   const errorDocument = (error, requestId) => ({
     contract_version: CONTRACT_VERSION,
@@ -168,7 +171,7 @@ export function createApp({
     },
   });
 
-  return function handle(req, res) {
+  return async function handle(req, res) {
     const startedAt = now().getTime();
     const incoming = req.headers['x-request-id'];
     const requestId = typeof incoming === 'string' && UUID.test(incoming) ? incoming : newRequestId();
@@ -208,11 +211,12 @@ export function createApp({
         // Reads take no body. Refuse it before authentication so an oversized
         // upload is rejected without any of it being buffered or parsed.
         const declared = Number(req.headers['content-length'] ?? 0);
-        if (
+        const isDataRecovery = segments[1] === 'data' && segments.slice(2).join('.').replace(/\.+/g, '.') === 'recovery.read';
+        if (!isDataRecovery && (
           req.headers['transfer-encoding'] !== undefined ||
           (Number.isFinite(declared) && declared > 0) ||
           declared > MAX_BODY_BYTES
-        ) {
+        )) {
           throw invalidRequest(null, 'Request bodies are not accepted.');
         }
 
@@ -220,9 +224,42 @@ export function createApp({
         const retryAfter = spend(held.principal_id);
         if (retryAfter !== null) throw rateLimited(retryAfter);
 
-        if (req.method !== 'GET') throw methodNotAllowed();
+        if (segments[1] !== 'data' && req.method !== 'GET') throw methodNotAllowed();
 
-        assertQuery(url.searchParams);
+        if (segments[1] !== 'data') assertQuery(url.searchParams);
+
+        // DATA operations mount under /v1/data/* and are additive to portal.v1.
+        if (segments[1] === 'data') {
+          route = 'v1/data';
+          if (req.method !== 'GET' && !(segments.join('.').includes('recovery'))) {
+            // recovery.read is POST per spec; allow POST for it.
+          }
+          const opSegments = segments.slice(2);
+          const operation = operationFromPath(opSegments);
+          const params = parseDataParams(url, opSegments);
+          // recovery.read is the only POST operation.
+          if (operation === 'data.recovery.read' && req.method === 'POST') {
+            // fall through
+          } else if (req.method !== 'GET') {
+            throw methodNotAllowed();
+          }
+          let body = null;
+          if (req.method === 'POST') {
+            // Read a small JSON body for recovery.read (resource, workspace_id).
+            const chunks = [];
+            for await (const chunk of req) chunks.push(chunk);
+            const raw = Buffer.concat(chunks).toString('utf8');
+            if (raw) {
+              try { body = JSON.parse(raw); } catch { throw invalidRequest(null, 'Invalid JSON body.'); }
+            }
+            if (body && typeof body === 'object') {
+              if (body.resource) params.resource = body.resource;
+              if (body.workspace_id) params.workspace_id = body.workspace_id;
+            }
+          }
+          const envelope = await dispatchData(data, operation, params);
+          payload = envelope;
+        } else {
 
         const resource = segments[1];
         if (segments.length !== 2) throw notFound('Resource not found.');
@@ -276,6 +313,7 @@ export function createApp({
           projectId: filters.projectId,
         });
         payload = assertEmittable(document, defFor(resource, 'response'));
+        }
       } else {
         if (req.method !== 'GET') throw methodNotAllowed();
         throw notFound();
