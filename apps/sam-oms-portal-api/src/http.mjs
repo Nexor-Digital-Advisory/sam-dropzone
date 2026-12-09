@@ -16,12 +16,14 @@ import {
   invalidRequest,
   methodNotAllowed,
   notFound,
+  outOfScope,
   rateLimited,
   unavailable,
   unknownField,
 } from './errors.mjs';
 import { createSessionBoundary } from './session.mjs';
-import { createDataBridge, operationFromPath, parseDataParams, dispatchData } from './data-http.mjs';
+import { createDataBridge, operationFromPath, parseDataParams, dispatchData, BINDING as DEFAULT_BINDING } from './data-http.mjs';
+import { DataError } from '../../sam-portal-data/src/errors.mjs';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -37,6 +39,11 @@ const MAX_BODY_BYTES = 16 * 1024;
 
 /** Query parameters this build defines. Anything else is `unknown_field`. */
 const ALLOWED_PARAMS = new Set(['limit', 'cursor', 'status', 'priority', 'project_id']);
+
+/** Query parameters admitted on the `/v1/data/*` surface. */
+const DATA_ALLOWED_PARAMS = new Set([
+  'limit', 'cursor', 'id', 'code', 'source', 'resource', 'project_id', 'projectId', 'work_item_id',
+]);
 
 /** Names a client may not use to scope a read itself. The contract resolves the
  * acting identity and its scope server-side, so these are refused, not ignored:
@@ -65,6 +72,16 @@ const ACTOR_PARAMS = new Set([
 ]);
 
 /** Rejects unknown and identity-bearing query parameters before any read. */
+function assertDataQuery(params) {
+  const seen = new Set();
+  for (const name of params.keys()) {
+    if (seen.has(name)) throw invalidRequest(name, 'Query parameter is repeated.');
+    seen.add(name);
+    if (ACTOR_PARAMS.has(name.toLowerCase())) throw forbiddenActorField(name);
+    if (!DATA_ALLOWED_PARAMS.has(name)) throw unknownField(name);
+  }
+}
+
 function assertQuery(params) {
   const seen = new Set();
   for (const name of params.keys()) {
@@ -148,6 +165,25 @@ function createBudget({ limit, windowMs, clock }) {
  * `session` defaults to the closed boundary: with no provider configured every
  * `/v1` request is `401 unauthenticated`.
  */
+function mapDataError(error) {
+  switch (error.code) {
+    case 'not_authorized':
+    case 'revoked':
+      return error.code === 'revoked' ? unauthenticated('Session is not valid.') : outOfScope('Requested scope is not available to this session.');
+    case 'not_found':
+      return notFound('Resource not found.');
+    case 'invalid_query':
+    case 'invalid_reference':
+      return invalidRequest(null, 'The request is not valid.');
+    case 'unavailable':
+      return unavailable('The data source is unavailable.');
+    case 'conflict':
+      return new HttpError({ status: 409, code: 'conflict', message: 'The request conflicts with the current state.' });
+    default:
+      return new HttpError({ status: 500, code: 'internal', message: 'Request failed.' });
+  }
+}
+
 export function createApp({
   store,
   dataSource = null,
@@ -156,9 +192,26 @@ export function createApp({
   log = () => {},
   now = () => new Date(),
   newRequestId = randomUUID,
+  query = null,
+  bindingId = null,
+  authorizeSource = null,
 }) {
   const spend = createBudget({ limit: rateLimit.limit, windowMs: rateLimit.windowMs, clock: () => now().getTime() });
-  const data = dataSource === null ? createDataBridge({ now }) : dataSource;
+  const resolvedBinding = bindingId ?? DEFAULT_BINDING;
+
+  /** Resolve the DATA source for a verified session. An injected `dataSource`
+   * (object with `.read`) is honoured as-is for compatibility; otherwise a
+   * per-request source is built from the trusted session. */
+  const resolveData = (held) => {
+    if (dataSource && typeof dataSource.read === 'function') return dataSource;
+    if (typeof dataSource === 'function') return dataSource(held);
+    return createDataBridge({
+      query: typeof query === 'function' ? query : null,
+      session: { principalId: held.principal_id, workspaceId: held.workspace_id, bindingId: resolvedBinding },
+      authorizeSource: typeof authorizeSource === 'function' ? authorizeSource : null,
+      now,
+    });
+  };
 
   const errorDocument = (error, requestId) => ({
     contract_version: CONTRACT_VERSION,
@@ -227,6 +280,7 @@ export function createApp({
         if (segments[1] !== 'data' && req.method !== 'GET') throw methodNotAllowed();
 
         if (segments[1] !== 'data') assertQuery(url.searchParams);
+        else assertDataQuery(url.searchParams);
 
         // DATA operations mount under /v1/data/* and are additive to portal.v1.
         if (segments[1] === 'data') {
@@ -257,6 +311,7 @@ export function createApp({
               if (body.workspace_id) params.workspace_id = body.workspace_id;
             }
           }
+          const data = resolveData(held);
           const envelope = await dispatchData(data, operation, params);
           payload = envelope;
         } else {
@@ -319,6 +374,7 @@ export function createApp({
         throw notFound();
       }
     } catch (error) {
+      if (error instanceof DataError) error = mapDataError(error);
       if (error instanceof HttpError) {
         status = error.status;
         code = error.code;
