@@ -1,0 +1,52 @@
+{
+  "fixture": {
+    "resource": "tasks",
+    "kind": "response",
+    "note": "Terminal page of the same synthetic scope: the request cursor is consumed, has_more is false with next_cursor null, and the row sorts after the page-one boundary so no item repeats."
+  },
+  "document": {
+    "contract_version": "portal.v1",
+    "resource": "tasks",
+    "generated_at": "2026-11-26T09:00:00Z",
+    "provenance": {
+      "source": "postgresql:oms",
+      "contract_version": "portal.v1",
+      "mode": "snapshot",
+      "authorization": "server_authorized_scope",
+      "scope": {
+        "label": "Synthetic fixture scope; no real workspace",
+        "workspace_id": "90000000-0000-4000-8000-000000000010"
+      },
+      "observed_at": "2026-11-26T08:59:00Z",
+      "read_only": true
+    },
+    "pagination": {
+      "limit": 1,
+      "returned": 1,
+      "has_more": false,
+      "next_cursor": null,
+      "order": "updated_at_desc_id_asc"
+    },
+    "counts": {
+      "total": null,
+      "basis": "unavailable"
+    },
+    "truncated": false,
+    "items": [
+      {
+        "id": "90000000-0000-4000-8000-000000000203",
+        "workspace_id": "90000000-0000-4000-8000-000000000010",
+        "project_id": "90000000-0000-4000-8000-000000000101",
+        "code": null,
+        "title": "Fictional follow-up review task",
+        "status": "in_progress",
+        "priority": "high",
+        "work_type": "task",
+        "owner_id": null,
+        "owner_label": null,
+        "target_at": null,
+        "updated_at": "2026-11-26T08:15:00Z"
+      }
+    ]
+  }
+}

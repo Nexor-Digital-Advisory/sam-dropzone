@@ -1,0 +1,144 @@
+{
+  "kind": "portal_v1_validation_ledger",
+  "ledger_version": "1.0",
+  "story": "PV1-DATA-08",
+  "status": "READY FOR REVIEW",
+  "contract_version": "portal.v1",
+  "baseline": {
+    "repository": "rodolfozamarripatirado/SAM",
+    "branch": "codex/portal-v1-baseline",
+    "commit": "27b364be9e8cfc141e0a184bce61708ea347b7b5",
+    "schema_sha256": "b1d593441bab3e30b5b8197bee5268fb51a0ae042c3a7ffe43d23adcabacddec",
+    "schema_only_reference": true
+  },
+  "sources": [
+    {
+      "path": "apps/sam-oms-portal-adapter/scoped_reads.py",
+      "role": "module",
+      "sha256": "a7ee79fef5da40aeea9d65f397b8224e511e0989d2726bf72232b8875cf451ed"
+    },
+    {
+      "path": "apps/sam-oms-portal-adapter/project_writes.py",
+      "role": "module",
+      "sha256": "1bf4b428533d062d7bbe663f7084ba736de5d0df19d6a462a67bbf668a97a7be"
+    },
+    {
+      "path": "apps/sam-oms-portal-adapter/task_writes.py",
+      "role": "module",
+      "sha256": "f9a05f7c2f541514fe8c8108994233f024c2a48e6dbcbd7297bb8c1cf6e6e0c8"
+    },
+    {
+      "path": "apps/sam-oms-portal-adapter/settings_catalog.py",
+      "role": "module",
+      "sha256": "894846caaaf1f670f3410f32118ad09bcbdb1cb08755683b59f32f4e64b8fd3a"
+    },
+    {
+      "path": "apps/sam-oms-portal-adapter/supervision.py",
+      "role": "module",
+      "sha256": "812f159a549835c76d2de814e822f8d0a69dd67c872a2365962b6c096d4fe0dd"
+    },
+    {
+      "path": "apps/sam-oms-portal-adapter/validate_snapshot.py",
+      "role": "validator",
+      "sha256": "8f2e07037b973681387b72e743e14b524ec8a49738bc053c70d2aa692579483a"
+    },
+    {
+      "path": "apps/sam-oms-portal-adapter/validation_dossier.py",
+      "role": "validation_tool",
+      "sha256": "2498f0167d55353d4739406b84ce55b44283712f8358630eebb0e3c1c07b37b4"
+    },
+    {
+      "path": "apps/sam-oms-portal-adapter/snapshot.schema.json",
+      "role": "snapshot_schema",
+      "sha256": "9853853472927fa8c0326b109171f8f0a7839909eccf483365e63f4befb501b7"
+    },
+    {
+      "path": "apps/sam-oms-portal-adapter/snapshot.sql",
+      "role": "read_surface",
+      "sha256": "192eadb5f20e1392b578c1d79ebded95dd98c16b9b813d831e9abc91ae40cc51"
+    },
+    {
+      "path": "apps/sam-oms-portal-adapter/inventory/oms-capabilities.v1.json",
+      "role": "inventory",
+      "sha256": "6c28a69b5f6ac9fc92e569079c83bb5e3ffa31a7098f0d40fea0553e1daa27e3"
+    },
+    {
+      "path": "contracts/portal/v1/portal-contract.v1.json",
+      "role": "contract",
+      "sha256": "00ab8d0a7311becc9df20a207d11b7fa20ef50778d08d7923c6060760861a9ea"
+    },
+    {
+      "path": "contracts/portal/v1/contract-manifest.v1.json",
+      "role": "contract_manifest",
+      "sha256": "933d50aa8b7953e94d4ecfaa13bca2498b19786578daf29fca1cdf4c37644ee2"
+    },
+    {
+      "path": "contracts/portal/v1/fixtures/expectations.v1.json",
+      "role": "fixtures_index",
+      "sha256": "6638f9adf4a0dd4f45881bf45313ae2932d1e2a88fdd5fe5ecffe32018098fad"
+    },
+    {
+      "path": "contracts/portal/v1/mock-responses.v1.json",
+      "role": "mock_responses",
+      "sha256": "b01012ea7728ac07e39b2825cf73eff5ef36b6899b0c2f9292f0af4b683f7312"
+    },
+    {
+      "path": "contracts/portal/v1/validate_contract.py",
+      "role": "contract_validator",
+      "sha256": "07c61ac065c4255e238c3e42a400e2203e16f149b14b99765437369af1659f4f"
+    },
+    {
+      "path": "infra/vps/migrations/proposals/portal-v1/0001_portal_v1_scoped_reads.sql",
+      "role": "sql_proposal",
+      "sha256": "5645ae7dec1f9d2ca0eae16cadaf6bd6faa2b28a133d7a3e783364b526459ff4"
+    },
+    {
+      "path": "infra/vps/migrations/proposals/portal-v1/0002_portal_v1_project_writes.sql",
+      "role": "sql_proposal",
+      "sha256": "8055e6acf81e0acc4078f2a33572fe5ce85badb5063ccb272e352d040fa59dd2"
+    },
+    {
+      "path": "infra/vps/migrations/proposals/portal-v1/0003_portal_v1_task_writes.sql",
+      "role": "sql_proposal",
+      "sha256": "715d7135d73e83cdb9aa721bf546355c9401727116a16da239fdd6ea7688d495"
+    },
+    {
+      "path": "reference/oms/baseline_schema.sql",
+      "role": "schema_reference",
+      "sha256": "b1d593441bab3e30b5b8197bee5268fb51a0ae042c3a7ffe43d23adcabacddec"
+    }
+  ],
+  "budgets": {
+    "project_page_limit": 200,
+    "task_page_limit": 200,
+    "settings_list_limit": 100,
+    "attention_limit": 50,
+    "usage_observation_limit": 200,
+    "criteria_limit": 50,
+    "active_assignment_limit": 1
+  },
+  "performance_ceiling_ms": 2000,
+  "evidence": {
+    "database_connection_used": false,
+    "sql_executed": false,
+    "privilege_catalog_read": false,
+    "administrator_login_used": false,
+    "query_plans_observed": false,
+    "index_proposed": false
+  },
+  "review": {
+    "implementer": "FreeBuff 3 data workstream",
+    "reviewer": "to be assigned independently; not this implementer",
+    "self_acceptance": false
+  },
+  "notes": [
+    "No index is proposed because no table statistics or query plan were observable offline.",
+    "Measured timings are a regression signal for this module set, not a production SLA.",
+    "A disposable database run with distinct session identities remains required before acceptance.",
+    "The contract, manifest, expectations index, shared mock-response bundle and validator hashes were refreshed for the DATA-FIX-01 synthetic-provenance delta. The bundle covers positive and negative fixtures for projects, tasks, settings, supervision and usage. No SQL, grant, role or live observation changed, and the f1bc37e fixture bytes stay pinned and untouched.",
+    "DATA-FIX-01 D4: $defs.counts now enforces the unavailable-total pair in both directions (basis=unavailable requires total=null; total=null requires basis=unavailable). fixtures/synthetic/projects-unavailable-total.response.json is the canonical no-session representation and is published as the projects-unavailable-total variant of the mock bundle; fixtures/invalid/projects-unavailable-total-with-count.response.json proves a fixture-wide count cannot carry that basis. No SQL, grant, role, database connection or live observation changed.",
+    "OMS-008: the contract unknown now records deployment as unverified instead of asserting non-deployment, because a separate 26 Nov note records a deployment while the baseline reference records a proposal with no deployment evidence. No field, fixture, SQL, grant, role or live observation changed; the mock bundle still pins only synthetic fixture bytes.",
+    "validate_contract.py now always fails unless expectations.v1.json lists exactly the fixtures in contract-manifest.v1.json, so an unindexed or stale fixture cannot pass as structural evidence; the check runs on every invocation, including with no fixture paths. No contract, fixture, manifest or mock bundle bytes changed.",
+    "Read package for Codex: eleven fixtures were added for empty collections, project-filter narrowing, a scoped-basis count mismatch, a bounded page with an unavailable total, its cursor-cleared continuation page, an out-of-scope refusal and the cross-workspace, authorization, undated-provenance and over-limit-cursor rejections. The contract (00ab8d0a…) and validator (07c61ac0…) bytes are unchanged, so the accepted DATA pin d5492fd still describes the schema; only this ledger, the expectations index and the manifest were refreshed. No SQL, grant, role, database connection or live observation changed."
+  ]
+}

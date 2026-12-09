@@ -1,0 +1,390 @@
+{
+  "contract": "portal.v1.1",
+  "status": "CANDIDATE — TPO-selected portal.v1.1 (D-I1-04); adoption requires the compatibility tests and candidate manifest, not yet a ratified execution baseline",
+  "baseline": {
+    "contract": "portal.v1",
+    "commit": "d5492fdef2ab563595fcfac0aea4eefdb22486c0",
+    "schema_sha256": "00ab8d0a7311becc9df20a207d11b7fa20ef50778d08d7923c6060760861a9ea",
+    "label": "d5492fd"
+  },
+  "internal_schema": "portal-data.v1",
+  "oms_baseline": {
+    "commit": "27b364be",
+    "schema": "reference/oms/baseline_schema.sql",
+    "sha256": "b1d593441bab3e30b5b8197bee5268fb51a0ae042c3a7ffe43d23adcabacddec"
+  },
+  "openapi": "3.1.0",
+  "counts": {
+    "surfaces": 19,
+    "operations": 27,
+    "files": 57,
+    "examples": 54
+  },
+  "files": {
+    "examples/data.authorization.revocation.request.json": "0d2d220911e2950d7d2fe49fd344077a25392365794f0fd226985cec6fc1e5b5",
+    "examples/data.authorization.revocation.response.json": "78d60a7d149c5adca67ab6c5934a9a11e8bb2fd74ff069e36c21d8b4de45bf34",
+    "examples/data.authorization.scope.request.json": "9b2a8b8baa8e4236a1bd7ec129d2dc759255466824a229283b0e090925248813",
+    "examples/data.authorization.scope.response.json": "6050fbd2bd764946321517b784acedee9aeba99f71d45e344073c3aebb1d00f0",
+    "examples/data.blockers.detail.request.json": "9a5253e8fd4770f1b7d78cb3200a943b13d7bff9e0dd685d56e8a1459976436a",
+    "examples/data.blockers.detail.response.json": "a8cb1d38ce51bb1b4d8eee81bbfc907dcb603d475ee3e3ee4a4c4b407aff30b5",
+    "examples/data.blockers.list.request.json": "e97ae2b512caad76330d6cbf496fba5a8970ffa09fbd11fdc543ffa7c0d3a739",
+    "examples/data.blockers.list.response.json": "e080dbc90d98a4502dba874aa2c1a243c66baad7f3baf0c7fa7e0c8bf1bf13e3",
+    "examples/data.blockers.ownership.request.json": "9a5253e8fd4770f1b7d78cb3200a943b13d7bff9e0dd685d56e8a1459976436a",
+    "examples/data.blockers.ownership.response.json": "5b2a0ce1d72ff9f29589f29167e168e666553181f721d5fc9e9694bed0589c38",
+    "examples/data.blockers.resolution.request.json": "544ace90e69746b3e42c3d644aabceffefc41e26593acc5ab4fe95d813e8f5c7",
+    "examples/data.blockers.resolution.response.json": "7e9fed1b47a3b82860151075beff6df80a9b632d5227bd93db0ca32785c178a0",
+    "examples/data.blockers.resolve.request.json": "8731bf6584bf369a61f11a730c1e2a2bf5c8e5e236229c15324852e205aab30f",
+    "examples/data.blockers.resolve.response.json": "a35716f7498e821ff5c3afcbe1e74b0c30d34da1ae4c38a25722ebd5c53a6541",
+    "examples/data.directory.actors.get.request.json": "f86c4f96b61b8a1f73aa5f17e676590f8054678862774478648a6589e6f4ce5b",
+    "examples/data.directory.actors.get.response.json": "040dc86570f533767f3641c7fa63b96e7e18566d02c3fae9aba136cd55b93a5b",
+    "examples/data.directory.actors.list.request.json": "e97ae2b512caad76330d6cbf496fba5a8970ffa09fbd11fdc543ffa7c0d3a739",
+    "examples/data.directory.actors.list.response.json": "425f9bec03cb2a217ec0ceb7214ddec7b723495de9438104f8b72cd20c496d41",
+    "examples/data.directory.definition.get.request.json": "f86c4f96b61b8a1f73aa5f17e676590f8054678862774478648a6589e6f4ce5b",
+    "examples/data.directory.definition.get.response.json": "d79bb9429ff9a3c65fa7ebc11028af3e70c6e1b8a5738da1f2e2592279d92aab",
+    "examples/data.directory.deployments.list.request.json": "f86c4f96b61b8a1f73aa5f17e676590f8054678862774478648a6589e6f4ce5b",
+    "examples/data.directory.deployments.list.response.json": "4674446d96df29dc983f921865dc5d7fea01f142a366228fbe85dcfeb42c43ee",
+    "examples/data.directory.exceptions.list.request.json": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "examples/data.directory.exceptions.list.response.json": "dd1a7970078911dbea069eae22bccbf6c85698360258d5dcf5224cfb21d44744",
+    "examples/data.directory.operations.get.request.json": "f86c4f96b61b8a1f73aa5f17e676590f8054678862774478648a6589e6f4ce5b",
+    "examples/data.directory.operations.get.response.json": "8435b4592f2328928a096d120300f2496e9cb5dfff010c1321665844758486bd",
+    "examples/data.evidence.detail.request.json": "e193fe3199effcadcab98045dfede247af5ec5acf816c2c5d7e9ff22f4b4b275",
+    "examples/data.evidence.detail.response.json": "9ab2439055a70f5f829bbca0eaacfc59b2a1bd2bfffcbcc69d9474fba9664196",
+    "examples/data.identity.principal.request.json": "3ea44731c8a2ac19e99e8b1f2f02a2091b071bd6e0a164e2cdc6c9b0fa262efe",
+    "examples/data.identity.principal.response.json": "b8938f2a830c8758b61dc6580bf6016a29a79c77c8aca58dfc82972895e135e8",
+    "examples/data.informational.states.request.json": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "examples/data.informational.states.response.json": "53f3cac3b562671494b24e4f84be08beb264b762c205d8bfeacaed483132e210",
+    "examples/data.projects.detail.request.json": "bd6586d40cd4cd20b7c5411535ed5efa9df9cd5aba526c03a444a16b05c6da1b",
+    "examples/data.projects.detail.response.json": "09a25702f456cf87aa35015d8287df6a78eda5b489518c9486e5dd57e265faae",
+    "examples/data.projects.list.request.json": "e97ae2b512caad76330d6cbf496fba5a8970ffa09fbd11fdc543ffa7c0d3a739",
+    "examples/data.projects.list.response.json": "7f533a13b52ffef34dea90c92d148a80607b1eb9cd0308b9b77abd5d4d3abdec",
+    "examples/data.projects.resolve.request.json": "22f53438dc19c6641eb4d023b013a7cdf83c10270ed536269ae103491b9fd295",
+    "examples/data.projects.resolve.response.json": "d1a5fefb3d6089551daf3d20212c6ebb0a9a9adc860c5e4c3cfe0658583854ab",
+    "examples/data.recovery.read.request.json": "557ea65c473cf831e0fffbe5ee589f49898b301b8baaf277edb6cac13227fe4b",
+    "examples/data.recovery.read.response.json": "393e6135f3d6e88b922aab4630256cd39627bbcf7fbfb766105e3e57f3d18dc3",
+    "examples/data.references.detail.request.json": "833867dfb9e153e304f65733dae955b6696e78dd69515d6deb89a5b53ec5f9db",
+    "examples/data.references.detail.response.json": "af455023d14c077f147f6e183cb524a6df495cb4d781cce265a2f4297c8a5f13",
+    "examples/data.references.list.request.json": "ca8ecbc5b8b16dee933ea4a8254de7570186bafdae663b8bf4a91280b6846799",
+    "examples/data.references.list.response.json": "03d773ef2e4f1e7ee357f0d5b1904e0512836ad62b676603571c8aae9667f312",
+    "examples/data.references.open.request.json": "833867dfb9e153e304f65733dae955b6696e78dd69515d6deb89a5b53ec5f9db",
+    "examples/data.references.open.response.json": "4c89acf64f34b1b5a39cb7aeb06dba82b250e772efe674c03c8ed098d6f8b298",
+    "examples/data.traceability.events.request.json": "7a32c0e9c7e1eb82de151e8e554b1622de410d183616ed30e9b02dcba9e9f71e",
+    "examples/data.traceability.events.response.json": "45a2fe94e80775396422b6f250342386803a275a5cba0a353fd04c17faa5d904",
+    "examples/data.work-items.detail.request.json": "7a32c0e9c7e1eb82de151e8e554b1622de410d183616ed30e9b02dcba9e9f71e",
+    "examples/data.work-items.detail.response.json": "a0490bcba36fcd08c9a878ad40dc16fc387298ff258ede6e3582f357ae64e685",
+    "examples/data.work-items.list.request.json": "bd6586d40cd4cd20b7c5411535ed5efa9df9cd5aba526c03a444a16b05c6da1b",
+    "examples/data.work-items.list.response.json": "d37b7004b0b200e5067ea8b51147d8c37c4caa5866128aca17cda5f9b1a05469",
+    "examples/data.work-items.resolve.request.json": "a4ed6b2f9829e30b8758bb416bc009d6022510b0770a7303d645f47ecaa7152a",
+    "examples/data.work-items.resolve.response.json": "c37c1acfca305d054c100b13130bea094b7f9b904bac55ff19fe6905249b8610",
+    "portal.v1.1.json": "e2ae30f961c0ab1581e33fda62286cb55105f8b59fdcf893c12e040e5cfdecc4",
+    "portal.v1.1.openapi.json": "375df8d3bfa3e04a24e776655983bf39528292e4f4c30ec75d711057aedd6e87"
+  },
+  "sql_integration": {
+    "status": "compatible",
+    "contract": "portal.v1.1",
+    "internal_contract": "portal-data.v1",
+    "operations": 27,
+    "with_controlled_reader": 26,
+    "bound_by_design": 1,
+    "without_controlled_reader": 0,
+    "compatible": 18,
+    "compatible_with_declared_unknowns": 9,
+    "conflicts": 0,
+    "contract_shape_changes": 0,
+    "direct_table_selects": 0,
+    "reader": {
+      "function": "oms.portal_i1_read",
+      "signature": "oms.portal_i1_read(uuid, uuid, uuid, text, integer, uuid, uuid, uuid, text, text)",
+      "arguments": [
+        "p_binding",
+        "p_actor",
+        "p_workspace",
+        "p_operation",
+        "p_limit",
+        "p_after",
+        "p_project",
+        "p_id",
+        "p_code",
+        "p_source"
+      ],
+      "sql": "SELECT oms.portal_i1_read($1::uuid,$2::uuid,$3::uuid,$4::text,$5::integer,$6::uuid,$7::uuid,$8::uuid,$9::text,$10::text) AS result",
+      "returns": "jsonb",
+      "result_contract": "oms-i1.internal/1",
+      "result_shape": "{resource, items, total|null, has_more, next_after, observed_at, coverage, integrity_incomplete}",
+      "order": "id_asc",
+      "source": "infra/vps/migrations/proposals/portal-v1/i1-read/candidate-v1.up.sql",
+      "package": "OMS-I1-READ-ENABLEMENT-001",
+      "package_zip": ".freebuff/imports/i1/sql-artifacts-OMS-I1-READ-ENABLEMENT-001.zip",
+      "package_zip_sha256": "d0197ab876e091c9153e41a58dff1e65f1911c5579a1b7e4dade2f3ef46e3c8e",
+      "candidate": "bc2527dc3ffe62f59a2938a87f5b48162fe8697e",
+      "base": "df4db08271f578d85249596048a9454e80de1ce9",
+      "authorization": "trusted server session + active human membership + oms.integration_binding (checked in SQL)",
+      "sha256": "1b62f7eab3083cd10440f50a5652b041e2058e7f852b385ef1dc5d8993a722c8",
+      "candidate_status": "delivered_and_verified"
+    },
+    "sources": [
+      {
+        "path": "infra/vps/migrations/proposals/portal-v1/i1-read/candidate-v1.up.sql",
+        "sha256": "1b62f7eab3083cd10440f50a5652b041e2058e7f852b385ef1dc5d8993a722c8"
+      },
+      {
+        "path": "infra/vps/migrations/proposals/portal-v1/i1-read/candidate-v1.down.sql",
+        "sha256": "cd1838f1b669ab3e81f96aa43e7ad64a6402e3261b45fca170292dfebd0d4a2f"
+      },
+      {
+        "path": "infra/vps/migrations/proposals/portal-v1/i1-read/interfaces.candidate.json",
+        "sha256": "b4b225ffb5054266416947767c05bce896f5b6a20067196bd8bf7bd915fded06"
+      },
+      {
+        "path": "infra/vps/migrations/proposals/portal-v1/i1-read/reader.mjs",
+        "sha256": "8e70d6e16c23c9c0e585b5467993ecd1a38d1b989a5b33aa78fa6b2905bfb619"
+      },
+      {
+        "path": "infra/vps/migrations/proposals/portal-v1/i1-read/resources.mjs",
+        "sha256": "cd462af139410a365c5b1d42672aebb68c53fd9e3853dcc0f9cf7b47e058c329"
+      }
+    ],
+    "operations_table": [
+      {
+        "operation": "data.identity.principal",
+        "da": "DA-01",
+        "resource": "identity",
+        "status": "bound",
+        "verdict": "compatible"
+      },
+      {
+        "operation": "data.authorization.scope",
+        "da": "DA-02",
+        "resource": "identity",
+        "status": "bound",
+        "verdict": "compatible"
+      },
+      {
+        "operation": "data.authorization.revocation",
+        "da": "DA-03",
+        "resource": "identity",
+        "status": "bound",
+        "verdict": "compatible"
+      },
+      {
+        "operation": "data.informational.states",
+        "da": "DA-04",
+        "resource": null,
+        "status": "bound_by_design",
+        "verdict": "compatible"
+      },
+      {
+        "operation": "data.traceability.events",
+        "da": "DA-05",
+        "resource": "trace",
+        "status": "bound",
+        "verdict": "compatible"
+      },
+      {
+        "operation": "data.projects.list",
+        "da": "DA-06",
+        "resource": "projects",
+        "status": "bound",
+        "verdict": "compatible"
+      },
+      {
+        "operation": "data.projects.resolve",
+        "da": "DA-07",
+        "resource": "projects",
+        "status": "bound",
+        "verdict": "compatible"
+      },
+      {
+        "operation": "data.work-items.list",
+        "da": "DA-08",
+        "resource": "tasks",
+        "status": "bound",
+        "verdict": "compatible"
+      },
+      {
+        "operation": "data.projects.detail",
+        "da": "DA-09",
+        "resource": "projects",
+        "status": "bound",
+        "verdict": "compatible"
+      },
+      {
+        "operation": "data.work-items.resolve",
+        "da": "DA-10",
+        "resource": "tasks",
+        "status": "bound",
+        "verdict": "compatible"
+      },
+      {
+        "operation": "data.work-items.detail",
+        "da": "DA-11",
+        "resource": "tasks",
+        "status": "bound",
+        "verdict": "compatible"
+      },
+      {
+        "operation": "data.directory.actors.list",
+        "da": "DA-12",
+        "resource": "agents",
+        "status": "bound",
+        "verdict": "compatible"
+      },
+      {
+        "operation": "data.directory.actors.get",
+        "da": "DA-13",
+        "resource": "agents",
+        "status": "bound",
+        "verdict": "compatible"
+      },
+      {
+        "operation": "data.directory.definition.get",
+        "da": "DA-14",
+        "resource": "agents",
+        "status": "bound",
+        "verdict": "compatible_with_declared_unknowns"
+      },
+      {
+        "operation": "data.directory.deployments.list",
+        "da": "DA-15",
+        "resource": "deployments",
+        "status": "bound",
+        "verdict": "compatible"
+      },
+      {
+        "operation": "data.directory.operations.get",
+        "da": "DA-16",
+        "resource": "deployments",
+        "status": "bound",
+        "verdict": "compatible_with_declared_unknowns"
+      },
+      {
+        "operation": "data.directory.exceptions.list",
+        "da": "DA-17",
+        "resource": "agents",
+        "status": "bound",
+        "verdict": "compatible_with_declared_unknowns"
+      },
+      {
+        "operation": "data.blockers.list",
+        "da": "DA-18",
+        "resource": "blockers",
+        "status": "bound",
+        "verdict": "compatible"
+      },
+      {
+        "operation": "data.blockers.resolve",
+        "da": "DA-19",
+        "resource": "blockers",
+        "status": "bound",
+        "verdict": "compatible"
+      },
+      {
+        "operation": "data.blockers.detail",
+        "da": "DA-20",
+        "resource": "blockers",
+        "status": "bound",
+        "verdict": "compatible_with_declared_unknowns"
+      },
+      {
+        "operation": "data.blockers.ownership",
+        "da": "DA-21",
+        "resource": "blockers",
+        "status": "bound",
+        "verdict": "compatible_with_declared_unknowns"
+      },
+      {
+        "operation": "data.blockers.resolution",
+        "da": "DA-22",
+        "resource": "blockers",
+        "status": "bound",
+        "verdict": "compatible_with_declared_unknowns"
+      },
+      {
+        "operation": "data.references.list",
+        "da": "DA-23",
+        "resource": "references",
+        "status": "bound",
+        "verdict": "compatible"
+      },
+      {
+        "operation": "data.references.detail",
+        "da": "DA-24",
+        "resource": "versions",
+        "status": "bound",
+        "verdict": "compatible"
+      },
+      {
+        "operation": "data.evidence.detail",
+        "da": "DA-25",
+        "resource": "evidence",
+        "status": "bound",
+        "verdict": "compatible_with_declared_unknowns"
+      },
+      {
+        "operation": "data.references.open",
+        "da": "DA-26",
+        "resource": "references",
+        "status": "bound",
+        "verdict": "compatible_with_declared_unknowns"
+      },
+      {
+        "operation": "data.recovery.read",
+        "da": "DA-27",
+        "resource": "projects",
+        "status": "bound",
+        "verdict": "compatible_with_declared_unknowns"
+      }
+    ],
+    "resolved": {
+      "R1": "Closed: limit/cursor stay adapter-side capabilities; the published contract still declares no request parameters for the list operations.",
+      "R2": "Closed: every one of the 27 operations has a reader path through oms.portal_i1_read.",
+      "R3": "Closed by Codex TEL: isolated PostgreSQL 16.16, UP/DOWN, readers, ACL and isolation smoke executed (checkpoint 430d2390f50881b88eb6ff38e9ef364e).",
+      "R4": "Closed: undeclared row fields are dropped at the projection boundary; each response is schema-validated.",
+      "R5": "Closed: the package is delivered and hashed; the function, signature and result contract are bound below."
+    },
+    "residuals": [
+      {
+        "id": "R6",
+        "severity": "medium",
+        "scope": "all list operations",
+        "detail": "oms.portal_i1_read orders by id ascending; portal.v1.1 declares updated_at_desc_id_asc. The adapter fetches the authorized set through the function and applies the published order and cursor, so the wire contract is honoured without changing the SQL.",
+        "action": "None for compatibility; a future SQL revision may return the published order directly."
+      },
+      {
+        "id": "R7",
+        "severity": "low",
+        "scope": "delivered package",
+        "detail": "The package's own evidence files record PostgreSQL BLOCKED/NOT RUN (captured 2026-12-08 on win32) while the checkpoint records the successful isolated run on 2026-12-09. The package bytes were not regenerated; the discrepancy is documentary.",
+        "action": "TEL regenerates the package evidence so the bytes and the checkpoint agree."
+      },
+      {
+        "id": "R8",
+        "severity": "medium",
+        "scope": "runtime",
+        "detail": "This clone has no PostgreSQL server, no reader role and no integration_binding row, so the adapter is proven against an in-process emulation of the function, not against a live database.",
+        "action": "Run the suite against the isolated cluster the checkpoint used before a production binding."
+      },
+      {
+        "id": "R9",
+        "severity": "medium",
+        "scope": "9 operations",
+        "detail": "DA-14, DA-16, DA-17, DA-20, DA-21, DA-22, DA-25, DA-26 and DA-27 keep explicitly UNKNOWN dimensions because the baseline does not carry the fact; the adapter returns those states instead of inventing values.",
+        "action": "Bind the missing sources (rubric, telemetry, history, action ledger, acceptance) when they exist."
+      }
+    ],
+    "legacy": {
+      "status": "superseded",
+      "adapter": "apps/sam-portal-data/src/sql-readers.mjs",
+      "tests": "apps/sam-portal-data/tests/t-sql-readers.test.mjs",
+      "report": "docs/data/da-03-sql-integration.md",
+      "source": "infra/vps/migrations/proposals/portal-v1/0004_portal_session_reads.sql",
+      "note": "The two portal_list_* readers of SQL-CP03 were proposal-only and are superseded by oms.portal_i1_read, which aborts if they exist. Kept for traceability, not bound by the adapter."
+    },
+    "adapter": "apps/sam-portal-data/src/i1-reader.mjs",
+    "tests": [
+      "apps/sam-portal-data/tests/u-i1-reader.test.mjs",
+      "apps/sam-portal-data/tests/t-sql-readers.test.mjs"
+    ],
+    "report": "docs/data/da-04-i1-integration.md",
+    "runtime": "NOT RUN in this clone — no PostgreSQL server, reader role or integration_binding; the isolated run is the TEL checkpoint"
+  }
+}

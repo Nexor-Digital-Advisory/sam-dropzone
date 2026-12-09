@@ -1,0 +1,2820 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:sam:portal:data:1",
+  "title": "SAM portal DATA contract v1",
+  "description": "Wire contract for the 27 DATA capabilities of I1. Additive to portal.v1; it does not amend the pinned contract.",
+  "x-sam": {
+    "contract_version": "portal-data.v1",
+    "status": "PROPOSED — requires TEL ratification before it becomes the execution baseline",
+    "stories": 27,
+    "acceptance_criteria": 306,
+    "surfaces": 19,
+    "operations": 27,
+    "portal_pin": {
+      "contract": "portal.v1",
+      "commit": "d5492fdef2ab563595fcfac0aea4eefdb22486c0",
+      "schema_sha256": "00ab8d0a7311becc9df20a207d11b7fa20ef50778d08d7923c6060760861a9ea"
+    },
+    "oms_baseline": {
+      "commit": "27b364be",
+      "schema": "reference/oms/baseline_schema.sql",
+      "sha256": "b1d593441bab3e30b5b8197bee5268fb51a0ae042c3a7ffe43d23adcabacddec"
+    },
+    "definitions": {
+      "owner": "DEF-01 — five explicit owner states, no derivation from executor or a null label",
+      "coverage": "DEF-02 — per-collection coverage; a definitive total requires complete coverage"
+    },
+    "authority": "This file is the only authority for DATA response shapes. A consumer must not define an independent copy.",
+    "errors": [
+      "invalid_query",
+      "invalid_document",
+      "identity_unverifiable",
+      "not_authorized",
+      "revoked",
+      "unavailable",
+      "not_found",
+      "conflict",
+      "invalid_reference"
+    ]
+  },
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "dateTime": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "fact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "state",
+        "value",
+        "reason",
+        "basis"
+      ],
+      "properties": {
+        "state": {
+          "enum": [
+            "confirmed",
+            "absent",
+            "unknown",
+            "unavailable",
+            "withheld"
+          ]
+        },
+        "value": true,
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "basis": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "owner": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "state",
+        "ref",
+        "label",
+        "label_authorized",
+        "evidence_ref",
+        "identity_proven",
+        "executor_used_as_owner"
+      ],
+      "properties": {
+        "state": {
+          "enum": [
+            "confirmed_named",
+            "confirmed_unnamed",
+            "absence_confirmed",
+            "unknown",
+            "unavailable"
+          ]
+        },
+        "ref": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "label": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "label_authorized": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "evidence_ref": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "identity_proven": {
+          "type": "boolean"
+        },
+        "executor_used_as_owner": {
+          "const": false
+        }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "state": {
+              "const": "confirmed_named"
+            },
+            "label": {
+              "type": "string",
+              "minLength": 1
+            },
+            "label_authorized": {
+              "const": true
+            },
+            "ref": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        {
+          "properties": {
+            "state": {
+              "const": "confirmed_unnamed"
+            },
+            "label": {
+              "const": null
+            },
+            "ref": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "properties": {
+            "state": {
+              "const": "absence_confirmed"
+            },
+            "evidence_ref": {
+              "type": "string",
+              "minLength": 1
+            },
+            "ref": {
+              "const": null
+            },
+            "label": {
+              "const": null
+            }
+          }
+        },
+        {
+          "properties": {
+            "state": {
+              "const": "unknown"
+            },
+            "ref": {
+              "const": null
+            },
+            "label": {
+              "const": null
+            }
+          }
+        },
+        {
+          "properties": {
+            "state": {
+              "const": "unavailable"
+            },
+            "ref": {
+              "const": null
+            },
+            "label": {
+              "const": null
+            }
+          }
+        }
+      ]
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "total",
+        "basis"
+      ],
+      "properties": {
+        "total": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "basis": {
+          "enum": [
+            "scoped_rows",
+            "accredited_total",
+            "unknown",
+            "unavailable"
+          ]
+        }
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "coverage"
+      ],
+      "properties": {
+        "coverage": {
+          "enum": [
+            "complete",
+            "partial",
+            "unknown",
+            "unavailable"
+          ]
+        },
+        "complete": {
+          "type": "boolean"
+        },
+        "partial": {
+          "type": "boolean"
+        },
+        "total": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      }
+    },
+    "pagination": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "limit",
+        "returned",
+        "has_more",
+        "next_cursor",
+        "order"
+      ],
+      "properties": {
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200
+        },
+        "returned": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "has_more": {
+          "type": "boolean"
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "order": {
+          "const": "updated_at_desc_id_asc"
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "source"
+      ],
+      "properties": {
+        "source": {
+          "type": "string",
+          "minLength": 1
+        },
+        "observed_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "workspace_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "error": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "reason",
+        "message"
+      ],
+      "properties": {
+        "code": {
+          "enum": [
+            "invalid_query",
+            "invalid_document",
+            "identity_unverifiable",
+            "not_authorized",
+            "revoked",
+            "unavailable",
+            "not_found",
+            "conflict",
+            "invalid_reference"
+          ]
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-z0-9_-]{1,64}$"
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "code",
+        "name",
+        "status",
+        "priority",
+        "owner",
+        "updated_at"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "type": "string",
+          "minLength": 1
+        },
+        "priority": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "owner": {
+          "$ref": "#/$defs/owner"
+        },
+        "updated_at": {
+          "$ref": "#/$defs/dateTime"
+        }
+      }
+    },
+    "workItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "code",
+        "title",
+        "status",
+        "priority",
+        "work_type",
+        "owner",
+        "project_id",
+        "updated_at"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "code": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "type": "string",
+          "minLength": 1
+        },
+        "priority": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "work_type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "owner": {
+          "$ref": "#/$defs/owner"
+        },
+        "project_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "updated_at": {
+          "$ref": "#/$defs/dateTime"
+        }
+      }
+    },
+    "blocker": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title",
+        "blocker_type",
+        "status",
+        "owner",
+        "work_item_id",
+        "project_id",
+        "opened_at"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "blocker_type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "type": "string",
+          "minLength": 1
+        },
+        "owner": {
+          "$ref": "#/$defs/owner"
+        },
+        "work_item_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "project_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "opened_at": {
+          "$ref": "#/$defs/dateTime"
+        }
+      }
+    },
+    "actor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "principal_id",
+        "agent_profile_id",
+        "name",
+        "definition",
+        "deployment_count"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "human",
+            "agent",
+            "service",
+            "unknown"
+          ]
+        },
+        "principal_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "agent_profile_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "$ref": "#/$defs/fact"
+        },
+        "definition": {
+          "$ref": "#/$defs/fact"
+        },
+        "deployment_count": {
+          "$ref": "#/$defs/fact"
+        }
+      }
+    },
+    "deployment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "agent_profile_id",
+        "deployment_code",
+        "status",
+        "observed_at",
+        "freshness"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "agent_profile_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "deployment_code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "$ref": "#/$defs/fact"
+        },
+        "observed_at": {
+          "$ref": "#/$defs/fact"
+        },
+        "freshness": {
+          "type": "object"
+        }
+      }
+    },
+    "exception": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "subject_type",
+        "subject_id",
+        "detail",
+        "survivor",
+        "merged"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "type": "string",
+          "minLength": 1
+        },
+        "subject_type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "subject_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "detail": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "survivor": {
+          "const": null
+        },
+        "merged": {
+          "const": false
+        }
+      }
+    },
+    "event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "event_type",
+        "occurred_at",
+        "attribution",
+        "payload",
+        "minimised"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "event_type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "occurred_at": {
+          "$ref": "#/$defs/dateTime"
+        },
+        "attribution": {
+          "$ref": "#/$defs/fact"
+        },
+        "payload": {
+          "$ref": "#/$defs/fact"
+        },
+        "minimised": {
+          "const": true
+        }
+      }
+    },
+    "reference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title",
+        "document_type",
+        "external_system",
+        "canonical_url",
+        "status"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "title": {
+          "$ref": "#/$defs/fact"
+        },
+        "document_type": {
+          "$ref": "#/$defs/fact"
+        },
+        "external_system": {
+          "$ref": "#/$defs/fact"
+        },
+        "canonical_url": {
+          "$ref": "#/$defs/fact"
+        },
+        "status": {
+          "$ref": "#/$defs/fact"
+        }
+      }
+    },
+    "version": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "version_label",
+        "approved",
+        "captured_at",
+        "content_hash"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "version_label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "approved": {
+          "$ref": "#/$defs/fact"
+        },
+        "captured_at": {
+          "$ref": "#/$defs/fact"
+        },
+        "content_hash": {
+          "$ref": "#/$defs/fact"
+        }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "evidence_type",
+        "relation"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "evidence_type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "relation": {
+          "$ref": "#/$defs/fact"
+        }
+      }
+    },
+    "response_data_identity_principal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_version",
+        "operation",
+        "resource",
+        "state",
+        "generated_at",
+        "authority",
+        "provenance",
+        "warnings"
+      ],
+      "properties": {
+        "contract_version": {
+          "const": "portal-data.v1"
+        },
+        "operation": {
+          "const": "data.identity.principal"
+        },
+        "resource": {
+          "type": "string",
+          "minLength": 1
+        },
+        "state": {
+          "enum": [
+            "confirmed",
+            "absent",
+            "unknown",
+            "unavailable",
+            "withheld",
+            "authorized",
+            "denied",
+            "granted",
+            "refreshed",
+            "unchanged",
+            "revoked",
+            "scope_changed"
+          ]
+        },
+        "generated_at": {
+          "$ref": "#/$defs/dateTime"
+        },
+        "authority": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "items": {
+          "type": "array"
+        },
+        "data": {
+          "type": "object",
+          "required": [
+            "principal_id",
+            "actor_kind",
+            "authorization"
+          ]
+        },
+        "counts": {
+          "$ref": "#/$defs/counts"
+        },
+        "coverage": {
+          "$ref": "#/$defs/coverage"
+        },
+        "pagination": {
+          "$ref": "#/$defs/pagination"
+        }
+      }
+    },
+    "response_data_authorization_scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_version",
+        "operation",
+        "resource",
+        "state",
+        "generated_at",
+        "authority",
+        "provenance",
+        "warnings"
+      ],
+      "properties": {
+        "contract_version": {
+          "const": "portal-data.v1"
+        },
+        "operation": {
+          "const": "data.authorization.scope"
+        },
+        "resource": {
+          "type": "string",
+          "minLength": 1
+        },
+        "state": {
+          "enum": [
+            "confirmed",
+            "absent",
+            "unknown",
+            "unavailable",
+            "withheld",
+            "authorized",
+            "denied",
+            "granted",
+            "refreshed",
+            "unchanged",
+            "revoked",
+            "scope_changed"
+          ]
+        },
+        "generated_at": {
+          "$ref": "#/$defs/dateTime"
+        },
+        "authority": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "items": {
+          "type": "array"
+        },
+        "data": {
+          "type": "object",
+          "required": [
+            "granted",
+            "allowed",
+            "excluded"
+          ]
+        },
+        "counts": {
+          "$ref": "#/$defs/counts"
+        },
+        "coverage": {
+          "$ref": "#/$defs/coverage"
+        },
+        "pagination": {
+          "$ref": "#/$defs/pagination"
+        }
+      }
+    },
+    "response_data_authorization_revocation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_version",
+        "operation",
+        "resource",
+        "state",
+        "generated_at",
+        "authority",
+        "provenance",
+        "warnings"
+      ],
+      "properties": {
+        "contract_version": {
+          "const": "portal-data.v1"
+        },
+        "operation": {
+          "const": "data.authorization.revocation"
+        },
+        "resource": {
+          "type": "string",
+          "minLength": 1
+        },
+        "state": {
+          "enum": [
+            "confirmed",
+            "absent",
+            "unknown",
+            "unavailable",
+            "withheld",
+            "authorized",
+            "denied",
+            "granted",
+            "refreshed",
+            "unchanged",
+            "revoked",
+            "scope_changed"
+          ]
+        },
+        "generated_at": {
+          "$ref": "#/$defs/dateTime"
+        },
+        "authority": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "items": {
+          "type": "array"
+        },
+        "data": {
+          "type": "object",
+          "required": [
+            "granted"
+          ]
+        },
+        "counts": {
+          "$ref": "#/$defs/counts"
+        },
+        "coverage": {
+          "$ref": "#/$defs/coverage"
+        },
+        "pagination": {
+          "$ref": "#/$defs/pagination"
+        }
+      }
+    },
+    "response_data_informational_states": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_version",
+        "operation",
+        "resource",
+        "state",
+        "generated_at",
+        "authority",
+        "provenance",
+        "warnings"
+      ],
+      "properties": {
+        "contract_version": {
+          "const": "portal-data.v1"
+        },
+        "operation": {
+          "const": "data.informational.states"
+        },
+        "resource": {
+          "type": "string",
+          "minLength": 1
+        },
+        "state": {
+          "enum": [
+            "confirmed",
+            "absent",
+            "unknown",
+            "unavailable",
+            "withheld",
+            "authorized",
+            "denied",
+            "granted",
+            "refreshed",
+            "unchanged",
+            "revoked",
+            "scope_changed"
+          ]
+        },
+        "generated_at": {
+          "$ref": "#/$defs/dateTime"
+        },
+        "authority": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "items": {
+          "type": "array"
+        },
+        "data": {
+          "type": "object",
+          "required": [
+            "vocabulary",
+            "examples"
+          ]
+        },
+        "counts": {
+          "$ref": "#/$defs/counts"
+        },
+        "coverage": {
+          "$ref": "#/$defs/coverage"
+        },
+        "pagination": {
+          "$ref": "#/$defs/pagination"
+        }
+      }
+    },
+    "response_data_traceability_events": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_version",
+        "operation",
+        "resource",
+        "state",
+        "generated_at",
+        "authority",
+        "provenance",
+        "warnings"
+      ],
+      "properties": {
+        "contract_version": {
+          "const": "portal-data.v1"
+        },
+        "operation": {
+          "const": "data.traceability.events"
+        },
+        "resource": {
+          "type": "string",
+          "minLength": 1
+        },
+        "state": {
+          "enum": [
+            "confirmed",
+            "absent",
+            "unknown",
+            "unavailable",
+            "withheld",
+            "authorized",
+            "denied",
+            "granted",
+            "refreshed",
+            "unchanged",
+            "revoked",
+            "scope_changed"
+          ]
+        },
+        "generated_at": {
+          "$ref": "#/$defs/dateTime"
+        },
+        "authority": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/event"
+          }
+        },
+        "data": {
+          "type": "object"
+        },
+        "counts": {
+          "$ref": "#/$defs/counts"
+        },
+        "coverage": {
+          "$ref": "#/$defs/coverage"
+        },
+        "pagination": {
+          "$ref": "#/$defs/pagination"
+        }
+      }
+    },
+    "response_data_directory_actors_list": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_version",
+        "operation",
+        "resource",
+        "state",
+        "generated_at",
+        "authority",
+        "provenance",
+        "warnings"
+      ],
+      "properties": {
+        "contract_version": {
+          "const": "portal-data.v1"
+        },
+        "operation": {
+          "const": "data.directory.actors.list"
+        },
+        "resource": {
+          "type": "string",
+          "minLength": 1
+        },
+        "state": {
+          "enum": [
+            "confirmed",
+            "absent",
+            "unknown",
+            "unavailable",
+            "withheld",
+            "authorized",
+            "denied",
+            "granted",
+            "refreshed",
+            "unchanged",
+            "revoked",
+            "scope_changed"
+          ]
+        },
+        "generated_at": {
+          "$ref": "#/$defs/dateTime"
+        },
+        "authority": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/actor"
+          }
+        },
+        "data": {
+          "type": "object"
+        },
+        "counts": {
+          "$ref": "#/$defs/counts"
+        },
+        "coverage": {
+          "$ref": "#/$defs/coverage"
+        },
+        "pagination": {
+          "$ref": "#/$defs/pagination"
+        }
+      }
+    },
+    "response_data_directory_actors_get": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_version",
+        "operation",
+        "resource",
+        "state",
+        "generated_at",
+        "authority",
+        "provenance",
+        "warnings"
+      ],
+      "properties": {
+        "contract_version": {
+          "const": "portal-data.v1"
+        },
+        "operation": {
+          "const": "data.directory.actors.get"
+        },
+        "resource": {
+          "type": "string",
+          "minLength": 1
+        },
+        "state": {
+          "enum": [
+            "confirmed",
+            "absent",
+            "unknown",
+            "unavailable",
+            "withheld",
+            "authorized",
+            "denied",
+            "granted",
+            "refreshed",
+            "unchanged",
+            "revoked",
+            "scope_changed"
+          ]
+        },
+        "generated_at": {
+          "$ref": "#/$defs/dateTime"
+        },
+        "authority": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "items": {
+          "type": "array"
+        },
+        "data": {
+          "type": "object",
+          "required": [
+            "matched_by",
+            "actor"
+          ]
+        },
+        "counts": {
+          "$ref": "#/$defs/counts"
+        },
+        "coverage": {
+          "$ref": "#/$defs/coverage"
+        },
+        "pagination": {
+          "$ref": "#/$defs/pagination"
+        }
+      }
+    },
+    "response_data_directory_definition_get": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_version",
+        "operation",
+        "resource",
+        "state",
+        "generated_at",
+        "authority",
+        "provenance",
+        "warnings"
+      ],
+      "properties": {
+        "contract_version": {
+          "const": "portal-data.v1"
+        },
+        "operation": {
+          "const": "data.directory.definition.get"
+        },
+        "resource": {
+          "type": "string",
+          "minLength": 1
+        },
+        "state": {
+          "enum": [
+            "confirmed",
+            "absent",
+            "unknown",
+            "unavailable",
+            "withheld",
+            "authorized",
+            "denied",
+            "granted",
+            "refreshed",
+            "unchanged",
+            "revoked",
+            "scope_changed"
+          ]
+        },
+        "generated_at": {
+          "$ref": "#/$defs/dateTime"
+        },
+        "authority": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "items": {
+          "type": "array"
+        },
+        "data": {
+          "type": "object",
+          "required": [
+            "definition"
+          ]
+        },
+        "counts": {
+          "$ref": "#/$defs/counts"
+        },
+        "coverage": {
+          "$ref": "#/$defs/coverage"
+        },
+        "pagination": {
+          "$ref": "#/$defs/pagination"
+        }
+      }
+    },
+    "response_data_directory_deployments_list": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_version",
+        "operation",
+        "resource",
+        "state",
+        "generated_at",
+        "authority",
+        "provenance",
+        "warnings"
+      ],
+      "properties": {
+        "contract_version": {
+          "const": "portal-data.v1"
+        },
+        "operation": {
+          "const": "data.directory.deployments.list"
+        },
+        "resource": {
+          "type": "string",
+          "minLength": 1
+        },
+        "state": {
+          "enum": [
+            "confirmed",
+            "absent",
+            "unknown",
+            "unavailable",
+            "withheld",
+            "authorized",
+            "denied",
+            "granted",
+            "refreshed",
+            "unchanged",
+            "revoked",
+            "scope_changed"
+          ]
+        },
+        "generated_at": {
+          "$ref": "#/$defs/dateTime"
+        },
+        "authority": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/deployment"
+          }
+        },
+        "data": {
+          "type": "object"
+        },
+        "counts": {
+          "$ref": "#/$defs/counts"
+        },
+        "coverage": {
+          "$ref": "#/$defs/coverage"
+        },
+        "pagination": {
+          "$ref": "#/$defs/pagination"
+        }
+      }
+    },
+    "response_data_directory_operations_get": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_version",
+        "operation",
+        "resource",
+        "state",
+        "generated_at",
+        "authority",
+        "provenance",
+        "warnings"
+      ],
+      "properties": {
+        "contract_version": {
+          "const": "portal-data.v1"
+        },
+        "operation": {
+          "const": "data.directory.operations.get"
+        },
+        "resource": {
+          "type": "string",
+          "minLength": 1
+        },
+        "state": {
+          "enum": [
+            "confirmed",
+            "absent",
+            "unknown",
+            "unavailable",
+            "withheld",
+            "authorized",
+            "denied",
+            "granted",
+            "refreshed",
+            "unchanged",
+            "revoked",
+            "scope_changed"
+          ]
+        },
+        "generated_at": {
+          "$ref": "#/$defs/dateTime"
+        },
+        "authority": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "items": {
+          "type": "array"
+        },
+        "data": {
+          "type": "object",
+          "required": [
+            "dimensions"
+          ]
+        },
+        "counts": {
+          "$ref": "#/$defs/counts"
+        },
+        "coverage": {
+          "$ref": "#/$defs/coverage"
+        },
+        "pagination": {
+          "$ref": "#/$defs/pagination"
+        }
+      }
+    },
+    "response_data_directory_exceptions_list": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_version",
+        "operation",
+        "resource",
+        "state",
+        "generated_at",
+        "authority",
+        "provenance",
+        "warnings"
+      ],
+      "properties": {
+        "contract_version": {
+          "const": "portal-data.v1"
+        },
+        "operation": {
+          "const": "data.directory.exceptions.list"
+        },
+        "resource": {
+          "type": "string",
+          "minLength": 1
+        },
+        "state": {
+          "enum": [
+            "confirmed",
+            "absent",
+            "unknown",
+            "unavailable",
+            "withheld",
+            "authorized",
+            "denied",
+            "granted",
+            "refreshed",
+            "unchanged",
+            "revoked",
+            "scope_changed"
+          ]
+        },
+        "generated_at": {
+          "$ref": "#/$defs/dateTime"
+        },
+        "authority": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/exception"
+          }
+        },
+        "data": {
+          "type": "object"
+        },
+        "counts": {
+          "$ref": "#/$defs/counts"
+        },
+        "coverage": {
+          "$ref": "#/$defs/coverage"
+        },
+        "pagination": {
+          "$ref": "#/$defs/pagination"
+        }
+      }
+    },
+    "response_data_projects_list": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_version",
+        "operation",
+        "resource",
+        "state",
+        "generated_at",
+        "authority",
+        "provenance",
+        "warnings"
+      ],
+      "properties": {
+        "contract_version": {
+          "const": "portal-data.v1"
+        },
+        "operation": {
+          "const": "data.projects.list"
+        },
+        "resource": {
+          "type": "string",
+          "minLength": 1
+        },
+        "state": {
+          "enum": [
+            "confirmed",
+            "absent",
+            "unknown",
+            "unavailable",
+            "withheld",
+            "authorized",
+            "denied",
+            "granted",
+            "refreshed",
+            "unchanged",
+            "revoked",
+            "scope_changed"
+          ]
+        },
+        "generated_at": {
+          "$ref": "#/$defs/dateTime"
+        },
+        "authority": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/project"
+          }
+        },
+        "data": {
+          "type": "object"
+        },
+        "counts": {
+          "$ref": "#/$defs/counts"
+        },
+        "coverage": {
+          "$ref": "#/$defs/coverage"
+        },
+        "pagination": {
+          "$ref": "#/$defs/pagination"
+        }
+      }
+    },
+    "response_data_projects_resolve": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_version",
+        "operation",
+        "resource",
+        "state",
+        "generated_at",
+        "authority",
+        "provenance",
+        "warnings"
+      ],
+      "properties": {
+        "contract_version": {
+          "const": "portal-data.v1"
+        },
+        "operation": {
+          "const": "data.projects.resolve"
+        },
+        "resource": {
+          "type": "string",
+          "minLength": 1
+        },
+        "state": {
+          "enum": [
+            "confirmed",
+            "absent",
+            "unknown",
+            "unavailable",
+            "withheld",
+            "authorized",
+            "denied",
+            "granted",
+            "refreshed",
+            "unchanged",
+            "revoked",
+            "scope_changed"
+          ]
+        },
+        "generated_at": {
+          "$ref": "#/$defs/dateTime"
+        },
+        "authority": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "items": {
+          "type": "array"
+        },
+        "data": {
+          "type": "object",
+          "required": [
+            "matched_by",
+            "project"
+          ]
+        },
+        "counts": {
+          "$ref": "#/$defs/counts"
+        },
+        "coverage": {
+          "$ref": "#/$defs/coverage"
+        },
+        "pagination": {
+          "$ref": "#/$defs/pagination"
+        }
+      }
+    },
+    "response_data_projects_detail": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_version",
+        "operation",
+        "resource",
+        "state",
+        "generated_at",
+        "authority",
+        "provenance",
+        "warnings"
+      ],
+      "properties": {
+        "contract_version": {
+          "const": "portal-data.v1"
+        },
+        "operation": {
+          "const": "data.projects.detail"
+        },
+        "resource": {
+          "type": "string",
+          "minLength": 1
+        },
+        "state": {
+          "enum": [
+            "confirmed",
+            "absent",
+            "unknown",
+            "unavailable",
+            "withheld",
+            "authorized",
+            "denied",
+            "granted",
+            "refreshed",
+            "unchanged",
+            "revoked",
+            "scope_changed"
+          ]
+        },
+        "generated_at": {
+          "$ref": "#/$defs/dateTime"
+        },
+        "authority": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "items": {
+          "type": "array"
+        },
+        "data": {
+          "type": "object",
+          "required": [
+            "project",
+            "relations"
+          ]
+        },
+        "counts": {
+          "$ref": "#/$defs/counts"
+        },
+        "coverage": {
+          "$ref": "#/$defs/coverage"
+        },
+        "pagination": {
+          "$ref": "#/$defs/pagination"
+        }
+      }
+    },
+    "response_data_work_items_list": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_version",
+        "operation",
+        "resource",
+        "state",
+        "generated_at",
+        "authority",
+        "provenance",
+        "warnings"
+      ],
+      "properties": {
+        "contract_version": {
+          "const": "portal-data.v1"
+        },
+        "operation": {
+          "const": "data.work-items.list"
+        },
+        "resource": {
+          "type": "string",
+          "minLength": 1
+        },
+        "state": {
+          "enum": [
+            "confirmed",
+            "absent",
+            "unknown",
+            "unavailable",
+            "withheld",
+            "authorized",
+            "denied",
+            "granted",
+            "refreshed",
+            "unchanged",
+            "revoked",
+            "scope_changed"
+          ]
+        },
+        "generated_at": {
+          "$ref": "#/$defs/dateTime"
+        },
+        "authority": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/workItem"
+          }
+        },
+        "data": {
+          "type": "object"
+        },
+        "counts": {
+          "$ref": "#/$defs/counts"
+        },
+        "coverage": {
+          "$ref": "#/$defs/coverage"
+        },
+        "pagination": {
+          "$ref": "#/$defs/pagination"
+        }
+      }
+    },
+    "response_data_work_items_resolve": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_version",
+        "operation",
+        "resource",
+        "state",
+        "generated_at",
+        "authority",
+        "provenance",
+        "warnings"
+      ],
+      "properties": {
+        "contract_version": {
+          "const": "portal-data.v1"
+        },
+        "operation": {
+          "const": "data.work-items.resolve"
+        },
+        "resource": {
+          "type": "string",
+          "minLength": 1
+        },
+        "state": {
+          "enum": [
+            "confirmed",
+            "absent",
+            "unknown",
+            "unavailable",
+            "withheld",
+            "authorized",
+            "denied",
+            "granted",
+            "refreshed",
+            "unchanged",
+            "revoked",
+            "scope_changed"
+          ]
+        },
+        "generated_at": {
+          "$ref": "#/$defs/dateTime"
+        },
+        "authority": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "items": {
+          "type": "array"
+        },
+        "data": {
+          "type": "object",
+          "required": [
+            "matched_by",
+            "work_item"
+          ]
+        },
+        "counts": {
+          "$ref": "#/$defs/counts"
+        },
+        "coverage": {
+          "$ref": "#/$defs/coverage"
+        },
+        "pagination": {
+          "$ref": "#/$defs/pagination"
+        }
+      }
+    },
+    "response_data_work_items_detail": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_version",
+        "operation",
+        "resource",
+        "state",
+        "generated_at",
+        "authority",
+        "provenance",
+        "warnings"
+      ],
+      "properties": {
+        "contract_version": {
+          "const": "portal-data.v1"
+        },
+        "operation": {
+          "const": "data.work-items.detail"
+        },
+        "resource": {
+          "type": "string",
+          "minLength": 1
+        },
+        "state": {
+          "enum": [
+            "confirmed",
+            "absent",
+            "unknown",
+            "unavailable",
+            "withheld",
+            "authorized",
+            "denied",
+            "granted",
+            "refreshed",
+            "unchanged",
+            "revoked",
+            "scope_changed"
+          ]
+        },
+        "generated_at": {
+          "$ref": "#/$defs/dateTime"
+        },
+        "authority": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "items": {
+          "type": "array"
+        },
+        "data": {
+          "type": "object",
+          "required": [
+            "work_item",
+            "dimensions"
+          ]
+        },
+        "counts": {
+          "$ref": "#/$defs/counts"
+        },
+        "coverage": {
+          "$ref": "#/$defs/coverage"
+        },
+        "pagination": {
+          "$ref": "#/$defs/pagination"
+        }
+      }
+    },
+    "response_data_blockers_list": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_version",
+        "operation",
+        "resource",
+        "state",
+        "generated_at",
+        "authority",
+        "provenance",
+        "warnings"
+      ],
+      "properties": {
+        "contract_version": {
+          "const": "portal-data.v1"
+        },
+        "operation": {
+          "const": "data.blockers.list"
+        },
+        "resource": {
+          "type": "string",
+          "minLength": 1
+        },
+        "state": {
+          "enum": [
+            "confirmed",
+            "absent",
+            "unknown",
+            "unavailable",
+            "withheld",
+            "authorized",
+            "denied",
+            "granted",
+            "refreshed",
+            "unchanged",
+            "revoked",
+            "scope_changed"
+          ]
+        },
+        "generated_at": {
+          "$ref": "#/$defs/dateTime"
+        },
+        "authority": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/blocker"
+          }
+        },
+        "data": {
+          "type": "object"
+        },
+        "counts": {
+          "$ref": "#/$defs/counts"
+        },
+        "coverage": {
+          "$ref": "#/$defs/coverage"
+        },
+        "pagination": {
+          "$ref": "#/$defs/pagination"
+        }
+      }
+    },
+    "response_data_blockers_resolve": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_version",
+        "operation",
+        "resource",
+        "state",
+        "generated_at",
+        "authority",
+        "provenance",
+        "warnings"
+      ],
+      "properties": {
+        "contract_version": {
+          "const": "portal-data.v1"
+        },
+        "operation": {
+          "const": "data.blockers.resolve"
+        },
+        "resource": {
+          "type": "string",
+          "minLength": 1
+        },
+        "state": {
+          "enum": [
+            "confirmed",
+            "absent",
+            "unknown",
+            "unavailable",
+            "withheld",
+            "authorized",
+            "denied",
+            "granted",
+            "refreshed",
+            "unchanged",
+            "revoked",
+            "scope_changed"
+          ]
+        },
+        "generated_at": {
+          "$ref": "#/$defs/dateTime"
+        },
+        "authority": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "items": {
+          "type": "array"
+        },
+        "data": {
+          "type": "object",
+          "required": [
+            "matched_by",
+            "blocker"
+          ]
+        },
+        "counts": {
+          "$ref": "#/$defs/counts"
+        },
+        "coverage": {
+          "$ref": "#/$defs/coverage"
+        },
+        "pagination": {
+          "$ref": "#/$defs/pagination"
+        }
+      }
+    },
+    "response_data_blockers_detail": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_version",
+        "operation",
+        "resource",
+        "state",
+        "generated_at",
+        "authority",
+        "provenance",
+        "warnings"
+      ],
+      "properties": {
+        "contract_version": {
+          "const": "portal-data.v1"
+        },
+        "operation": {
+          "const": "data.blockers.detail"
+        },
+        "resource": {
+          "type": "string",
+          "minLength": 1
+        },
+        "state": {
+          "enum": [
+            "confirmed",
+            "absent",
+            "unknown",
+            "unavailable",
+            "withheld",
+            "authorized",
+            "denied",
+            "granted",
+            "refreshed",
+            "unchanged",
+            "revoked",
+            "scope_changed"
+          ]
+        },
+        "generated_at": {
+          "$ref": "#/$defs/dateTime"
+        },
+        "authority": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "items": {
+          "type": "array"
+        },
+        "data": {
+          "type": "object",
+          "required": [
+            "blocker",
+            "reason",
+            "impact"
+          ]
+        },
+        "counts": {
+          "$ref": "#/$defs/counts"
+        },
+        "coverage": {
+          "$ref": "#/$defs/coverage"
+        },
+        "pagination": {
+          "$ref": "#/$defs/pagination"
+        }
+      }
+    },
+    "response_data_blockers_ownership": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_version",
+        "operation",
+        "resource",
+        "state",
+        "generated_at",
+        "authority",
+        "provenance",
+        "warnings"
+      ],
+      "properties": {
+        "contract_version": {
+          "const": "portal-data.v1"
+        },
+        "operation": {
+          "const": "data.blockers.ownership"
+        },
+        "resource": {
+          "type": "string",
+          "minLength": 1
+        },
+        "state": {
+          "enum": [
+            "confirmed",
+            "absent",
+            "unknown",
+            "unavailable",
+            "withheld",
+            "authorized",
+            "denied",
+            "granted",
+            "refreshed",
+            "unchanged",
+            "revoked",
+            "scope_changed"
+          ]
+        },
+        "generated_at": {
+          "$ref": "#/$defs/dateTime"
+        },
+        "authority": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "items": {
+          "type": "array"
+        },
+        "data": {
+          "type": "object",
+          "required": [
+            "owner",
+            "actions"
+          ]
+        },
+        "counts": {
+          "$ref": "#/$defs/counts"
+        },
+        "coverage": {
+          "$ref": "#/$defs/coverage"
+        },
+        "pagination": {
+          "$ref": "#/$defs/pagination"
+        }
+      }
+    },
+    "response_data_blockers_resolution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_version",
+        "operation",
+        "resource",
+        "state",
+        "generated_at",
+        "authority",
+        "provenance",
+        "warnings"
+      ],
+      "properties": {
+        "contract_version": {
+          "const": "portal-data.v1"
+        },
+        "operation": {
+          "const": "data.blockers.resolution"
+        },
+        "resource": {
+          "type": "string",
+          "minLength": 1
+        },
+        "state": {
+          "enum": [
+            "confirmed",
+            "absent",
+            "unknown",
+            "unavailable",
+            "withheld",
+            "authorized",
+            "denied",
+            "granted",
+            "refreshed",
+            "unchanged",
+            "revoked",
+            "scope_changed"
+          ]
+        },
+        "generated_at": {
+          "$ref": "#/$defs/dateTime"
+        },
+        "authority": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "items": {
+          "type": "array"
+        },
+        "data": {
+          "type": "object",
+          "required": [
+            "action",
+            "result",
+            "closure"
+          ]
+        },
+        "counts": {
+          "$ref": "#/$defs/counts"
+        },
+        "coverage": {
+          "$ref": "#/$defs/coverage"
+        },
+        "pagination": {
+          "$ref": "#/$defs/pagination"
+        }
+      }
+    },
+    "response_data_references_list": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_version",
+        "operation",
+        "resource",
+        "state",
+        "generated_at",
+        "authority",
+        "provenance",
+        "warnings"
+      ],
+      "properties": {
+        "contract_version": {
+          "const": "portal-data.v1"
+        },
+        "operation": {
+          "const": "data.references.list"
+        },
+        "resource": {
+          "type": "string",
+          "minLength": 1
+        },
+        "state": {
+          "enum": [
+            "confirmed",
+            "absent",
+            "unknown",
+            "unavailable",
+            "withheld",
+            "authorized",
+            "denied",
+            "granted",
+            "refreshed",
+            "unchanged",
+            "revoked",
+            "scope_changed"
+          ]
+        },
+        "generated_at": {
+          "$ref": "#/$defs/dateTime"
+        },
+        "authority": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/reference"
+          }
+        },
+        "data": {
+          "type": "object"
+        },
+        "counts": {
+          "$ref": "#/$defs/counts"
+        },
+        "coverage": {
+          "$ref": "#/$defs/coverage"
+        },
+        "pagination": {
+          "$ref": "#/$defs/pagination"
+        }
+      }
+    },
+    "response_data_references_detail": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_version",
+        "operation",
+        "resource",
+        "state",
+        "generated_at",
+        "authority",
+        "provenance",
+        "warnings"
+      ],
+      "properties": {
+        "contract_version": {
+          "const": "portal-data.v1"
+        },
+        "operation": {
+          "const": "data.references.detail"
+        },
+        "resource": {
+          "type": "string",
+          "minLength": 1
+        },
+        "state": {
+          "enum": [
+            "confirmed",
+            "absent",
+            "unknown",
+            "unavailable",
+            "withheld",
+            "authorized",
+            "denied",
+            "granted",
+            "refreshed",
+            "unchanged",
+            "revoked",
+            "scope_changed"
+          ]
+        },
+        "generated_at": {
+          "$ref": "#/$defs/dateTime"
+        },
+        "authority": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "items": {
+          "type": "array"
+        },
+        "data": {
+          "type": "object",
+          "required": [
+            "document",
+            "current",
+            "approved",
+            "vigent"
+          ]
+        },
+        "counts": {
+          "$ref": "#/$defs/counts"
+        },
+        "coverage": {
+          "$ref": "#/$defs/coverage"
+        },
+        "pagination": {
+          "$ref": "#/$defs/pagination"
+        }
+      }
+    },
+    "response_data_evidence_detail": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_version",
+        "operation",
+        "resource",
+        "state",
+        "generated_at",
+        "authority",
+        "provenance",
+        "warnings"
+      ],
+      "properties": {
+        "contract_version": {
+          "const": "portal-data.v1"
+        },
+        "operation": {
+          "const": "data.evidence.detail"
+        },
+        "resource": {
+          "type": "string",
+          "minLength": 1
+        },
+        "state": {
+          "enum": [
+            "confirmed",
+            "absent",
+            "unknown",
+            "unavailable",
+            "withheld",
+            "authorized",
+            "denied",
+            "granted",
+            "refreshed",
+            "unchanged",
+            "revoked",
+            "scope_changed"
+          ]
+        },
+        "generated_at": {
+          "$ref": "#/$defs/dateTime"
+        },
+        "authority": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "items": {
+          "type": "array"
+        },
+        "data": {
+          "type": "object",
+          "required": [
+            "dimensions"
+          ]
+        },
+        "counts": {
+          "$ref": "#/$defs/counts"
+        },
+        "coverage": {
+          "$ref": "#/$defs/coverage"
+        },
+        "pagination": {
+          "$ref": "#/$defs/pagination"
+        }
+      }
+    },
+    "response_data_references_open": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_version",
+        "operation",
+        "resource",
+        "state",
+        "generated_at",
+        "authority",
+        "provenance",
+        "warnings"
+      ],
+      "properties": {
+        "contract_version": {
+          "const": "portal-data.v1"
+        },
+        "operation": {
+          "const": "data.references.open"
+        },
+        "resource": {
+          "type": "string",
+          "minLength": 1
+        },
+        "state": {
+          "enum": [
+            "confirmed",
+            "absent",
+            "unknown",
+            "unavailable",
+            "withheld",
+            "authorized",
+            "denied",
+            "granted",
+            "refreshed",
+            "unchanged",
+            "revoked",
+            "scope_changed"
+          ]
+        },
+        "generated_at": {
+          "$ref": "#/$defs/dateTime"
+        },
+        "authority": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "items": {
+          "type": "array"
+        },
+        "data": {
+          "type": "object",
+          "required": [
+            "state",
+            "href",
+            "cached"
+          ]
+        },
+        "counts": {
+          "$ref": "#/$defs/counts"
+        },
+        "coverage": {
+          "$ref": "#/$defs/coverage"
+        },
+        "pagination": {
+          "$ref": "#/$defs/pagination"
+        }
+      }
+    },
+    "response_data_recovery_read": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_version",
+        "operation",
+        "resource",
+        "state",
+        "generated_at",
+        "authority",
+        "provenance",
+        "warnings"
+      ],
+      "properties": {
+        "contract_version": {
+          "const": "portal-data.v1"
+        },
+        "operation": {
+          "const": "data.recovery.read"
+        },
+        "resource": {
+          "type": "string",
+          "minLength": 1
+        },
+        "state": {
+          "enum": [
+            "confirmed",
+            "absent",
+            "unknown",
+            "unavailable",
+            "withheld",
+            "authorized",
+            "denied",
+            "granted",
+            "refreshed",
+            "unchanged",
+            "revoked",
+            "scope_changed"
+          ]
+        },
+        "generated_at": {
+          "$ref": "#/$defs/dateTime"
+        },
+        "authority": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "items": {
+          "type": "array"
+        },
+        "data": {
+          "type": "object",
+          "required": [
+            "state",
+            "resource",
+            "cache",
+            "stored"
+          ]
+        },
+        "counts": {
+          "$ref": "#/$defs/counts"
+        },
+        "coverage": {
+          "$ref": "#/$defs/coverage"
+        },
+        "pagination": {
+          "$ref": "#/$defs/pagination"
+        }
+      }
+    }
+  }
+}

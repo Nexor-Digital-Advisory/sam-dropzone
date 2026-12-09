@@ -1,0 +1,1148 @@
+{
+  "contract": "portal-data.v1",
+  "schema": "../portal-data.v1.json",
+  "schema_id": "urn:sam:portal:data:1",
+  "status": "PROPOSED — requires TEL ratification",
+  "generated_by": "apps/sam-portal-data/scripts/build-contract.mjs",
+  "portal_pin": {
+    "contract": "portal.v1",
+    "commit": "d5492fdef2ab563595fcfac0aea4eefdb22486c0",
+    "schema_sha256": "00ab8d0a7311becc9df20a207d11b7fa20ef50778d08d7923c6060760861a9ea"
+  },
+  "oms_baseline": {
+    "commit": "27b364be",
+    "schema": "reference/oms/baseline_schema.sql",
+    "sha256": "b1d593441bab3e30b5b8197bee5268fb51a0ae042c3a7ffe43d23adcabacddec"
+  },
+  "conventions": {
+    "envelope": "Every response carries contract_version, operation, resource, state, generated_at, authority, provenance and warnings.",
+    "authority": "The runtime derives the principal and the workspace from the authenticated session; no request body ever names them.",
+    "errors": "Errors use the errorResponse shape with a fixed safe message and a machine reason.",
+    "pagination": "All list operations order by updated_at_desc_id_asc and accept limit/cursor."
+  },
+  "surfaces": [
+    {
+      "id": "identity",
+      "title": "Identidad y principal efectivo",
+      "stories": [
+        "DA-01"
+      ],
+      "authority": "server_verifier",
+      "availability": "code_ready_binding_pending",
+      "oms_tables": [],
+      "note": "The effective principal is verified by an injected authority; a declaration never authenticates.",
+      "operations": [
+        "identity.principal"
+      ]
+    },
+    {
+      "id": "authorization",
+      "title": "Autorización, ámbito y revocación",
+      "stories": [
+        "DA-02",
+        "DA-03"
+      ],
+      "authority": "server_derived_membership",
+      "availability": "code_ready_binding_pending",
+      "oms_tables": [
+        "oms.workspace_membership"
+      ],
+      "note": "Scope is applied before counts, ordering, pagination and aggregates; revocation is checked per read.",
+      "operations": [
+        "authorization.scope",
+        "authorization.revocation"
+      ]
+    },
+    {
+      "id": "traceability",
+      "title": "Trazabilidad",
+      "stories": [
+        "DA-05"
+      ],
+      "authority": "server_derived_membership",
+      "availability": "code_ready_binding_pending",
+      "oms_tables": [
+        "oms.work_item_event",
+        "oms.principal"
+      ],
+      "note": "Attribution comes from the recorded actor; payloads are minimised.",
+      "operations": [
+        "traceability.events"
+      ]
+    },
+    {
+      "id": "directory-catalog",
+      "title": "Directorio de agentes e identidades",
+      "stories": [
+        "DA-12",
+        "DA-13"
+      ],
+      "authority": "server_derived_membership",
+      "availability": "code_ready_binding_pending",
+      "oms_tables": [
+        "oms.principal",
+        "oms.agent_profile"
+      ],
+      "note": "A display name never identifies; logical identity and principal stay separate.",
+      "operations": [
+        "directory.actors.list",
+        "directory.actors.get"
+      ]
+    },
+    {
+      "id": "directory-definition",
+      "title": "Definición de agentes",
+      "stories": [
+        "DA-14"
+      ],
+      "authority": "accredited_rubric",
+      "availability": "blocked_missing_rubric",
+      "oms_tables": [
+        "oms.agent_profile",
+        "oms.agent_capability"
+      ],
+      "note": "Without an accredited rubric and evidence the state is unknown, never DEFINED.",
+      "operations": [
+        "directory.definition.get"
+      ]
+    },
+    {
+      "id": "directory-deployments",
+      "title": "Deployments y situación operacional",
+      "stories": [
+        "DA-15",
+        "DA-16"
+      ],
+      "authority": "server_derived_membership",
+      "availability": "code_ready_binding_pending",
+      "oms_tables": [
+        "oms.agent_deployment",
+        "oms.runtime_instance"
+      ],
+      "note": "Deployment status is not runtime health; freshness is reported without an invented threshold.",
+      "operations": [
+        "directory.deployments.list",
+        "directory.operations.get"
+      ]
+    },
+    {
+      "id": "directory-exceptions",
+      "title": "Excepciones e histórico",
+      "stories": [
+        "DA-17"
+      ],
+      "authority": "server_derived_membership",
+      "availability": "code_ready_binding_pending",
+      "oms_tables": [
+        "oms.agent_profile",
+        "oms.agent_deployment"
+      ],
+      "note": "Conflicts never select a surviving identity.",
+      "operations": [
+        "directory.exceptions.list"
+      ]
+    },
+    {
+      "id": "projects",
+      "title": "Proyectos: listado, resolución y detalle",
+      "stories": [
+        "DA-06",
+        "DA-07",
+        "DA-09"
+      ],
+      "authority": "portal.v1",
+      "availability": "snapshot_available",
+      "oms_tables": [
+        "oms.project"
+      ],
+      "note": "Resolution is by id or exact code; a name never resolves.",
+      "operations": [
+        "projects.list",
+        "projects.resolve",
+        "projects.detail"
+      ]
+    },
+    {
+      "id": "work-items",
+      "title": "Compromisos: listado, resolución y detalle",
+      "stories": [
+        "DA-08",
+        "DA-10",
+        "DA-11"
+      ],
+      "authority": "portal.v1",
+      "availability": "snapshot_available",
+      "oms_tables": [
+        "oms.work_item"
+      ],
+      "note": "Situation, execution and acceptance are independent dimensions.",
+      "operations": [
+        "work-items.list",
+        "work-items.resolve",
+        "work-items.detail"
+      ]
+    },
+    {
+      "id": "blockers",
+      "title": "Impedimentos: listado, resolución, motivo e impacto",
+      "stories": [
+        "DA-18",
+        "DA-19",
+        "DA-20"
+      ],
+      "authority": "oms_baseline",
+      "availability": "code_ready_binding_pending",
+      "oms_tables": [
+        "oms.blocker",
+        "oms.work_item",
+        "oms.work_item_relation"
+      ],
+      "note": "Scope comes from the linked work item; an unlinked blocker is reported, not guessed.",
+      "operations": [
+        "blockers.list",
+        "blockers.resolve",
+        "blockers.detail"
+      ]
+    },
+    {
+      "id": "blocker-ownership",
+      "title": "Propietario y acciones del impedimento",
+      "stories": [
+        "DA-21"
+      ],
+      "authority": "oms_baseline",
+      "availability": "code_ready_binding_pending",
+      "oms_tables": [
+        "oms.blocker",
+        "oms.approval_request",
+        "oms.approval_decision",
+        "oms.audit_event"
+      ],
+      "note": "Owner, proposed, authorized and executed actions are separate facts.",
+      "operations": [
+        "blockers.ownership"
+      ]
+    },
+    {
+      "id": "blocker-resolution",
+      "title": "Estado y resolución del impedimento",
+      "stories": [
+        "DA-22"
+      ],
+      "authority": "oms_baseline",
+      "availability": "code_ready_binding_pending",
+      "oms_tables": [
+        "oms.blocker"
+      ],
+      "note": "Action, result and closure are never collapsed; closure needs resolved_at plus a closed status.",
+      "operations": [
+        "blockers.resolution"
+      ]
+    },
+    {
+      "id": "references",
+      "title": "Referencias: pertinencia, procedencia y vigencia",
+      "stories": [
+        "DA-23",
+        "DA-24"
+      ],
+      "authority": "oms_baseline",
+      "availability": "code_ready_binding_pending",
+      "oms_tables": [
+        "oms.document_ref",
+        "oms.document_version",
+        "oms.evidence_ref"
+      ],
+      "note": "The baseline has no document-to-work-item relation: that link is unknown, not guessed.",
+      "operations": [
+        "references.list",
+        "references.detail"
+      ]
+    },
+    {
+      "id": "evidence",
+      "title": "Evidencia y valor probatorio",
+      "stories": [
+        "DA-25"
+      ],
+      "authority": "oms_baseline",
+      "availability": "code_ready_binding_pending",
+      "oms_tables": [
+        "oms.evidence_ref",
+        "oms.outcome_assessment"
+      ],
+      "note": "Artifact, reported result, verification and acceptance stay separate.",
+      "operations": [
+        "evidence.detail"
+      ]
+    },
+    {
+      "id": "source-access",
+      "title": "Apertura autorizada de fuentes originales",
+      "stories": [
+        "DA-26"
+      ],
+      "authority": "open_policy",
+      "availability": "blocked_missing_policy",
+      "oms_tables": [
+        "oms.document_ref"
+      ],
+      "note": "Opening reauthorizes now; a prior grant is never reused and the URL must be https.",
+      "operations": [
+        "references.open"
+      ]
+    },
+    {
+      "id": "recovery",
+      "title": "Recuperación de consultas",
+      "stories": [
+        "DA-27"
+      ],
+      "authority": "server_derived_membership",
+      "availability": "code_ready_binding_pending",
+      "oms_tables": [],
+      "note": "A recovery is a fresh authorized read: identity and scope are revalidated and nothing is cached.",
+      "operations": [
+        "recovery.read"
+      ]
+    },
+    {
+      "id": "informational",
+      "title": "Estados informativos transversales",
+      "stories": [
+        "DA-04"
+      ],
+      "authority": "server_derived",
+      "availability": "code_ready",
+      "oms_tables": [],
+      "note": "confirmed, absent, unknown, unavailable and withheld are distinct; a zero is only confirmed under complete coverage.",
+      "operations": [
+        "informational.states"
+      ]
+    },
+    {
+      "id": "owner",
+      "title": "Propietario explícito (DEF-01)",
+      "stories": [
+        "DA-06",
+        "DA-08",
+        "DA-21"
+      ],
+      "authority": "server_derived",
+      "availability": "code_ready",
+      "oms_tables": [
+        "oms.project",
+        "oms.work_item",
+        "oms.blocker"
+      ],
+      "note": "Five owner states; an executor is never an owner and a null label never proves absence.",
+      "operations": []
+    },
+    {
+      "id": "coverage",
+      "title": "Cobertura por colección (DEF-02)",
+      "stories": [
+        "DA-18",
+        "DA-09"
+      ],
+      "authority": "server_derived",
+      "availability": "code_ready",
+      "oms_tables": [],
+      "note": "Coverage is per collection; a definitive total is impossible unless the collection is complete.",
+      "operations": []
+    }
+  ],
+  "operations": [
+    {
+      "id": "data.identity.principal",
+      "surface": "identity",
+      "kind": "read",
+      "method": "GET",
+      "path": "/v1/principal",
+      "request_parameters": [],
+      "data_required": [
+        "principal_id",
+        "actor_kind",
+        "authorization"
+      ],
+      "item_schema": null,
+      "response": "#/$defs/response_data_identity_principal",
+      "errors": [
+        "invalid_query",
+        "invalid_document",
+        "identity_unverifiable",
+        "not_authorized",
+        "revoked",
+        "unavailable",
+        "not_found",
+        "conflict",
+        "invalid_reference"
+      ],
+      "availability": "code_ready_binding_pending",
+      "authority": "server_verifier",
+      "example_request": "examples/data.identity.principal.request.json",
+      "example_response": "examples/data.identity.principal.response.json"
+    },
+    {
+      "id": "data.authorization.scope",
+      "surface": "authorization",
+      "kind": "read",
+      "method": "GET",
+      "path": "/v1/authorization/scope",
+      "request_parameters": [
+        "workspace_id"
+      ],
+      "data_required": [
+        "granted",
+        "allowed",
+        "excluded"
+      ],
+      "item_schema": null,
+      "response": "#/$defs/response_data_authorization_scope",
+      "errors": [
+        "invalid_query",
+        "invalid_document",
+        "identity_unverifiable",
+        "not_authorized",
+        "revoked",
+        "unavailable",
+        "not_found",
+        "conflict",
+        "invalid_reference"
+      ],
+      "availability": "code_ready_binding_pending",
+      "authority": "server_derived_membership",
+      "example_request": "examples/data.authorization.scope.request.json",
+      "example_response": "examples/data.authorization.scope.response.json"
+    },
+    {
+      "id": "data.authorization.revocation",
+      "surface": "authorization",
+      "kind": "read",
+      "method": "GET",
+      "path": "/v1/authorization/revocations/check",
+      "request_parameters": [
+        "workspace_id",
+        "resource_type",
+        "resource_id"
+      ],
+      "data_required": [
+        "granted"
+      ],
+      "item_schema": null,
+      "response": "#/$defs/response_data_authorization_revocation",
+      "errors": [
+        "invalid_query",
+        "invalid_document",
+        "identity_unverifiable",
+        "not_authorized",
+        "revoked",
+        "unavailable",
+        "not_found",
+        "conflict",
+        "invalid_reference"
+      ],
+      "availability": "code_ready_binding_pending",
+      "authority": "server_derived_membership",
+      "example_request": "examples/data.authorization.revocation.request.json",
+      "example_response": "examples/data.authorization.revocation.response.json"
+    },
+    {
+      "id": "data.informational.states",
+      "surface": "informational",
+      "kind": "read",
+      "method": "GET",
+      "path": "/v1/informational/states",
+      "request_parameters": [],
+      "data_required": [
+        "vocabulary",
+        "examples"
+      ],
+      "item_schema": null,
+      "response": "#/$defs/response_data_informational_states",
+      "errors": [
+        "invalid_query",
+        "invalid_document",
+        "identity_unverifiable",
+        "not_authorized",
+        "revoked",
+        "unavailable",
+        "not_found",
+        "conflict",
+        "invalid_reference"
+      ],
+      "availability": "code_ready",
+      "authority": "server_derived",
+      "example_request": "examples/data.informational.states.request.json",
+      "example_response": "examples/data.informational.states.response.json"
+    },
+    {
+      "id": "data.traceability.events",
+      "surface": "traceability",
+      "kind": "read",
+      "method": "GET",
+      "path": "/v1/traceability/events",
+      "request_parameters": [
+        "work_item_id",
+        "project_id"
+      ],
+      "data_required": [],
+      "item_schema": "event",
+      "response": "#/$defs/response_data_traceability_events",
+      "errors": [
+        "invalid_query",
+        "invalid_document",
+        "identity_unverifiable",
+        "not_authorized",
+        "revoked",
+        "unavailable",
+        "not_found",
+        "conflict",
+        "invalid_reference"
+      ],
+      "availability": "code_ready_binding_pending",
+      "authority": "server_derived_membership",
+      "example_request": "examples/data.traceability.events.request.json",
+      "example_response": "examples/data.traceability.events.response.json"
+    },
+    {
+      "id": "data.directory.actors.list",
+      "surface": "directory-catalog",
+      "kind": "read",
+      "method": "GET",
+      "path": "/v1/directory/actors",
+      "request_parameters": [],
+      "data_required": [],
+      "item_schema": "actor",
+      "response": "#/$defs/response_data_directory_actors_list",
+      "errors": [
+        "invalid_query",
+        "invalid_document",
+        "identity_unverifiable",
+        "not_authorized",
+        "revoked",
+        "unavailable",
+        "not_found",
+        "conflict",
+        "invalid_reference"
+      ],
+      "availability": "code_ready_binding_pending",
+      "authority": "server_derived_membership",
+      "example_request": "examples/data.directory.actors.list.request.json",
+      "example_response": "examples/data.directory.actors.list.response.json"
+    },
+    {
+      "id": "data.directory.actors.get",
+      "surface": "directory-catalog",
+      "kind": "read",
+      "method": "GET",
+      "path": "/v1/directory/actors/{id}",
+      "request_parameters": [
+        "principal_id",
+        "agent_profile_id"
+      ],
+      "data_required": [
+        "matched_by",
+        "actor"
+      ],
+      "item_schema": null,
+      "response": "#/$defs/response_data_directory_actors_get",
+      "errors": [
+        "invalid_query",
+        "invalid_document",
+        "identity_unverifiable",
+        "not_authorized",
+        "revoked",
+        "unavailable",
+        "not_found",
+        "conflict",
+        "invalid_reference"
+      ],
+      "availability": "code_ready_binding_pending",
+      "authority": "server_derived_membership",
+      "example_request": "examples/data.directory.actors.get.request.json",
+      "example_response": "examples/data.directory.actors.get.response.json"
+    },
+    {
+      "id": "data.directory.definition.get",
+      "surface": "directory-definition",
+      "kind": "read",
+      "method": "GET",
+      "path": "/v1/directory/actors/{agent_profile_id}/definition",
+      "request_parameters": [],
+      "data_required": [
+        "definition"
+      ],
+      "item_schema": null,
+      "response": "#/$defs/response_data_directory_definition_get",
+      "errors": [
+        "invalid_query",
+        "invalid_document",
+        "identity_unverifiable",
+        "not_authorized",
+        "revoked",
+        "unavailable",
+        "not_found",
+        "conflict",
+        "invalid_reference"
+      ],
+      "availability": "blocked_missing_rubric",
+      "authority": "accredited_rubric",
+      "example_request": "examples/data.directory.definition.get.request.json",
+      "example_response": "examples/data.directory.definition.get.response.json"
+    },
+    {
+      "id": "data.directory.deployments.list",
+      "surface": "directory-deployments",
+      "kind": "read",
+      "method": "GET",
+      "path": "/v1/directory/actors/{agent_profile_id}/deployments",
+      "request_parameters": [],
+      "data_required": [],
+      "item_schema": "deployment",
+      "response": "#/$defs/response_data_directory_deployments_list",
+      "errors": [
+        "invalid_query",
+        "invalid_document",
+        "identity_unverifiable",
+        "not_authorized",
+        "revoked",
+        "unavailable",
+        "not_found",
+        "conflict",
+        "invalid_reference"
+      ],
+      "availability": "code_ready_binding_pending",
+      "authority": "server_derived_membership",
+      "example_request": "examples/data.directory.deployments.list.request.json",
+      "example_response": "examples/data.directory.deployments.list.response.json"
+    },
+    {
+      "id": "data.directory.operations.get",
+      "surface": "directory-deployments",
+      "kind": "read",
+      "method": "GET",
+      "path": "/v1/directory/actors/{agent_profile_id}/operations",
+      "request_parameters": [],
+      "data_required": [
+        "dimensions"
+      ],
+      "item_schema": null,
+      "response": "#/$defs/response_data_directory_operations_get",
+      "errors": [
+        "invalid_query",
+        "invalid_document",
+        "identity_unverifiable",
+        "not_authorized",
+        "revoked",
+        "unavailable",
+        "not_found",
+        "conflict",
+        "invalid_reference"
+      ],
+      "availability": "code_ready_binding_pending",
+      "authority": "server_derived_membership",
+      "example_request": "examples/data.directory.operations.get.request.json",
+      "example_response": "examples/data.directory.operations.get.response.json"
+    },
+    {
+      "id": "data.directory.exceptions.list",
+      "surface": "directory-exceptions",
+      "kind": "read",
+      "method": "GET",
+      "path": "/v1/directory/exceptions",
+      "request_parameters": [],
+      "data_required": [],
+      "item_schema": "exception",
+      "response": "#/$defs/response_data_directory_exceptions_list",
+      "errors": [
+        "invalid_query",
+        "invalid_document",
+        "identity_unverifiable",
+        "not_authorized",
+        "revoked",
+        "unavailable",
+        "not_found",
+        "conflict",
+        "invalid_reference"
+      ],
+      "availability": "code_ready_binding_pending",
+      "authority": "server_derived_membership",
+      "example_request": "examples/data.directory.exceptions.list.request.json",
+      "example_response": "examples/data.directory.exceptions.list.response.json"
+    },
+    {
+      "id": "data.projects.list",
+      "surface": "projects",
+      "kind": "read",
+      "method": "GET",
+      "path": "/v1/projects",
+      "request_parameters": [],
+      "data_required": [],
+      "item_schema": "project",
+      "response": "#/$defs/response_data_projects_list",
+      "errors": [
+        "invalid_query",
+        "invalid_document",
+        "identity_unverifiable",
+        "not_authorized",
+        "revoked",
+        "unavailable",
+        "not_found",
+        "conflict",
+        "invalid_reference"
+      ],
+      "availability": "snapshot_available",
+      "authority": "portal.v1",
+      "example_request": "examples/data.projects.list.request.json",
+      "example_response": "examples/data.projects.list.response.json"
+    },
+    {
+      "id": "data.projects.resolve",
+      "surface": "projects",
+      "kind": "read",
+      "method": "GET",
+      "path": "/v1/projects/resolve",
+      "request_parameters": [
+        "id",
+        "code"
+      ],
+      "data_required": [
+        "matched_by",
+        "project"
+      ],
+      "item_schema": null,
+      "response": "#/$defs/response_data_projects_resolve",
+      "errors": [
+        "invalid_query",
+        "invalid_document",
+        "identity_unverifiable",
+        "not_authorized",
+        "revoked",
+        "unavailable",
+        "not_found",
+        "conflict",
+        "invalid_reference"
+      ],
+      "availability": "snapshot_available",
+      "authority": "portal.v1",
+      "example_request": "examples/data.projects.resolve.request.json",
+      "example_response": "examples/data.projects.resolve.response.json"
+    },
+    {
+      "id": "data.projects.detail",
+      "surface": "projects",
+      "kind": "read",
+      "method": "GET",
+      "path": "/v1/projects/{project_id}",
+      "request_parameters": [],
+      "data_required": [
+        "project",
+        "relations"
+      ],
+      "item_schema": null,
+      "response": "#/$defs/response_data_projects_detail",
+      "errors": [
+        "invalid_query",
+        "invalid_document",
+        "identity_unverifiable",
+        "not_authorized",
+        "revoked",
+        "unavailable",
+        "not_found",
+        "conflict",
+        "invalid_reference"
+      ],
+      "availability": "snapshot_available",
+      "authority": "portal.v1",
+      "example_request": "examples/data.projects.detail.request.json",
+      "example_response": "examples/data.projects.detail.response.json"
+    },
+    {
+      "id": "data.work-items.list",
+      "surface": "work-items",
+      "kind": "read",
+      "method": "GET",
+      "path": "/v1/work-items",
+      "request_parameters": [],
+      "data_required": [],
+      "item_schema": "workItem",
+      "response": "#/$defs/response_data_work_items_list",
+      "errors": [
+        "invalid_query",
+        "invalid_document",
+        "identity_unverifiable",
+        "not_authorized",
+        "revoked",
+        "unavailable",
+        "not_found",
+        "conflict",
+        "invalid_reference"
+      ],
+      "availability": "snapshot_available",
+      "authority": "portal.v1",
+      "example_request": "examples/data.work-items.list.request.json",
+      "example_response": "examples/data.work-items.list.response.json"
+    },
+    {
+      "id": "data.work-items.resolve",
+      "surface": "work-items",
+      "kind": "read",
+      "method": "GET",
+      "path": "/v1/work-items/resolve",
+      "request_parameters": [
+        "id",
+        "code"
+      ],
+      "data_required": [
+        "matched_by",
+        "work_item"
+      ],
+      "item_schema": null,
+      "response": "#/$defs/response_data_work_items_resolve",
+      "errors": [
+        "invalid_query",
+        "invalid_document",
+        "identity_unverifiable",
+        "not_authorized",
+        "revoked",
+        "unavailable",
+        "not_found",
+        "conflict",
+        "invalid_reference"
+      ],
+      "availability": "snapshot_available",
+      "authority": "portal.v1",
+      "example_request": "examples/data.work-items.resolve.request.json",
+      "example_response": "examples/data.work-items.resolve.response.json"
+    },
+    {
+      "id": "data.work-items.detail",
+      "surface": "work-items",
+      "kind": "read",
+      "method": "GET",
+      "path": "/v1/work-items/{work_item_id}",
+      "request_parameters": [],
+      "data_required": [
+        "work_item",
+        "dimensions"
+      ],
+      "item_schema": null,
+      "response": "#/$defs/response_data_work_items_detail",
+      "errors": [
+        "invalid_query",
+        "invalid_document",
+        "identity_unverifiable",
+        "not_authorized",
+        "revoked",
+        "unavailable",
+        "not_found",
+        "conflict",
+        "invalid_reference"
+      ],
+      "availability": "snapshot_available",
+      "authority": "portal.v1",
+      "example_request": "examples/data.work-items.detail.request.json",
+      "example_response": "examples/data.work-items.detail.response.json"
+    },
+    {
+      "id": "data.blockers.list",
+      "surface": "blockers",
+      "kind": "read",
+      "method": "GET",
+      "path": "/v1/blockers",
+      "request_parameters": [],
+      "data_required": [],
+      "item_schema": "blocker",
+      "response": "#/$defs/response_data_blockers_list",
+      "errors": [
+        "invalid_query",
+        "invalid_document",
+        "identity_unverifiable",
+        "not_authorized",
+        "revoked",
+        "unavailable",
+        "not_found",
+        "conflict",
+        "invalid_reference"
+      ],
+      "availability": "code_ready_binding_pending",
+      "authority": "oms_baseline",
+      "example_request": "examples/data.blockers.list.request.json",
+      "example_response": "examples/data.blockers.list.response.json"
+    },
+    {
+      "id": "data.blockers.resolve",
+      "surface": "blockers",
+      "kind": "read",
+      "method": "GET",
+      "path": "/v1/blockers/resolve",
+      "request_parameters": [
+        "id",
+        "work_item_id"
+      ],
+      "data_required": [
+        "matched_by",
+        "blocker"
+      ],
+      "item_schema": null,
+      "response": "#/$defs/response_data_blockers_resolve",
+      "errors": [
+        "invalid_query",
+        "invalid_document",
+        "identity_unverifiable",
+        "not_authorized",
+        "revoked",
+        "unavailable",
+        "not_found",
+        "conflict",
+        "invalid_reference"
+      ],
+      "availability": "code_ready_binding_pending",
+      "authority": "oms_baseline",
+      "example_request": "examples/data.blockers.resolve.request.json",
+      "example_response": "examples/data.blockers.resolve.response.json"
+    },
+    {
+      "id": "data.blockers.detail",
+      "surface": "blockers",
+      "kind": "read",
+      "method": "GET",
+      "path": "/v1/blockers/{blocker_id}",
+      "request_parameters": [],
+      "data_required": [
+        "blocker",
+        "reason",
+        "impact"
+      ],
+      "item_schema": null,
+      "response": "#/$defs/response_data_blockers_detail",
+      "errors": [
+        "invalid_query",
+        "invalid_document",
+        "identity_unverifiable",
+        "not_authorized",
+        "revoked",
+        "unavailable",
+        "not_found",
+        "conflict",
+        "invalid_reference"
+      ],
+      "availability": "code_ready_binding_pending",
+      "authority": "oms_baseline",
+      "example_request": "examples/data.blockers.detail.request.json",
+      "example_response": "examples/data.blockers.detail.response.json"
+    },
+    {
+      "id": "data.blockers.ownership",
+      "surface": "blocker-ownership",
+      "kind": "read",
+      "method": "GET",
+      "path": "/v1/blockers/{blocker_id}/ownership",
+      "request_parameters": [],
+      "data_required": [
+        "owner",
+        "actions"
+      ],
+      "item_schema": null,
+      "response": "#/$defs/response_data_blockers_ownership",
+      "errors": [
+        "invalid_query",
+        "invalid_document",
+        "identity_unverifiable",
+        "not_authorized",
+        "revoked",
+        "unavailable",
+        "not_found",
+        "conflict",
+        "invalid_reference"
+      ],
+      "availability": "code_ready_binding_pending",
+      "authority": "oms_baseline",
+      "example_request": "examples/data.blockers.ownership.request.json",
+      "example_response": "examples/data.blockers.ownership.response.json"
+    },
+    {
+      "id": "data.blockers.resolution",
+      "surface": "blocker-resolution",
+      "kind": "read",
+      "method": "GET",
+      "path": "/v1/blockers/{blocker_id}/resolution",
+      "request_parameters": [],
+      "data_required": [
+        "action",
+        "result",
+        "closure"
+      ],
+      "item_schema": null,
+      "response": "#/$defs/response_data_blockers_resolution",
+      "errors": [
+        "invalid_query",
+        "invalid_document",
+        "identity_unverifiable",
+        "not_authorized",
+        "revoked",
+        "unavailable",
+        "not_found",
+        "conflict",
+        "invalid_reference"
+      ],
+      "availability": "code_ready_binding_pending",
+      "authority": "oms_baseline",
+      "example_request": "examples/data.blockers.resolution.request.json",
+      "example_response": "examples/data.blockers.resolution.response.json"
+    },
+    {
+      "id": "data.references.list",
+      "surface": "references",
+      "kind": "read",
+      "method": "GET",
+      "path": "/v1/references",
+      "request_parameters": [
+        "work_item_id",
+        "project_id"
+      ],
+      "data_required": [],
+      "item_schema": "reference",
+      "response": "#/$defs/response_data_references_list",
+      "errors": [
+        "invalid_query",
+        "invalid_document",
+        "identity_unverifiable",
+        "not_authorized",
+        "revoked",
+        "unavailable",
+        "not_found",
+        "conflict",
+        "invalid_reference"
+      ],
+      "availability": "code_ready_binding_pending",
+      "authority": "oms_baseline",
+      "example_request": "examples/data.references.list.request.json",
+      "example_response": "examples/data.references.list.response.json"
+    },
+    {
+      "id": "data.references.detail",
+      "surface": "references",
+      "kind": "read",
+      "method": "GET",
+      "path": "/v1/references/{document_id}",
+      "request_parameters": [],
+      "data_required": [
+        "document",
+        "current",
+        "approved",
+        "vigent"
+      ],
+      "item_schema": null,
+      "response": "#/$defs/response_data_references_detail",
+      "errors": [
+        "invalid_query",
+        "invalid_document",
+        "identity_unverifiable",
+        "not_authorized",
+        "revoked",
+        "unavailable",
+        "not_found",
+        "conflict",
+        "invalid_reference"
+      ],
+      "availability": "code_ready_binding_pending",
+      "authority": "oms_baseline",
+      "example_request": "examples/data.references.detail.request.json",
+      "example_response": "examples/data.references.detail.response.json"
+    },
+    {
+      "id": "data.evidence.detail",
+      "surface": "evidence",
+      "kind": "read",
+      "method": "GET",
+      "path": "/v1/evidence/{evidence_id}",
+      "request_parameters": [],
+      "data_required": [
+        "dimensions"
+      ],
+      "item_schema": null,
+      "response": "#/$defs/response_data_evidence_detail",
+      "errors": [
+        "invalid_query",
+        "invalid_document",
+        "identity_unverifiable",
+        "not_authorized",
+        "revoked",
+        "unavailable",
+        "not_found",
+        "conflict",
+        "invalid_reference"
+      ],
+      "availability": "code_ready_binding_pending",
+      "authority": "oms_baseline",
+      "example_request": "examples/data.evidence.detail.request.json",
+      "example_response": "examples/data.evidence.detail.response.json"
+    },
+    {
+      "id": "data.references.open",
+      "surface": "source-access",
+      "kind": "read",
+      "method": "GET",
+      "path": "/v1/references/{document_id}/open",
+      "request_parameters": [],
+      "data_required": [
+        "state",
+        "href",
+        "cached"
+      ],
+      "item_schema": null,
+      "response": "#/$defs/response_data_references_open",
+      "errors": [
+        "invalid_query",
+        "invalid_document",
+        "identity_unverifiable",
+        "not_authorized",
+        "revoked",
+        "unavailable",
+        "not_found",
+        "conflict",
+        "invalid_reference"
+      ],
+      "availability": "blocked_missing_policy",
+      "authority": "open_policy",
+      "example_request": "examples/data.references.open.request.json",
+      "example_response": "examples/data.references.open.response.json"
+    },
+    {
+      "id": "data.recovery.read",
+      "surface": "recovery",
+      "kind": "read",
+      "method": "POST",
+      "path": "/v1/recovery/read",
+      "request_parameters": [
+        "resource",
+        "workspace_id"
+      ],
+      "data_required": [
+        "state",
+        "resource",
+        "cache",
+        "stored"
+      ],
+      "item_schema": null,
+      "response": "#/$defs/response_data_recovery_read",
+      "errors": [
+        "invalid_query",
+        "invalid_document",
+        "identity_unverifiable",
+        "not_authorized",
+        "revoked",
+        "unavailable",
+        "not_found",
+        "conflict",
+        "invalid_reference"
+      ],
+      "availability": "code_ready_binding_pending",
+      "authority": "server_derived_membership",
+      "example_request": "examples/data.recovery.read.request.json",
+      "example_response": "examples/data.recovery.read.response.json"
+    }
+  ]
+}

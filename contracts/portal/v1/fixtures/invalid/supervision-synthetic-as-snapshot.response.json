@@ -1,0 +1,58 @@
+{
+  "fixture": {
+    "resource": "supervision",
+    "kind": "response",
+    "note": "Invalid fixture: a synthetic supervision response must not declare a snapshot or live mode."
+  },
+  "document": {
+    "contract_version": "portal.v1",
+    "resource": "supervision",
+    "generated_at": "2026-11-26T09:00:00Z",
+    "provenance": {
+      "source": "synthetic:fixture",
+      "contract_version": "portal.v1",
+      "mode": "snapshot",
+      "authorization": "none",
+      "scope": {
+        "label": "Synthetic fixture scope; no real workspace or session",
+        "workspace_id": "90000000-0000-4000-8000-000000000010"
+      },
+      "observed_at": null,
+      "read_only": true
+    },
+    "summary": {
+      "project_count": 2,
+      "active_project_count": 1,
+      "task_in_progress_count": 1,
+      "blocked_task_count": 1,
+      "pending_decision_count": 1,
+      "basis": "scoped_rows"
+    },
+    "items": [
+      {
+        "id": "90000000-0000-4000-8000-000000000401",
+        "category": "pending_approval",
+        "subject_type": "approval_request",
+        "subject_id": "90000000-0000-4000-8000-000000000401",
+        "project_id": "90000000-0000-4000-8000-000000000101",
+        "title": "Fictional decision awaiting human review",
+        "priority": "high",
+        "due_at": null,
+        "age_days": 1
+      },
+      {
+        "id": "90000000-0000-4000-8000-000000000202",
+        "category": "blocked_task",
+        "subject_type": "task",
+        "subject_id": "90000000-0000-4000-8000-000000000202",
+        "project_id": null,
+        "title": "Fictional standalone research item",
+        "priority": "normal",
+        "due_at": null,
+        "age_days": null
+      }
+    ],
+    "items_limit": 50,
+    "truncated": false
+  }
+}

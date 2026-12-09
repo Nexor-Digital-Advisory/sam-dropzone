@@ -1,0 +1,37 @@
+{
+  "fixture": {
+    "resource": "projects",
+    "kind": "response",
+    "note": "Empty authorized scope: an honest zero. The scope was read and held no project, so counts.total is 0 with basis=scoped_rows; this is not an unavailable total and the empty list is not a truncation."
+  },
+  "document": {
+    "contract_version": "portal.v1",
+    "resource": "projects",
+    "generated_at": "2026-11-26T09:00:00Z",
+    "provenance": {
+      "source": "postgresql:oms",
+      "contract_version": "portal.v1",
+      "mode": "snapshot",
+      "authorization": "server_authorized_scope",
+      "scope": {
+        "label": "Synthetic fixture scope; no real workspace",
+        "workspace_id": "90000000-0000-4000-8000-000000000010"
+      },
+      "observed_at": "2026-11-26T08:59:00Z",
+      "read_only": true
+    },
+    "pagination": {
+      "limit": 50,
+      "returned": 0,
+      "has_more": false,
+      "next_cursor": null,
+      "order": "updated_at_desc_id_asc"
+    },
+    "counts": {
+      "total": 0,
+      "basis": "scoped_rows"
+    },
+    "truncated": false,
+    "items": []
+  }
+}

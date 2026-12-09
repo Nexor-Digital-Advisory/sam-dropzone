@@ -1,0 +1,52 @@
+{
+  "fixture": {
+    "resource": "projects",
+    "kind": "response",
+    "note": "Negative synthetic fixture: rows attributed to postgresql:oms while provenance.authorization is none. A real source must declare server_authorized_scope or trusted_operator_projection, so the validator must reject rows that were read without a stated authorization basis."
+  },
+  "document": {
+    "contract_version": "portal.v1",
+    "resource": "projects",
+    "generated_at": "2026-11-26T09:00:00Z",
+    "provenance": {
+      "source": "postgresql:oms",
+      "contract_version": "portal.v1",
+      "mode": "snapshot",
+      "authorization": "none",
+      "scope": {
+        "label": "Synthetic fixture scope; no real workspace",
+        "workspace_id": "90000000-0000-4000-8000-000000000010"
+      },
+      "observed_at": "2026-11-26T08:59:00Z",
+      "read_only": true
+    },
+    "pagination": {
+      "limit": 50,
+      "returned": 1,
+      "has_more": false,
+      "next_cursor": null,
+      "order": "updated_at_desc_id_asc"
+    },
+    "counts": {
+      "total": 1,
+      "basis": "scoped_rows"
+    },
+    "truncated": false,
+    "items": [
+      {
+        "id": "90000000-0000-4000-8000-000000000101",
+        "workspace_id": "90000000-0000-4000-8000-000000000010",
+        "portfolio_id": null,
+        "code": "PRJ-DEMO-A",
+        "name": "Fictional portal project",
+        "objective": "Synthetic fixture text; it describes no real project.",
+        "status": "active",
+        "priority": "high",
+        "owner_principal_id": null,
+        "owner_label": "Fictional owner label",
+        "target_date": "2026-12-31",
+        "updated_at": "2026-11-26T08:40:00Z"
+      }
+    ]
+  }
+}

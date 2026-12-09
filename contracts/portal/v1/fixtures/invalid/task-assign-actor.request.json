@@ -1,0 +1,14 @@
+{
+  "fixture": {
+    "resource": "task_assign",
+    "kind": "request",
+    "note": "An assignment request that tries to supply the assigning identity is rejected; it is server-derived."
+  },
+  "document": {
+    "task_id": "90000000-0000-4000-8000-000000000201",
+    "agent_profile_id": "90000000-0000-4000-8000-000000000301",
+    "due_at": null,
+    "expected_updated_at": "2026-11-26T08:45:00Z",
+    "assigned_by": "90000000-0000-4000-8000-000000000020"
+  }
+}

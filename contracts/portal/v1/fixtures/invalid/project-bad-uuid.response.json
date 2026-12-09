@@ -1,0 +1,40 @@
+{
+  "fixture": {
+    "resource": "projects",
+    "kind": "response",
+    "note": "Negative fixture: human-readable codes are not identifiers; ids must be canonical UUIDs."
+  },
+  "document": {
+    "contract_version": "portal.v1",
+    "resource": "projects",
+    "generated_at": "2026-11-26T09:00:00Z",
+    "provenance": {
+      "source": "postgresql:oms",
+      "contract_version": "portal.v1",
+      "mode": "snapshot",
+      "authorization": "trusted_operator_projection",
+      "scope": { "label": "Synthetic fixture scope; no real workspace", "workspace_id": "90000000-0000-4000-8000-000000000010" },
+      "observed_at": "2026-11-26T08:59:00Z",
+      "read_only": true
+    },
+    "pagination": { "limit": 50, "returned": 1, "has_more": false, "next_cursor": null, "order": "updated_at_desc_id_asc" },
+    "counts": { "total": 1, "basis": "scoped_rows" },
+    "truncated": false,
+    "items": [
+      {
+        "id": "PRJ-001",
+        "workspace_id": "90000000-0000-4000-8000-000000000010",
+        "portfolio_id": null,
+        "code": "PRJ-DEMO-A",
+        "name": "Fictional portal project",
+        "objective": "",
+        "status": "active",
+        "priority": "high",
+        "owner_principal_id": null,
+        "owner_label": null,
+        "target_date": null,
+        "updated_at": "2026-11-26T08:40:00Z"
+      }
+    ]
+  }
+}

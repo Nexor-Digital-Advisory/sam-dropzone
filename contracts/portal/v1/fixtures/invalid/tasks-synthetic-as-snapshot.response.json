@@ -1,0 +1,66 @@
+{
+  "fixture": {
+    "resource": "tasks",
+    "kind": "response",
+    "note": "Invalid fixture: a synthetic response must not declare a snapshot or live mode."
+  },
+  "document": {
+    "contract_version": "portal.v1",
+    "resource": "tasks",
+    "generated_at": "2026-11-26T09:00:00Z",
+    "provenance": {
+      "source": "synthetic:fixture",
+      "contract_version": "portal.v1",
+      "mode": "snapshot",
+      "authorization": "none",
+      "scope": {
+        "label": "Synthetic fixture scope; no real workspace or session",
+        "workspace_id": "90000000-0000-4000-8000-000000000010"
+      },
+      "observed_at": null,
+      "read_only": true
+    },
+    "pagination": {
+      "limit": 50,
+      "returned": 2,
+      "has_more": false,
+      "next_cursor": null,
+      "order": "updated_at_desc_id_asc"
+    },
+    "counts": {
+      "total": 2,
+      "basis": "scoped_rows"
+    },
+    "truncated": false,
+    "items": [
+      {
+        "id": "90000000-0000-4000-8000-000000000201",
+        "workspace_id": "90000000-0000-4000-8000-000000000010",
+        "project_id": "90000000-0000-4000-8000-000000000101",
+        "code": null,
+        "title": "Draft the fictional review checklist",
+        "status": "in_progress",
+        "priority": "high",
+        "work_type": "task",
+        "owner_id": "90000000-0000-4000-8000-000000000301",
+        "owner_label": "Fictional agent label",
+        "target_at": "2026-12-01T17:00:00Z",
+        "updated_at": "2026-11-26T08:45:00Z"
+      },
+      {
+        "id": "90000000-0000-4000-8000-000000000202",
+        "workspace_id": "90000000-0000-4000-8000-000000000010",
+        "project_id": null,
+        "code": "TSK-STANDALONE",
+        "title": "Fictional standalone research item",
+        "status": "blocked",
+        "priority": "normal",
+        "work_type": "research",
+        "owner_id": null,
+        "owner_label": null,
+        "target_at": null,
+        "updated_at": "2026-11-26T08:30:00Z"
+      }
+    ]
+  }
+}

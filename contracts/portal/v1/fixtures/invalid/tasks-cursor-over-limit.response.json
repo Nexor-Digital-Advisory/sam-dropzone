@@ -1,0 +1,52 @@
+{
+  "fixture": {
+    "resource": "tasks",
+    "kind": "response",
+    "note": "Negative synthetic fixture: next_cursor is 513 characters while the contract bounds any cursor to 512. The pinned schema expresses no cursor syntax, so this overflow is the cursor defect the validator can still refuse; a syntax rule remains a requested contract delta."
+  },
+  "document": {
+    "contract_version": "portal.v1",
+    "resource": "tasks",
+    "generated_at": "2026-11-26T09:00:00Z",
+    "provenance": {
+      "source": "postgresql:oms",
+      "contract_version": "portal.v1",
+      "mode": "snapshot",
+      "authorization": "server_authorized_scope",
+      "scope": {
+        "label": "Synthetic fixture scope; no real workspace",
+        "workspace_id": "90000000-0000-4000-8000-000000000010"
+      },
+      "observed_at": "2026-11-26T08:59:00Z",
+      "read_only": true
+    },
+    "pagination": {
+      "limit": 1,
+      "returned": 1,
+      "has_more": true,
+      "next_cursor": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "order": "updated_at_desc_id_asc"
+    },
+    "counts": {
+      "total": 2,
+      "basis": "scoped_rows"
+    },
+    "truncated": true,
+    "items": [
+      {
+        "id": "90000000-0000-4000-8000-000000000202",
+        "workspace_id": "90000000-0000-4000-8000-000000000010",
+        "project_id": null,
+        "code": "TSK-STANDALONE",
+        "title": "Fictional standalone research item",
+        "status": "blocked",
+        "priority": "normal",
+        "work_type": "research",
+        "owner_id": null,
+        "owner_label": null,
+        "target_at": null,
+        "updated_at": "2026-11-26T08:30:00Z"
+      }
+    ]
+  }
+}

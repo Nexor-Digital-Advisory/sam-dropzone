@@ -1,0 +1,33 @@
+{
+  "fixture": {
+    "resource": "error",
+    "kind": "error",
+    "note": "Negative synthetic fixture: an out-of-scope refusal that also returns a row from the foreign workspace. The closed error envelope has no items, so the validator must reject this document instead of letting cross-workspace data ride on an error."
+  },
+  "document": {
+    "contract_version": "portal.v1",
+    "error": {
+      "code": "out_of_scope",
+      "message": "The requested workspace is outside the authorized scope.",
+      "field": null,
+      "retryable": false,
+      "request_id": "90000000-0000-4000-8000-000000000502"
+    },
+    "items": [
+      {
+        "id": "90000000-0000-4000-8000-000000000103",
+        "workspace_id": "90000000-0000-4000-8000-000000000011",
+        "portfolio_id": null,
+        "code": "PRJ-FOREIGN",
+        "name": "Fictional foreign project",
+        "objective": "",
+        "status": "active",
+        "priority": "high",
+        "owner_principal_id": null,
+        "owner_label": null,
+        "target_date": null,
+        "updated_at": "2026-11-26T08:10:00Z"
+      }
+    ]
+  }
+}

@@ -1,0 +1,168 @@
+{
+  "kind": "portal_v1_contract_delta",
+  "delta_version": "1.0",
+  "status": "DRAFT — NOT APPLIED, NOT PINNED",
+  "title": "Cursor syntax and has_more/next_cursor consistency",
+  "requested_by": "Codex (real portal reads), through the PV1 data workstream",
+  "target": {
+    "contract_version": "portal.v1",
+    "contract_path": "contracts/portal/v1/portal-contract.v1.json",
+    "validator_path": "contracts/portal/v1/validate_contract.py",
+    "base_commit": "d5492fdef2ab563595fcfac0aea4eefdb22486c0",
+    "base_contract_sha256": "00ab8d0a7311becc9df20a207d11b7fa20ef50778d08d7923c6060760861a9ea",
+    "base_validator_sha256": "07c61ac065c4255e238c3e42a400e2203e16f149b14b99765437369af1659f4f",
+    "applied": false,
+    "repinned": false
+  },
+  "problem": [
+    "pagination.next_cursor is only type string-or-null with maxLength 512, so any text is a legal cursor: padding, whitespace, punctuation and JSON all pass.",
+    "No rule ties next_cursor to has_more, so a finished page can re-emit a cursor (a client then replays a page it already consumed) and a page with more rows can omit the cursor and strand them.",
+    "projectsQuery.cursor and tasksQuery.cursor carry the same unbounded shape, so a malformed request cursor is refused by the service, not by the contract.",
+    "fixtures/invalid/tasks-cursor-over-limit.response.json is the only cursor defect the pinned validator can prove today."
+  ],
+  "rationale": [
+    "The module already emits unpadded base64url of a JSON pair, and x-sam.pagination.style is opaque_cursor; a charset bound plus length is the smallest rule that keeps the value opaque while forbidding padding and markup.",
+    "has_more and next_cursor are one fact: the pair is either a terminal page or a continuation. Expressing that with if/then matches how $defs.counts already enforces unavailable-total in both directions.",
+    "The change belongs to the initial release rather than an amendment: portal.v1 is still READY FOR REVIEW and none of its consumers is published."
+  ],
+  "scope": {
+    "definitions_touched": ["pagination", "projectsQuery", "tasksQuery"],
+    "responses_affected": ["projectsResponse", "tasksResponse"],
+    "responses_not_affected": [
+      "settingsResponse, supervisionResponse, usageResponse and the mutation responses do not reference $defs.pagination"
+    ],
+    "excluded_on_purpose": [
+      "returned <= limit: a page-length rule, not a cursor rule; it needs its own review and would also have to cover items.maxItems",
+      "truncated must equal has_more: duplicated state is a service projection question, not a cursor question",
+      "cursor bound to workspace_id or filter set: that is a service invariant and cannot be expressed in this schema subset"
+    ]
+  },
+  "operations": [
+    {
+      "op": "add",
+      "path": "/$defs/pagination/properties/next_cursor/pattern",
+      "value": "^[A-Za-z0-9_-]{1,512}$",
+      "note": "Unpadded base64url alphabet, no '=', no whitespace, no JSON punctuation; length stays bounded by the existing maxLength."
+    },
+    {
+      "op": "add",
+      "path": "/$defs/pagination/allOf",
+      "value": [
+        {
+          "if": {
+            "properties": {
+              "has_more": {
+                "const": true
+              }
+            },
+            "required": [
+              "has_more"
+            ]
+          },
+          "then": {
+            "properties": {
+              "next_cursor": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "has_more": {
+                "const": false
+              }
+            },
+            "required": [
+              "has_more"
+            ]
+          },
+          "then": {
+            "properties": {
+              "next_cursor": {
+                "const": null
+              }
+            }
+          }
+        }
+      ],
+      "note": "A continuation page must carry a cursor; a terminal page must clear it."
+    },
+    {
+      "op": "add",
+      "path": "/$defs/projectsQuery/properties/cursor/pattern",
+      "value": "^[A-Za-z0-9_-]{1,512}$",
+      "note": "The request bound matches the response bound, so a padded or markup cursor is refused as invalid_request before any read."
+    },
+    {
+      "op": "add",
+      "path": "/$defs/tasksQuery/properties/cursor/pattern",
+      "value": "^[A-Za-z0-9_-]{1,512}$",
+      "note": "Same bound for the task query."
+    }
+  ],
+  "validator_support": {
+    "supported_today": ["type", "const", "enum", "allOf", "if/then", "minLength", "maxLength", "minItems", "maxItems", "minimum", "maximum"],
+    "missing_keyword": "pattern",
+    "required_change": "In validate_contract.py's visit(), after the string length checks: if 'pattern' in rule and re.search(rule['pattern'], value) is None: errors.append(f\"{path}: does not match the declared pattern\").",
+    "consequence_if_not_implemented": "The two consistency rules still apply because allOf/if/then are supported; the charset rule would be ignored silently, so the syntax half would pass vacuously. That is why this delta is not applied: a half-enforced rule is worse than a documented gap."
+  },
+  "proposed_negatives": [
+    {
+      "case": "finished page that re-emits a cursor (replay trap)",
+      "base_fixture": "fixtures/valid/tasks-unavailable-total.response.json",
+      "mutation": {
+        "pagination.has_more": false
+      },
+      "expected_error": "document.pagination.next_cursor: unexpected constant"
+    },
+    {
+      "case": "page with more rows that drops the cursor",
+      "base_fixture": "fixtures/valid/tasks-unavailable-total.response.json",
+      "mutation": {
+        "pagination.next_cursor": null
+      },
+      "expected_error": "document.pagination.next_cursor: invalid type"
+    },
+    {
+      "case": "padded or non-base64url cursor",
+      "base_fixture": "fixtures/valid/tasks-unavailable-total.response.json",
+      "mutation": {
+        "pagination.next_cursor": "eyJ1IjoiMjAyNi0xMS0yNlQwODozMDowMFoiLCJpIjoiOTAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMjAyIn0="
+      },
+      "expected_error": "document.pagination.next_cursor: does not match the declared pattern"
+    }
+  ],
+  "effect_on_committed_fixtures": {
+    "valid_pages_already_compliant": [
+      "fixtures/valid/projects.response.json",
+      "fixtures/valid/tasks.response.json",
+      "fixtures/valid/projects-empty.response.json",
+      "fixtures/valid/tasks-empty.response.json",
+      "fixtures/valid/tasks-by-project.response.json",
+      "fixtures/valid/tasks-unavailable-total.response.json",
+      "fixtures/valid/tasks-unavailable-total-page-two.response.json",
+      "fixtures/synthetic/projects.response.json",
+      "fixtures/synthetic/projects-unavailable-total.response.json",
+      "fixtures/synthetic/tasks.response.json"
+    ],
+    "already_rejected": ["fixtures/invalid/tasks-cursor-over-limit.response.json"],
+    "breaking_change_for_consumers": false
+  },
+  "apply_sequence": [
+    "Obtain an explicit Codex request and an independent reviewer; this implementer does not self-accept.",
+    "Add the pattern keyword to validate_contract.py and cover it with a validator unit test.",
+    "Apply the four operations to portal-contract.v1.json.",
+    "Add the three proposed negatives to fixtures/invalid and list them in expectations.v1.json.",
+    "Run validate_contract.py, the portal-data suite and validation_dossier.py; regenerate contract-manifest.v1.json and refresh the ledger hashes.",
+    "Pin the reviewed commit as a new DATA revision, then let the UI pin move deliberately; d5492fd remains valid for the schema it describes.",
+    "Release note for portal-adapter and portal-service: a cursor must be unpadded base64url and must be null exactly when has_more is false."
+  ],
+  "review": {
+    "reviewer": "to be assigned independently; not this implementer",
+    "self_acceptance": false,
+    "decision": "pending"
+  },
+  "note": "This file is a proposal, not a contract: it is not referenced by portal-contract.v1.json, the manifest, the ledger or any consumer. The committed contract and validator still hash to the values in target, and the accepted DATA pin d5492fd is unchanged. No SQL, grant, role, database connection or live observation is involved."
+}

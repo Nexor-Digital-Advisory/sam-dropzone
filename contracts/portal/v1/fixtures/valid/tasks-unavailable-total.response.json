@@ -1,0 +1,52 @@
+{
+  "fixture": {
+    "resource": "tasks",
+    "kind": "response",
+    "note": "Bounded first page while the authorized total is unavailable: counts.total is null with basis=unavailable and never the page size. The next_cursor is the portal.v1 encoding of the synthetic boundary row; no page, total or session was read."
+  },
+  "document": {
+    "contract_version": "portal.v1",
+    "resource": "tasks",
+    "generated_at": "2026-11-26T09:00:00Z",
+    "provenance": {
+      "source": "postgresql:oms",
+      "contract_version": "portal.v1",
+      "mode": "snapshot",
+      "authorization": "server_authorized_scope",
+      "scope": {
+        "label": "Synthetic fixture scope; no real workspace",
+        "workspace_id": "90000000-0000-4000-8000-000000000010"
+      },
+      "observed_at": "2026-11-26T08:59:00Z",
+      "read_only": true
+    },
+    "pagination": {
+      "limit": 1,
+      "returned": 1,
+      "has_more": true,
+      "next_cursor": "eyJ1IjoiMjAyNi0xMS0yNlQwODozMDowMFoiLCJpIjoiOTAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMjAyIn0",
+      "order": "updated_at_desc_id_asc"
+    },
+    "counts": {
+      "total": null,
+      "basis": "unavailable"
+    },
+    "truncated": true,
+    "items": [
+      {
+        "id": "90000000-0000-4000-8000-000000000202",
+        "workspace_id": "90000000-0000-4000-8000-000000000010",
+        "project_id": null,
+        "code": "TSK-STANDALONE",
+        "title": "Fictional standalone research item",
+        "status": "blocked",
+        "priority": "normal",
+        "work_type": "research",
+        "owner_id": null,
+        "owner_label": null,
+        "target_at": null,
+        "updated_at": "2026-11-26T08:30:00Z"
+      }
+    ]
+  }
+}

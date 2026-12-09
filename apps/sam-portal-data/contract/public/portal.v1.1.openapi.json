@@ -1,0 +1,6276 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "SAM Portal public contract",
+    "version": "1.1.0",
+    "summary": "portal.v1.1: the pinned portal.v1 operations plus 27 DATA read operations.",
+    "description": "Generated from contract/public/portal.v1.1.json. The 10 portal.v1 operations remain deployment-defined and are listed under x-portal-operations; only the 27 DATA operations have a published path."
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "Deployment-defined base path; /api/v1 remains conditional (D-I1-04)."
+    }
+  ],
+  "paths": {
+    "/v1/data/principal": {
+      "get": {
+        "operationId": "data_identity_principal",
+        "summary": "data.identity.principal — identity",
+        "tags": [
+          "identity"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Contract response envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/data_response_identity_principal"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Safe error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-sam-availability": "code_ready_binding_pending",
+        "x-sam-authority": "identity"
+      }
+    },
+    "/v1/data/authorization/scope": {
+      "get": {
+        "operationId": "data_authorization_scope",
+        "summary": "data.authorization.scope — authorization",
+        "tags": [
+          "authorization"
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Contract response envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/data_response_authorization_scope"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Safe error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-sam-availability": "code_ready_binding_pending",
+        "x-sam-authority": "authorization"
+      }
+    },
+    "/v1/data/authorization/revocations/check": {
+      "get": {
+        "operationId": "data_authorization_revocation",
+        "summary": "data.authorization.revocation — authorization",
+        "tags": [
+          "authorization"
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "resource_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "resource_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Contract response envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/data_response_authorization_revocation"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Safe error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-sam-availability": "code_ready_binding_pending",
+        "x-sam-authority": "authorization"
+      }
+    },
+    "/v1/data/informational/states": {
+      "get": {
+        "operationId": "data_informational_states",
+        "summary": "data.informational.states — informational",
+        "tags": [
+          "informational"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Contract response envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/data_response_informational_states"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Safe error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-sam-availability": "code_ready",
+        "x-sam-authority": "informational"
+      }
+    },
+    "/v1/data/traceability/events": {
+      "get": {
+        "operationId": "data_traceability_events",
+        "summary": "data.traceability.events — traceability",
+        "tags": [
+          "traceability"
+        ],
+        "parameters": [
+          {
+            "name": "work_item_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Contract response envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/data_response_traceability_events"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Safe error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-sam-availability": "code_ready_binding_pending",
+        "x-sam-authority": "traceability"
+      }
+    },
+    "/v1/data/directory/actors": {
+      "get": {
+        "operationId": "data_directory_actors_list",
+        "summary": "data.directory.actors.list — directory-catalog",
+        "tags": [
+          "directory-catalog"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Contract response envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/data_response_directory_actors_list"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Safe error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-sam-availability": "code_ready_binding_pending",
+        "x-sam-authority": "directory-catalog"
+      }
+    },
+    "/v1/data/directory/actors/{id}": {
+      "get": {
+        "operationId": "data_directory_actors_get",
+        "summary": "data.directory.actors.get — directory-catalog",
+        "tags": [
+          "directory-catalog"
+        ],
+        "parameters": [
+          {
+            "name": "principal_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "agent_profile_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Contract response envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/data_response_directory_actors_get"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Safe error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-sam-availability": "code_ready_binding_pending",
+        "x-sam-authority": "directory-catalog"
+      }
+    },
+    "/v1/data/directory/actors/{agent_profile_id}/definition": {
+      "get": {
+        "operationId": "data_directory_definition_get",
+        "summary": "data.directory.definition.get — directory-definition",
+        "tags": [
+          "directory-definition"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Contract response envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/data_response_directory_definition_get"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Safe error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-sam-availability": "blocked_missing_rubric",
+        "x-sam-authority": "directory-definition"
+      }
+    },
+    "/v1/data/directory/actors/{agent_profile_id}/deployments": {
+      "get": {
+        "operationId": "data_directory_deployments_list",
+        "summary": "data.directory.deployments.list — directory-deployments",
+        "tags": [
+          "directory-deployments"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Contract response envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/data_response_directory_deployments_list"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Safe error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-sam-availability": "code_ready_binding_pending",
+        "x-sam-authority": "directory-deployments"
+      }
+    },
+    "/v1/data/directory/actors/{agent_profile_id}/operations": {
+      "get": {
+        "operationId": "data_directory_operations_get",
+        "summary": "data.directory.operations.get — directory-deployments",
+        "tags": [
+          "directory-deployments"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Contract response envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/data_response_directory_operations_get"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Safe error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-sam-availability": "code_ready_binding_pending",
+        "x-sam-authority": "directory-deployments"
+      }
+    },
+    "/v1/data/directory/exceptions": {
+      "get": {
+        "operationId": "data_directory_exceptions_list",
+        "summary": "data.directory.exceptions.list — directory-exceptions",
+        "tags": [
+          "directory-exceptions"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Contract response envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/data_response_directory_exceptions_list"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Safe error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-sam-availability": "code_ready_binding_pending",
+        "x-sam-authority": "directory-exceptions"
+      }
+    },
+    "/v1/data/projects": {
+      "get": {
+        "operationId": "data_projects_list",
+        "summary": "data.projects.list — projects",
+        "tags": [
+          "projects"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Contract response envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/data_response_projects_list"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Safe error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-sam-availability": "snapshot_available",
+        "x-sam-authority": "projects"
+      }
+    },
+    "/v1/data/projects/resolve": {
+      "get": {
+        "operationId": "data_projects_resolve",
+        "summary": "data.projects.resolve — projects",
+        "tags": [
+          "projects"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "code",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Contract response envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/data_response_projects_resolve"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Safe error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-sam-availability": "snapshot_available",
+        "x-sam-authority": "projects"
+      }
+    },
+    "/v1/data/projects/{project_id}": {
+      "get": {
+        "operationId": "data_projects_detail",
+        "summary": "data.projects.detail — projects",
+        "tags": [
+          "projects"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Contract response envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/data_response_projects_detail"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Safe error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-sam-availability": "snapshot_available",
+        "x-sam-authority": "projects"
+      }
+    },
+    "/v1/data/work-items": {
+      "get": {
+        "operationId": "data_work_items_list",
+        "summary": "data.work-items.list — work-items",
+        "tags": [
+          "work-items"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Contract response envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/data_response_work_items_list"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Safe error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-sam-availability": "snapshot_available",
+        "x-sam-authority": "work-items"
+      }
+    },
+    "/v1/data/work-items/resolve": {
+      "get": {
+        "operationId": "data_work_items_resolve",
+        "summary": "data.work-items.resolve — work-items",
+        "tags": [
+          "work-items"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "code",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Contract response envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/data_response_work_items_resolve"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Safe error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-sam-availability": "snapshot_available",
+        "x-sam-authority": "work-items"
+      }
+    },
+    "/v1/data/work-items/{work_item_id}": {
+      "get": {
+        "operationId": "data_work_items_detail",
+        "summary": "data.work-items.detail — work-items",
+        "tags": [
+          "work-items"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Contract response envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/data_response_work_items_detail"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Safe error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-sam-availability": "snapshot_available",
+        "x-sam-authority": "work-items"
+      }
+    },
+    "/v1/data/blockers": {
+      "get": {
+        "operationId": "data_blockers_list",
+        "summary": "data.blockers.list — blockers",
+        "tags": [
+          "blockers"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Contract response envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/data_response_blockers_list"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Safe error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-sam-availability": "code_ready_binding_pending",
+        "x-sam-authority": "blockers"
+      }
+    },
+    "/v1/data/blockers/resolve": {
+      "get": {
+        "operationId": "data_blockers_resolve",
+        "summary": "data.blockers.resolve — blockers",
+        "tags": [
+          "blockers"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "work_item_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Contract response envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/data_response_blockers_resolve"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Safe error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-sam-availability": "code_ready_binding_pending",
+        "x-sam-authority": "blockers"
+      }
+    },
+    "/v1/data/blockers/{blocker_id}": {
+      "get": {
+        "operationId": "data_blockers_detail",
+        "summary": "data.blockers.detail — blockers",
+        "tags": [
+          "blockers"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Contract response envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/data_response_blockers_detail"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Safe error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-sam-availability": "code_ready_binding_pending",
+        "x-sam-authority": "blockers"
+      }
+    },
+    "/v1/data/blockers/{blocker_id}/ownership": {
+      "get": {
+        "operationId": "data_blockers_ownership",
+        "summary": "data.blockers.ownership — blocker-ownership",
+        "tags": [
+          "blocker-ownership"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Contract response envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/data_response_blockers_ownership"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Safe error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-sam-availability": "code_ready_binding_pending",
+        "x-sam-authority": "blocker-ownership"
+      }
+    },
+    "/v1/data/blockers/{blocker_id}/resolution": {
+      "get": {
+        "operationId": "data_blockers_resolution",
+        "summary": "data.blockers.resolution — blocker-resolution",
+        "tags": [
+          "blocker-resolution"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Contract response envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/data_response_blockers_resolution"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Safe error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-sam-availability": "code_ready_binding_pending",
+        "x-sam-authority": "blocker-resolution"
+      }
+    },
+    "/v1/data/references": {
+      "get": {
+        "operationId": "data_references_list",
+        "summary": "data.references.list — references",
+        "tags": [
+          "references"
+        ],
+        "parameters": [
+          {
+            "name": "work_item_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Contract response envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/data_response_references_list"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Safe error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-sam-availability": "code_ready_binding_pending",
+        "x-sam-authority": "references"
+      }
+    },
+    "/v1/data/references/{document_id}": {
+      "get": {
+        "operationId": "data_references_detail",
+        "summary": "data.references.detail — references",
+        "tags": [
+          "references"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Contract response envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/data_response_references_detail"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Safe error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-sam-availability": "code_ready_binding_pending",
+        "x-sam-authority": "references"
+      }
+    },
+    "/v1/data/evidence/{evidence_id}": {
+      "get": {
+        "operationId": "data_evidence_detail",
+        "summary": "data.evidence.detail — evidence",
+        "tags": [
+          "evidence"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Contract response envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/data_response_evidence_detail"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Safe error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-sam-availability": "code_ready_binding_pending",
+        "x-sam-authority": "evidence"
+      }
+    },
+    "/v1/data/references/{document_id}/open": {
+      "get": {
+        "operationId": "data_references_open",
+        "summary": "data.references.open — source-access",
+        "tags": [
+          "source-access"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Contract response envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/data_response_references_open"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Safe error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-sam-availability": "blocked_missing_policy",
+        "x-sam-authority": "source-access"
+      }
+    },
+    "/v1/data/recovery/read": {
+      "post": {
+        "operationId": "data_recovery_read",
+        "summary": "data.recovery.read — recovery",
+        "tags": [
+          "recovery"
+        ],
+        "parameters": [
+          {
+            "name": "resource",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "workspace_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Contract response envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/data_response_recovery_read"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Safe error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-sam-availability": "code_ready_binding_pending",
+        "x-sam-authority": "recovery"
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "provenance": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source",
+          "contract_version",
+          "mode",
+          "authorization",
+          "scope",
+          "observed_at",
+          "read_only"
+        ],
+        "properties": {
+          "source": {
+            "enum": [
+              "postgresql:oms",
+              "synthetic:fixture"
+            ]
+          },
+          "contract_version": {
+            "const": "portal.v1"
+          },
+          "mode": {
+            "enum": [
+              "snapshot",
+              "live",
+              "synthetic"
+            ]
+          },
+          "authorization": {
+            "enum": [
+              "server_authorized_scope",
+              "trusted_operator_projection",
+              "none"
+            ]
+          },
+          "scope": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "label",
+              "workspace_id"
+            ],
+            "properties": {
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "workspace_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              }
+            }
+          },
+          "observed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "read_only": {
+            "type": "boolean"
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "source": {
+                  "const": "synthetic:fixture"
+                }
+              },
+              "required": [
+                "source"
+              ]
+            },
+            "then": {
+              "properties": {
+                "mode": {
+                  "const": "synthetic"
+                },
+                "authorization": {
+                  "const": "none"
+                },
+                "observed_at": {
+                  "const": null
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "mode": {
+                  "const": "synthetic"
+                }
+              },
+              "required": [
+                "mode"
+              ]
+            },
+            "then": {
+              "properties": {
+                "source": {
+                  "const": "synthetic:fixture"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "source": {
+                  "const": "postgresql:oms"
+                }
+              },
+              "required": [
+                "source"
+              ]
+            },
+            "then": {
+              "properties": {
+                "mode": {
+                  "enum": [
+                    "snapshot",
+                    "live"
+                  ]
+                },
+                "authorization": {
+                  "enum": [
+                    "server_authorized_scope",
+                    "trusted_operator_projection"
+                  ]
+                },
+                "observed_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "mode": {
+                  "enum": [
+                    "snapshot",
+                    "live"
+                  ]
+                }
+              },
+              "required": [
+                "mode"
+              ]
+            },
+            "then": {
+              "properties": {
+                "source": {
+                  "const": "postgresql:oms"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "pagination": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "limit",
+          "returned",
+          "has_more",
+          "next_cursor",
+          "order"
+        ],
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "returned": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "has_more": {
+            "type": "boolean"
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 512
+          },
+          "order": {
+            "enum": [
+              "updated_at_desc_id_asc"
+            ]
+          }
+        }
+      },
+      "counts": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "total",
+          "basis"
+        ],
+        "properties": {
+          "total": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "basis": {
+            "enum": [
+              "scoped_rows",
+              "unavailable"
+            ]
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "basis": {
+                  "const": "unavailable"
+                }
+              },
+              "required": [
+                "basis"
+              ]
+            },
+            "then": {
+              "properties": {
+                "total": {
+                  "const": null
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "total": {
+                  "const": null
+                }
+              },
+              "required": [
+                "total"
+              ]
+            },
+            "then": {
+              "properties": {
+                "basis": {
+                  "const": "unavailable"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "project": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "workspace_id",
+          "portfolio_id",
+          "code",
+          "name",
+          "objective",
+          "status",
+          "priority",
+          "owner_principal_id",
+          "owner_label",
+          "target_date",
+          "updated_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "portfolio_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "objective": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "status": {
+            "enum": [
+              "proposed",
+              "discovery",
+              "awaiting_approval",
+              "approved",
+              "active",
+              "blocked",
+              "on_hold",
+              "completed",
+              "cancelled",
+              "archived"
+            ]
+          },
+          "priority": {
+            "enum": [
+              "critical",
+              "high",
+              "normal",
+              "low"
+            ]
+          },
+          "owner_principal_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "owner_label": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 120
+          },
+          "target_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "task": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "workspace_id",
+          "project_id",
+          "code",
+          "title",
+          "status",
+          "priority",
+          "work_type",
+          "owner_id",
+          "owner_label",
+          "target_at",
+          "updated_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "project_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 120
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          },
+          "status": {
+            "enum": [
+              "intake",
+              "triage",
+              "planned",
+              "awaiting_approval",
+              "ready",
+              "assigned",
+              "in_progress",
+              "blocked",
+              "in_review",
+              "partially_accepted",
+              "awaiting_final_approval",
+              "done",
+              "cancelled",
+              "archived"
+            ]
+          },
+          "priority": {
+            "enum": [
+              "critical",
+              "high",
+              "normal",
+              "low"
+            ]
+          },
+          "work_type": {
+            "enum": [
+              "epic",
+              "feature",
+              "story",
+              "task",
+              "incident",
+              "research",
+              "decision",
+              "change"
+            ]
+          },
+          "owner_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "owner_label": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 120
+          },
+          "target_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "assignment": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "work_item_id",
+          "agent_profile_id",
+          "assignment_status",
+          "assigned_at",
+          "due_at",
+          "released_at",
+          "updated_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "work_item_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "agent_profile_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "assignment_status": {
+            "enum": [
+              "active",
+              "paused",
+              "released",
+              "completed",
+              "failed"
+            ]
+          },
+          "assigned_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "due_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "released_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "attentionItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "category",
+          "subject_type",
+          "subject_id",
+          "project_id",
+          "title",
+          "priority",
+          "due_at",
+          "age_days"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "category": {
+            "enum": [
+              "blocked_project",
+              "blocked_task",
+              "pending_approval",
+              "open_blocker",
+              "overdue_task"
+            ]
+          },
+          "subject_type": {
+            "enum": [
+              "project",
+              "task",
+              "approval_request",
+              "blocker"
+            ]
+          },
+          "subject_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "project_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          },
+          "priority": {
+            "enum": [
+              "critical",
+              "high",
+              "normal",
+              "low",
+              null
+            ]
+          },
+          "due_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "age_days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          }
+        }
+      },
+      "settingsPlatform": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "name",
+          "platform_type",
+          "status"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "platform_type": {
+            "enum": [
+              "agent_runtime",
+              "model_router",
+              "workflow",
+              "database",
+              "integration",
+              "monitoring",
+              "other"
+            ]
+          },
+          "status": {
+            "enum": [
+              "planned",
+              "active",
+              "degraded",
+              "offline",
+              "retired"
+            ]
+          }
+        }
+      },
+      "settingsEnvironment": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "name",
+          "environment_type",
+          "status",
+          "observed_at"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "environment_type": {
+            "enum": [
+              "local",
+              "vps",
+              "cloud",
+              "development",
+              "staging",
+              "production"
+            ]
+          },
+          "status": {
+            "enum": [
+              "planned",
+              "active",
+              "degraded",
+              "offline",
+              "retired"
+            ]
+          },
+          "observed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "toolCounts": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "count",
+          "basis",
+          "by_operation_class",
+          "truncated"
+        ],
+        "properties": {
+          "count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "basis": {
+            "enum": [
+              "catalog_rows",
+              "unavailable"
+            ]
+          },
+          "by_operation_class": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "read",
+              "write",
+              "create",
+              "delete",
+              "admin",
+              "other"
+            ],
+            "properties": {
+              "read": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "write": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "create": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "delete": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "admin": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "other": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              }
+            }
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        }
+      },
+      "mcpCounts": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "count",
+          "basis",
+          "by_status",
+          "truncated"
+        ],
+        "properties": {
+          "count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "basis": {
+            "enum": [
+              "catalog_rows",
+              "unavailable"
+            ]
+          },
+          "by_status": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "proposed",
+              "configured",
+              "authorized",
+              "verified",
+              "disabled",
+              "retired"
+            ],
+            "properties": {
+              "proposed": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "configured": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "authorized": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "verified": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "disabled": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "retired": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              }
+            }
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        }
+      },
+      "integrationCounts": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "count",
+          "basis",
+          "by_status",
+          "other_scope_count",
+          "truncated"
+        ],
+        "properties": {
+          "count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "basis": {
+            "enum": [
+              "catalog_rows",
+              "unavailable"
+            ]
+          },
+          "by_status": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "proposed",
+              "configured",
+              "authorized",
+              "verified",
+              "disabled",
+              "revoked"
+            ],
+            "properties": {
+              "proposed": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "configured": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "authorized": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "verified": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "disabled": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "revoked": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              }
+            }
+          },
+          "other_scope_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        }
+      },
+      "permissionCounts": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "role_code_count",
+          "membership_count",
+          "basis"
+        ],
+        "properties": {
+          "role_code_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "membership_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "basis": {
+            "enum": [
+              "scoped_rows",
+              "unavailable"
+            ]
+          }
+        }
+      },
+      "projectsResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "contract_version",
+          "resource",
+          "generated_at",
+          "provenance",
+          "pagination",
+          "counts",
+          "truncated",
+          "items"
+        ],
+        "properties": {
+          "contract_version": {
+            "const": "portal.v1"
+          },
+          "resource": {
+            "const": "projects"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/provenance"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/pagination"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/counts"
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "$ref": "#/components/schemas/project"
+            }
+          }
+        }
+      },
+      "tasksResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "contract_version",
+          "resource",
+          "generated_at",
+          "provenance",
+          "pagination",
+          "counts",
+          "truncated",
+          "items"
+        ],
+        "properties": {
+          "contract_version": {
+            "const": "portal.v1"
+          },
+          "resource": {
+            "const": "tasks"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/provenance"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/pagination"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/counts"
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "$ref": "#/components/schemas/task"
+            }
+          }
+        }
+      },
+      "settingsResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "contract_version",
+          "resource",
+          "generated_at",
+          "provenance",
+          "catalog_scope",
+          "health",
+          "environments",
+          "environments_total",
+          "environments_truncated",
+          "platforms",
+          "platforms_total",
+          "platforms_truncated",
+          "tools",
+          "mcp_servers",
+          "integrations",
+          "permissions"
+        ],
+        "properties": {
+          "contract_version": {
+            "const": "portal.v1"
+          },
+          "resource": {
+            "const": "settings"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/provenance"
+          },
+          "catalog_scope": {
+            "const": "installation_catalog"
+          },
+          "health": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "status",
+              "basis"
+            ],
+            "properties": {
+              "status": {
+                "const": "unknown"
+              },
+              "basis": {
+                "const": "declared catalog status only; no runtime probe"
+              }
+            }
+          },
+          "environments": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/settingsEnvironment"
+            }
+          },
+          "environments_total": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "environments_truncated": {
+            "type": "boolean"
+          },
+          "platforms": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/settingsPlatform"
+            }
+          },
+          "platforms_total": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "platforms_truncated": {
+            "type": "boolean"
+          },
+          "tools": {
+            "$ref": "#/components/schemas/toolCounts"
+          },
+          "mcp_servers": {
+            "$ref": "#/components/schemas/mcpCounts"
+          },
+          "integrations": {
+            "$ref": "#/components/schemas/integrationCounts"
+          },
+          "permissions": {
+            "$ref": "#/components/schemas/permissionCounts"
+          }
+        }
+      },
+      "supervisionResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "contract_version",
+          "resource",
+          "generated_at",
+          "provenance",
+          "summary",
+          "items",
+          "items_limit",
+          "truncated"
+        ],
+        "properties": {
+          "contract_version": {
+            "const": "portal.v1"
+          },
+          "resource": {
+            "const": "supervision"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/provenance"
+          },
+          "summary": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "project_count",
+              "active_project_count",
+              "task_in_progress_count",
+              "blocked_task_count",
+              "pending_decision_count",
+              "basis"
+            ],
+            "properties": {
+              "project_count": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "active_project_count": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "task_in_progress_count": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "blocked_task_count": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "pending_decision_count": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "basis": {
+                "enum": [
+                  "scoped_rows",
+                  "unavailable"
+                ]
+              }
+            }
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/attentionItem"
+            }
+          },
+          "items_limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        }
+      },
+      "projectsQuery": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "workspace_id",
+          "status",
+          "priority",
+          "limit",
+          "cursor"
+        ],
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "enum": [
+              "proposed",
+              "discovery",
+              "awaiting_approval",
+              "approved",
+              "active",
+              "blocked",
+              "on_hold",
+              "completed",
+              "cancelled",
+              "archived",
+              null
+            ]
+          },
+          "priority": {
+            "enum": [
+              "critical",
+              "high",
+              "normal",
+              "low",
+              null
+            ]
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 512
+          }
+        }
+      },
+      "tasksQuery": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "workspace_id",
+          "project_id",
+          "status",
+          "priority",
+          "limit",
+          "cursor"
+        ],
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "project_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "status": {
+            "enum": [
+              "intake",
+              "triage",
+              "planned",
+              "awaiting_approval",
+              "ready",
+              "assigned",
+              "in_progress",
+              "blocked",
+              "in_review",
+              "partially_accepted",
+              "awaiting_final_approval",
+              "done",
+              "cancelled",
+              "archived",
+              null
+            ]
+          },
+          "priority": {
+            "enum": [
+              "critical",
+              "high",
+              "normal",
+              "low",
+              null
+            ]
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 512
+          }
+        }
+      },
+      "usageObservation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "provider_id",
+          "model_id",
+          "unit",
+          "quantity",
+          "state",
+          "observed_at",
+          "cost"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "provider_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "model_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "unit": {
+            "enum": [
+              "input_tokens",
+              "output_tokens",
+              "cached_tokens"
+            ]
+          },
+          "quantity": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "state": {
+            "enum": [
+              "observed",
+              "stale",
+              "unknown"
+            ]
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "cost": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "amount",
+              "currency",
+              "basis"
+            ],
+            "properties": {
+              "amount": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 32
+              },
+              "currency": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 3
+              },
+              "basis": {
+                "enum": [
+                  "measured",
+                  "estimated",
+                  "unknown",
+                  null
+                ]
+              }
+            }
+          }
+        }
+      },
+      "usageAggregate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "count",
+          "basis",
+          "unit",
+          "window_name",
+          "quantity",
+          "cost_aggregation"
+        ],
+        "properties": {
+          "count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "basis": {
+            "enum": [
+              "same_unit_window",
+              "mixed_units_windows",
+              "incomplete",
+              "unavailable"
+            ]
+          },
+          "unit": {
+            "enum": [
+              "input_tokens",
+              "output_tokens",
+              "cached_tokens",
+              null
+            ]
+          },
+          "window_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 40
+          },
+          "quantity": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "cost_aggregation": {
+            "const": "not_aggregated"
+          }
+        }
+      },
+      "usageResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "contract_version",
+          "resource",
+          "generated_at",
+          "provenance",
+          "window",
+          "stale_after_seconds",
+          "observations",
+          "aggregate",
+          "quota",
+          "excluded_count",
+          "unknown_rows",
+          "truncated"
+        ],
+        "properties": {
+          "contract_version": {
+            "const": "portal.v1"
+          },
+          "resource": {
+            "const": "usage"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/provenance"
+          },
+          "window": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "start",
+              "end",
+              "label"
+            ],
+            "properties": {
+              "start": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "end": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              }
+            }
+          },
+          "stale_after_seconds": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "observations": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "$ref": "#/components/schemas/usageObservation"
+            }
+          },
+          "aggregate": {
+            "$ref": "#/components/schemas/usageAggregate"
+          },
+          "quota": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "status",
+              "basis"
+            ],
+            "properties": {
+              "status": {
+                "const": "unknown"
+              },
+              "basis": {
+                "const": "no entitlement or quota source in OMS"
+              }
+            }
+          },
+          "excluded_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "unknown_rows": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        }
+      },
+      "projectCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "workspace_id",
+          "code",
+          "name",
+          "objective",
+          "priority",
+          "owner_principal_id",
+          "sponsor_principal_id",
+          "target_date"
+        ],
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "objective": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "priority": {
+            "enum": [
+              "critical",
+              "high",
+              "normal",
+              "low"
+            ]
+          },
+          "owner_principal_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "sponsor_principal_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "target_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          }
+        }
+      },
+      "projectUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 3,
+        "required": [
+          "project_id",
+          "expected_updated_at"
+        ],
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expected_updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "objective": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "status": {
+            "enum": [
+              "proposed",
+              "discovery",
+              "awaiting_approval",
+              "approved",
+              "active",
+              "blocked",
+              "on_hold",
+              "completed",
+              "cancelled",
+              "archived"
+            ]
+          },
+          "priority": {
+            "enum": [
+              "critical",
+              "high",
+              "normal",
+              "low"
+            ]
+          },
+          "owner_principal_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "sponsor_principal_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "target_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          }
+        }
+      },
+      "taskCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "workspace_id",
+          "project_id",
+          "code",
+          "title",
+          "work_type",
+          "priority",
+          "owner_id",
+          "target_at"
+        ],
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "project_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          },
+          "work_type": {
+            "enum": [
+              "epic",
+              "feature",
+              "story",
+              "task",
+              "incident",
+              "research",
+              "decision",
+              "change"
+            ]
+          },
+          "priority": {
+            "enum": [
+              "critical",
+              "high",
+              "normal",
+              "low"
+            ]
+          },
+          "owner_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "target_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "taskUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 3,
+        "required": [
+          "task_id",
+          "expected_updated_at"
+        ],
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expected_updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          },
+          "status": {
+            "enum": [
+              "intake",
+              "triage",
+              "planned",
+              "awaiting_approval",
+              "ready",
+              "assigned",
+              "in_progress",
+              "blocked",
+              "in_review",
+              "partially_accepted",
+              "awaiting_final_approval",
+              "done",
+              "cancelled",
+              "archived"
+            ]
+          },
+          "priority": {
+            "enum": [
+              "critical",
+              "high",
+              "normal",
+              "low"
+            ]
+          },
+          "owner_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "target_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "taskAssign": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "task_id",
+          "agent_profile_id",
+          "due_at",
+          "expected_updated_at"
+        ],
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "agent_profile_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "due_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "expected_updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "taskCriteriaPublish": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "task_id",
+          "expected_updated_at",
+          "criteria"
+        ],
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expected_updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "criteria": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/criterionInput"
+            }
+          }
+        }
+      },
+      "criterionInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ordinal",
+          "criterion_text",
+          "required",
+          "verification_method"
+        ],
+        "properties": {
+          "ordinal": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          },
+          "criterion_text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "verification_method": {
+            "enum": [
+              "review",
+              "automated",
+              "demonstration",
+              "measurement",
+              "other"
+            ]
+          }
+        }
+      },
+      "projectMutation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "contract_version",
+          "resource",
+          "applied",
+          "project"
+        ],
+        "properties": {
+          "contract_version": {
+            "const": "portal.v1"
+          },
+          "resource": {
+            "const": "project_mutation"
+          },
+          "applied": {
+            "enum": [
+              "created",
+              "updated"
+            ]
+          },
+          "project": {
+            "$ref": "#/components/schemas/project"
+          }
+        }
+      },
+      "taskMutation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "contract_version",
+          "resource",
+          "applied",
+          "task"
+        ],
+        "properties": {
+          "contract_version": {
+            "const": "portal.v1"
+          },
+          "resource": {
+            "const": "task_mutation"
+          },
+          "applied": {
+            "enum": [
+              "created",
+              "updated"
+            ]
+          },
+          "task": {
+            "$ref": "#/components/schemas/task"
+          }
+        }
+      },
+      "taskAssignment": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "contract_version",
+          "resource",
+          "applied",
+          "task",
+          "assignment"
+        ],
+        "properties": {
+          "contract_version": {
+            "const": "portal.v1"
+          },
+          "resource": {
+            "const": "task_assignment"
+          },
+          "applied": {
+            "const": "assigned"
+          },
+          "task": {
+            "$ref": "#/components/schemas/task"
+          },
+          "assignment": {
+            "$ref": "#/components/schemas/assignment"
+          }
+        }
+      },
+      "errorResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "contract_version",
+          "error"
+        ],
+        "properties": {
+          "contract_version": {
+            "const": "portal.v1"
+          },
+          "error": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "code",
+              "message",
+              "field",
+              "retryable",
+              "request_id"
+            ],
+            "properties": {
+              "code": {
+                "enum": [
+                  "invalid_request",
+                  "unknown_field",
+                  "forbidden_actor_field",
+                  "unauthenticated",
+                  "out_of_scope",
+                  "not_found",
+                  "conflict",
+                  "version_mismatch",
+                  "rate_limited",
+                  "unavailable",
+                  "internal"
+                ]
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "field": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 200
+              },
+              "retryable": {
+                "type": "boolean"
+              },
+              "request_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              }
+            }
+          }
+        }
+      },
+      "data_uuid": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "data_dateTime": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "data_fact": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "state",
+          "value",
+          "reason",
+          "basis"
+        ],
+        "properties": {
+          "state": {
+            "enum": [
+              "confirmed",
+              "absent",
+              "unknown",
+              "unavailable",
+              "withheld"
+            ]
+          },
+          "value": true,
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "basis": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "data_owner": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "state",
+          "ref",
+          "label",
+          "label_authorized",
+          "evidence_ref",
+          "identity_proven",
+          "executor_used_as_owner"
+        ],
+        "properties": {
+          "state": {
+            "enum": [
+              "confirmed_named",
+              "confirmed_unnamed",
+              "absence_confirmed",
+              "unknown",
+              "unavailable"
+            ]
+          },
+          "ref": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "label_authorized": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "evidence_ref": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "identity_proven": {
+            "type": "boolean"
+          },
+          "executor_used_as_owner": {
+            "const": false
+          }
+        },
+        "oneOf": [
+          {
+            "properties": {
+              "state": {
+                "const": "confirmed_named"
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1
+              },
+              "label_authorized": {
+                "const": true
+              },
+              "ref": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          {
+            "properties": {
+              "state": {
+                "const": "confirmed_unnamed"
+              },
+              "label": {
+                "const": null
+              },
+              "ref": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "properties": {
+              "state": {
+                "const": "absence_confirmed"
+              },
+              "evidence_ref": {
+                "type": "string",
+                "minLength": 1
+              },
+              "ref": {
+                "const": null
+              },
+              "label": {
+                "const": null
+              }
+            }
+          },
+          {
+            "properties": {
+              "state": {
+                "const": "unknown"
+              },
+              "ref": {
+                "const": null
+              },
+              "label": {
+                "const": null
+              }
+            }
+          },
+          {
+            "properties": {
+              "state": {
+                "const": "unavailable"
+              },
+              "ref": {
+                "const": null
+              },
+              "label": {
+                "const": null
+              }
+            }
+          }
+        ]
+      },
+      "data_counts": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "total",
+          "basis"
+        ],
+        "properties": {
+          "total": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "basis": {
+            "enum": [
+              "scoped_rows",
+              "accredited_total",
+              "unknown",
+              "unavailable"
+            ]
+          }
+        }
+      },
+      "data_coverage": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "coverage"
+        ],
+        "properties": {
+          "coverage": {
+            "enum": [
+              "complete",
+              "partial",
+              "unknown",
+              "unavailable"
+            ]
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "partial": {
+            "type": "boolean"
+          },
+          "total": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        }
+      },
+      "data_pagination": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "limit",
+          "returned",
+          "has_more",
+          "next_cursor",
+          "order"
+        ],
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "returned": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "has_more": {
+            "type": "boolean"
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "order": {
+            "const": "updated_at_desc_id_asc"
+          }
+        }
+      },
+      "data_provenance": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "source"
+        ],
+        "properties": {
+          "source": {
+            "type": "string",
+            "minLength": 1
+          },
+          "observed_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspace_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "data_error": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "reason",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "enum": [
+              "invalid_query",
+              "invalid_document",
+              "identity_unverifiable",
+              "not_authorized",
+              "revoked",
+              "unavailable",
+              "not_found",
+              "conflict",
+              "invalid_reference"
+            ]
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[a-z0-9_-]{1,64}$"
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "data_project": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "code",
+          "name",
+          "status",
+          "priority",
+          "owner",
+          "updated_at"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/data_uuid"
+          },
+          "code": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "type": "string",
+            "minLength": 1
+          },
+          "priority": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "owner": {
+            "$ref": "#/components/schemas/data_owner"
+          },
+          "updated_at": {
+            "$ref": "#/components/schemas/data_dateTime"
+          }
+        }
+      },
+      "data_workItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "code",
+          "title",
+          "status",
+          "priority",
+          "work_type",
+          "owner",
+          "project_id",
+          "updated_at"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/data_uuid"
+          },
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "type": "string",
+            "minLength": 1
+          },
+          "priority": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "work_type": {
+            "type": "string",
+            "minLength": 1
+          },
+          "owner": {
+            "$ref": "#/components/schemas/data_owner"
+          },
+          "project_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updated_at": {
+            "$ref": "#/components/schemas/data_dateTime"
+          }
+        }
+      },
+      "data_blocker": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "title",
+          "blocker_type",
+          "status",
+          "owner",
+          "work_item_id",
+          "project_id",
+          "opened_at"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/data_uuid"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "blocker_type": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "type": "string",
+            "minLength": 1
+          },
+          "owner": {
+            "$ref": "#/components/schemas/data_owner"
+          },
+          "work_item_id": {
+            "$ref": "#/components/schemas/data_uuid"
+          },
+          "project_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "opened_at": {
+            "$ref": "#/components/schemas/data_dateTime"
+          }
+        }
+      },
+      "data_actor": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "principal_id",
+          "agent_profile_id",
+          "name",
+          "definition",
+          "deployment_count"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "human",
+              "agent",
+              "service",
+              "unknown"
+            ]
+          },
+          "principal_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "agent_profile_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "$ref": "#/components/schemas/data_fact"
+          },
+          "definition": {
+            "$ref": "#/components/schemas/data_fact"
+          },
+          "deployment_count": {
+            "$ref": "#/components/schemas/data_fact"
+          }
+        }
+      },
+      "data_deployment": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "agent_profile_id",
+          "deployment_code",
+          "status",
+          "observed_at",
+          "freshness"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/data_uuid"
+          },
+          "agent_profile_id": {
+            "$ref": "#/components/schemas/data_uuid"
+          },
+          "deployment_code": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "$ref": "#/components/schemas/data_fact"
+          },
+          "observed_at": {
+            "$ref": "#/components/schemas/data_fact"
+          },
+          "freshness": {
+            "type": "object"
+          }
+        }
+      },
+      "data_exception": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "kind",
+          "subject_type",
+          "subject_id",
+          "detail",
+          "survivor",
+          "merged"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "type": "string",
+            "minLength": 1
+          },
+          "subject_type": {
+            "type": "string",
+            "minLength": 1
+          },
+          "subject_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "detail": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "survivor": {
+            "const": null
+          },
+          "merged": {
+            "const": false
+          }
+        }
+      },
+      "data_event": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "event_type",
+          "occurred_at",
+          "attribution",
+          "payload",
+          "minimised"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/data_uuid"
+          },
+          "event_type": {
+            "type": "string",
+            "minLength": 1
+          },
+          "occurred_at": {
+            "$ref": "#/components/schemas/data_dateTime"
+          },
+          "attribution": {
+            "$ref": "#/components/schemas/data_fact"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/data_fact"
+          },
+          "minimised": {
+            "const": true
+          }
+        }
+      },
+      "data_reference": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "title",
+          "document_type",
+          "external_system",
+          "canonical_url",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/data_uuid"
+          },
+          "title": {
+            "$ref": "#/components/schemas/data_fact"
+          },
+          "document_type": {
+            "$ref": "#/components/schemas/data_fact"
+          },
+          "external_system": {
+            "$ref": "#/components/schemas/data_fact"
+          },
+          "canonical_url": {
+            "$ref": "#/components/schemas/data_fact"
+          },
+          "status": {
+            "$ref": "#/components/schemas/data_fact"
+          }
+        }
+      },
+      "data_version": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "version_label",
+          "approved",
+          "captured_at",
+          "content_hash"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/data_uuid"
+          },
+          "version_label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "approved": {
+            "$ref": "#/components/schemas/data_fact"
+          },
+          "captured_at": {
+            "$ref": "#/components/schemas/data_fact"
+          },
+          "content_hash": {
+            "$ref": "#/components/schemas/data_fact"
+          }
+        }
+      },
+      "data_evidence": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "evidence_type",
+          "relation"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/data_uuid"
+          },
+          "evidence_type": {
+            "type": "string",
+            "minLength": 1
+          },
+          "relation": {
+            "$ref": "#/components/schemas/data_fact"
+          }
+        }
+      },
+      "data_response_identity_principal": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "contract_version",
+          "operation",
+          "resource",
+          "state",
+          "generated_at",
+          "authority",
+          "provenance",
+          "warnings"
+        ],
+        "properties": {
+          "contract_version": {
+            "const": "portal.v1.1"
+          },
+          "operation": {
+            "const": "data.identity.principal"
+          },
+          "resource": {
+            "type": "string",
+            "minLength": 1
+          },
+          "state": {
+            "enum": [
+              "confirmed",
+              "absent",
+              "unknown",
+              "unavailable",
+              "withheld",
+              "authorized",
+              "denied",
+              "granted",
+              "refreshed",
+              "unchanged",
+              "revoked",
+              "scope_changed"
+            ]
+          },
+          "generated_at": {
+            "$ref": "#/components/schemas/data_dateTime"
+          },
+          "authority": {
+            "type": "string",
+            "minLength": 1
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/data_provenance"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "items": {
+            "type": "array"
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "principal_id",
+              "actor_kind",
+              "authorization"
+            ]
+          },
+          "counts": {
+            "$ref": "#/components/schemas/data_counts"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/data_coverage"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/data_pagination"
+          }
+        }
+      },
+      "data_response_authorization_scope": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "contract_version",
+          "operation",
+          "resource",
+          "state",
+          "generated_at",
+          "authority",
+          "provenance",
+          "warnings"
+        ],
+        "properties": {
+          "contract_version": {
+            "const": "portal.v1.1"
+          },
+          "operation": {
+            "const": "data.authorization.scope"
+          },
+          "resource": {
+            "type": "string",
+            "minLength": 1
+          },
+          "state": {
+            "enum": [
+              "confirmed",
+              "absent",
+              "unknown",
+              "unavailable",
+              "withheld",
+              "authorized",
+              "denied",
+              "granted",
+              "refreshed",
+              "unchanged",
+              "revoked",
+              "scope_changed"
+            ]
+          },
+          "generated_at": {
+            "$ref": "#/components/schemas/data_dateTime"
+          },
+          "authority": {
+            "type": "string",
+            "minLength": 1
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/data_provenance"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "items": {
+            "type": "array"
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "granted",
+              "allowed",
+              "excluded"
+            ]
+          },
+          "counts": {
+            "$ref": "#/components/schemas/data_counts"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/data_coverage"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/data_pagination"
+          }
+        }
+      },
+      "data_response_authorization_revocation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "contract_version",
+          "operation",
+          "resource",
+          "state",
+          "generated_at",
+          "authority",
+          "provenance",
+          "warnings"
+        ],
+        "properties": {
+          "contract_version": {
+            "const": "portal.v1.1"
+          },
+          "operation": {
+            "const": "data.authorization.revocation"
+          },
+          "resource": {
+            "type": "string",
+            "minLength": 1
+          },
+          "state": {
+            "enum": [
+              "confirmed",
+              "absent",
+              "unknown",
+              "unavailable",
+              "withheld",
+              "authorized",
+              "denied",
+              "granted",
+              "refreshed",
+              "unchanged",
+              "revoked",
+              "scope_changed"
+            ]
+          },
+          "generated_at": {
+            "$ref": "#/components/schemas/data_dateTime"
+          },
+          "authority": {
+            "type": "string",
+            "minLength": 1
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/data_provenance"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "items": {
+            "type": "array"
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "granted"
+            ]
+          },
+          "counts": {
+            "$ref": "#/components/schemas/data_counts"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/data_coverage"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/data_pagination"
+          }
+        }
+      },
+      "data_response_informational_states": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "contract_version",
+          "operation",
+          "resource",
+          "state",
+          "generated_at",
+          "authority",
+          "provenance",
+          "warnings"
+        ],
+        "properties": {
+          "contract_version": {
+            "const": "portal.v1.1"
+          },
+          "operation": {
+            "const": "data.informational.states"
+          },
+          "resource": {
+            "type": "string",
+            "minLength": 1
+          },
+          "state": {
+            "enum": [
+              "confirmed",
+              "absent",
+              "unknown",
+              "unavailable",
+              "withheld",
+              "authorized",
+              "denied",
+              "granted",
+              "refreshed",
+              "unchanged",
+              "revoked",
+              "scope_changed"
+            ]
+          },
+          "generated_at": {
+            "$ref": "#/components/schemas/data_dateTime"
+          },
+          "authority": {
+            "type": "string",
+            "minLength": 1
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/data_provenance"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "items": {
+            "type": "array"
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "vocabulary",
+              "examples"
+            ]
+          },
+          "counts": {
+            "$ref": "#/components/schemas/data_counts"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/data_coverage"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/data_pagination"
+          }
+        }
+      },
+      "data_response_traceability_events": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "contract_version",
+          "operation",
+          "resource",
+          "state",
+          "generated_at",
+          "authority",
+          "provenance",
+          "warnings"
+        ],
+        "properties": {
+          "contract_version": {
+            "const": "portal.v1.1"
+          },
+          "operation": {
+            "const": "data.traceability.events"
+          },
+          "resource": {
+            "type": "string",
+            "minLength": 1
+          },
+          "state": {
+            "enum": [
+              "confirmed",
+              "absent",
+              "unknown",
+              "unavailable",
+              "withheld",
+              "authorized",
+              "denied",
+              "granted",
+              "refreshed",
+              "unchanged",
+              "revoked",
+              "scope_changed"
+            ]
+          },
+          "generated_at": {
+            "$ref": "#/components/schemas/data_dateTime"
+          },
+          "authority": {
+            "type": "string",
+            "minLength": 1
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/data_provenance"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/data_event"
+            }
+          },
+          "data": {
+            "type": "object"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/data_counts"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/data_coverage"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/data_pagination"
+          }
+        }
+      },
+      "data_response_directory_actors_list": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "contract_version",
+          "operation",
+          "resource",
+          "state",
+          "generated_at",
+          "authority",
+          "provenance",
+          "warnings"
+        ],
+        "properties": {
+          "contract_version": {
+            "const": "portal.v1.1"
+          },
+          "operation": {
+            "const": "data.directory.actors.list"
+          },
+          "resource": {
+            "type": "string",
+            "minLength": 1
+          },
+          "state": {
+            "enum": [
+              "confirmed",
+              "absent",
+              "unknown",
+              "unavailable",
+              "withheld",
+              "authorized",
+              "denied",
+              "granted",
+              "refreshed",
+              "unchanged",
+              "revoked",
+              "scope_changed"
+            ]
+          },
+          "generated_at": {
+            "$ref": "#/components/schemas/data_dateTime"
+          },
+          "authority": {
+            "type": "string",
+            "minLength": 1
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/data_provenance"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/data_actor"
+            }
+          },
+          "data": {
+            "type": "object"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/data_counts"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/data_coverage"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/data_pagination"
+          }
+        }
+      },
+      "data_response_directory_actors_get": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "contract_version",
+          "operation",
+          "resource",
+          "state",
+          "generated_at",
+          "authority",
+          "provenance",
+          "warnings"
+        ],
+        "properties": {
+          "contract_version": {
+            "const": "portal.v1.1"
+          },
+          "operation": {
+            "const": "data.directory.actors.get"
+          },
+          "resource": {
+            "type": "string",
+            "minLength": 1
+          },
+          "state": {
+            "enum": [
+              "confirmed",
+              "absent",
+              "unknown",
+              "unavailable",
+              "withheld",
+              "authorized",
+              "denied",
+              "granted",
+              "refreshed",
+              "unchanged",
+              "revoked",
+              "scope_changed"
+            ]
+          },
+          "generated_at": {
+            "$ref": "#/components/schemas/data_dateTime"
+          },
+          "authority": {
+            "type": "string",
+            "minLength": 1
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/data_provenance"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "items": {
+            "type": "array"
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "matched_by",
+              "actor"
+            ]
+          },
+          "counts": {
+            "$ref": "#/components/schemas/data_counts"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/data_coverage"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/data_pagination"
+          }
+        }
+      },
+      "data_response_directory_definition_get": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "contract_version",
+          "operation",
+          "resource",
+          "state",
+          "generated_at",
+          "authority",
+          "provenance",
+          "warnings"
+        ],
+        "properties": {
+          "contract_version": {
+            "const": "portal.v1.1"
+          },
+          "operation": {
+            "const": "data.directory.definition.get"
+          },
+          "resource": {
+            "type": "string",
+            "minLength": 1
+          },
+          "state": {
+            "enum": [
+              "confirmed",
+              "absent",
+              "unknown",
+              "unavailable",
+              "withheld",
+              "authorized",
+              "denied",
+              "granted",
+              "refreshed",
+              "unchanged",
+              "revoked",
+              "scope_changed"
+            ]
+          },
+          "generated_at": {
+            "$ref": "#/components/schemas/data_dateTime"
+          },
+          "authority": {
+            "type": "string",
+            "minLength": 1
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/data_provenance"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "items": {
+            "type": "array"
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "definition"
+            ]
+          },
+          "counts": {
+            "$ref": "#/components/schemas/data_counts"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/data_coverage"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/data_pagination"
+          }
+        }
+      },
+      "data_response_directory_deployments_list": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "contract_version",
+          "operation",
+          "resource",
+          "state",
+          "generated_at",
+          "authority",
+          "provenance",
+          "warnings"
+        ],
+        "properties": {
+          "contract_version": {
+            "const": "portal.v1.1"
+          },
+          "operation": {
+            "const": "data.directory.deployments.list"
+          },
+          "resource": {
+            "type": "string",
+            "minLength": 1
+          },
+          "state": {
+            "enum": [
+              "confirmed",
+              "absent",
+              "unknown",
+              "unavailable",
+              "withheld",
+              "authorized",
+              "denied",
+              "granted",
+              "refreshed",
+              "unchanged",
+              "revoked",
+              "scope_changed"
+            ]
+          },
+          "generated_at": {
+            "$ref": "#/components/schemas/data_dateTime"
+          },
+          "authority": {
+            "type": "string",
+            "minLength": 1
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/data_provenance"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/data_deployment"
+            }
+          },
+          "data": {
+            "type": "object"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/data_counts"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/data_coverage"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/data_pagination"
+          }
+        }
+      },
+      "data_response_directory_operations_get": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "contract_version",
+          "operation",
+          "resource",
+          "state",
+          "generated_at",
+          "authority",
+          "provenance",
+          "warnings"
+        ],
+        "properties": {
+          "contract_version": {
+            "const": "portal.v1.1"
+          },
+          "operation": {
+            "const": "data.directory.operations.get"
+          },
+          "resource": {
+            "type": "string",
+            "minLength": 1
+          },
+          "state": {
+            "enum": [
+              "confirmed",
+              "absent",
+              "unknown",
+              "unavailable",
+              "withheld",
+              "authorized",
+              "denied",
+              "granted",
+              "refreshed",
+              "unchanged",
+              "revoked",
+              "scope_changed"
+            ]
+          },
+          "generated_at": {
+            "$ref": "#/components/schemas/data_dateTime"
+          },
+          "authority": {
+            "type": "string",
+            "minLength": 1
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/data_provenance"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "items": {
+            "type": "array"
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "dimensions"
+            ]
+          },
+          "counts": {
+            "$ref": "#/components/schemas/data_counts"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/data_coverage"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/data_pagination"
+          }
+        }
+      },
+      "data_response_directory_exceptions_list": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "contract_version",
+          "operation",
+          "resource",
+          "state",
+          "generated_at",
+          "authority",
+          "provenance",
+          "warnings"
+        ],
+        "properties": {
+          "contract_version": {
+            "const": "portal.v1.1"
+          },
+          "operation": {
+            "const": "data.directory.exceptions.list"
+          },
+          "resource": {
+            "type": "string",
+            "minLength": 1
+          },
+          "state": {
+            "enum": [
+              "confirmed",
+              "absent",
+              "unknown",
+              "unavailable",
+              "withheld",
+              "authorized",
+              "denied",
+              "granted",
+              "refreshed",
+              "unchanged",
+              "revoked",
+              "scope_changed"
+            ]
+          },
+          "generated_at": {
+            "$ref": "#/components/schemas/data_dateTime"
+          },
+          "authority": {
+            "type": "string",
+            "minLength": 1
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/data_provenance"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/data_exception"
+            }
+          },
+          "data": {
+            "type": "object"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/data_counts"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/data_coverage"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/data_pagination"
+          }
+        }
+      },
+      "data_response_projects_list": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "contract_version",
+          "operation",
+          "resource",
+          "state",
+          "generated_at",
+          "authority",
+          "provenance",
+          "warnings"
+        ],
+        "properties": {
+          "contract_version": {
+            "const": "portal.v1.1"
+          },
+          "operation": {
+            "const": "data.projects.list"
+          },
+          "resource": {
+            "type": "string",
+            "minLength": 1
+          },
+          "state": {
+            "enum": [
+              "confirmed",
+              "absent",
+              "unknown",
+              "unavailable",
+              "withheld",
+              "authorized",
+              "denied",
+              "granted",
+              "refreshed",
+              "unchanged",
+              "revoked",
+              "scope_changed"
+            ]
+          },
+          "generated_at": {
+            "$ref": "#/components/schemas/data_dateTime"
+          },
+          "authority": {
+            "type": "string",
+            "minLength": 1
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/data_provenance"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/data_project"
+            }
+          },
+          "data": {
+            "type": "object"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/data_counts"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/data_coverage"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/data_pagination"
+          }
+        }
+      },
+      "data_response_projects_resolve": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "contract_version",
+          "operation",
+          "resource",
+          "state",
+          "generated_at",
+          "authority",
+          "provenance",
+          "warnings"
+        ],
+        "properties": {
+          "contract_version": {
+            "const": "portal.v1.1"
+          },
+          "operation": {
+            "const": "data.projects.resolve"
+          },
+          "resource": {
+            "type": "string",
+            "minLength": 1
+          },
+          "state": {
+            "enum": [
+              "confirmed",
+              "absent",
+              "unknown",
+              "unavailable",
+              "withheld",
+              "authorized",
+              "denied",
+              "granted",
+              "refreshed",
+              "unchanged",
+              "revoked",
+              "scope_changed"
+            ]
+          },
+          "generated_at": {
+            "$ref": "#/components/schemas/data_dateTime"
+          },
+          "authority": {
+            "type": "string",
+            "minLength": 1
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/data_provenance"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "items": {
+            "type": "array"
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "matched_by",
+              "project"
+            ]
+          },
+          "counts": {
+            "$ref": "#/components/schemas/data_counts"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/data_coverage"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/data_pagination"
+          }
+        }
+      },
+      "data_response_projects_detail": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "contract_version",
+          "operation",
+          "resource",
+          "state",
+          "generated_at",
+          "authority",
+          "provenance",
+          "warnings"
+        ],
+        "properties": {
+          "contract_version": {
+            "const": "portal.v1.1"
+          },
+          "operation": {
+            "const": "data.projects.detail"
+          },
+          "resource": {
+            "type": "string",
+            "minLength": 1
+          },
+          "state": {
+            "enum": [
+              "confirmed",
+              "absent",
+              "unknown",
+              "unavailable",
+              "withheld",
+              "authorized",
+              "denied",
+              "granted",
+              "refreshed",
+              "unchanged",
+              "revoked",
+              "scope_changed"
+            ]
+          },
+          "generated_at": {
+            "$ref": "#/components/schemas/data_dateTime"
+          },
+          "authority": {
+            "type": "string",
+            "minLength": 1
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/data_provenance"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "items": {
+            "type": "array"
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "project",
+              "relations"
+            ]
+          },
+          "counts": {
+            "$ref": "#/components/schemas/data_counts"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/data_coverage"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/data_pagination"
+          }
+        }
+      },
+      "data_response_work_items_list": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "contract_version",
+          "operation",
+          "resource",
+          "state",
+          "generated_at",
+          "authority",
+          "provenance",
+          "warnings"
+        ],
+        "properties": {
+          "contract_version": {
+            "const": "portal.v1.1"
+          },
+          "operation": {
+            "const": "data.work-items.list"
+          },
+          "resource": {
+            "type": "string",
+            "minLength": 1
+          },
+          "state": {
+            "enum": [
+              "confirmed",
+              "absent",
+              "unknown",
+              "unavailable",
+              "withheld",
+              "authorized",
+              "denied",
+              "granted",
+              "refreshed",
+              "unchanged",
+              "revoked",
+              "scope_changed"
+            ]
+          },
+          "generated_at": {
+            "$ref": "#/components/schemas/data_dateTime"
+          },
+          "authority": {
+            "type": "string",
+            "minLength": 1
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/data_provenance"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/data_workItem"
+            }
+          },
+          "data": {
+            "type": "object"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/data_counts"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/data_coverage"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/data_pagination"
+          }
+        }
+      },
+      "data_response_work_items_resolve": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "contract_version",
+          "operation",
+          "resource",
+          "state",
+          "generated_at",
+          "authority",
+          "provenance",
+          "warnings"
+        ],
+        "properties": {
+          "contract_version": {
+            "const": "portal.v1.1"
+          },
+          "operation": {
+            "const": "data.work-items.resolve"
+          },
+          "resource": {
+            "type": "string",
+            "minLength": 1
+          },
+          "state": {
+            "enum": [
+              "confirmed",
+              "absent",
+              "unknown",
+              "unavailable",
+              "withheld",
+              "authorized",
+              "denied",
+              "granted",
+              "refreshed",
+              "unchanged",
+              "revoked",
+              "scope_changed"
+            ]
+          },
+          "generated_at": {
+            "$ref": "#/components/schemas/data_dateTime"
+          },
+          "authority": {
+            "type": "string",
+            "minLength": 1
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/data_provenance"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "items": {
+            "type": "array"
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "matched_by",
+              "work_item"
+            ]
+          },
+          "counts": {
+            "$ref": "#/components/schemas/data_counts"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/data_coverage"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/data_pagination"
+          }
+        }
+      },
+      "data_response_work_items_detail": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "contract_version",
+          "operation",
+          "resource",
+          "state",
+          "generated_at",
+          "authority",
+          "provenance",
+          "warnings"
+        ],
+        "properties": {
+          "contract_version": {
+            "const": "portal.v1.1"
+          },
+          "operation": {
+            "const": "data.work-items.detail"
+          },
+          "resource": {
+            "type": "string",
+            "minLength": 1
+          },
+          "state": {
+            "enum": [
+              "confirmed",
+              "absent",
+              "unknown",
+              "unavailable",
+              "withheld",
+              "authorized",
+              "denied",
+              "granted",
+              "refreshed",
+              "unchanged",
+              "revoked",
+              "scope_changed"
+            ]
+          },
+          "generated_at": {
+            "$ref": "#/components/schemas/data_dateTime"
+          },
+          "authority": {
+            "type": "string",
+            "minLength": 1
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/data_provenance"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "items": {
+            "type": "array"
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "work_item",
+              "dimensions"
+            ]
+          },
+          "counts": {
+            "$ref": "#/components/schemas/data_counts"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/data_coverage"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/data_pagination"
+          }
+        }
+      },
+      "data_response_blockers_list": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "contract_version",
+          "operation",
+          "resource",
+          "state",
+          "generated_at",
+          "authority",
+          "provenance",
+          "warnings"
+        ],
+        "properties": {
+          "contract_version": {
+            "const": "portal.v1.1"
+          },
+          "operation": {
+            "const": "data.blockers.list"
+          },
+          "resource": {
+            "type": "string",
+            "minLength": 1
+          },
+          "state": {
+            "enum": [
+              "confirmed",
+              "absent",
+              "unknown",
+              "unavailable",
+              "withheld",
+              "authorized",
+              "denied",
+              "granted",
+              "refreshed",
+              "unchanged",
+              "revoked",
+              "scope_changed"
+            ]
+          },
+          "generated_at": {
+            "$ref": "#/components/schemas/data_dateTime"
+          },
+          "authority": {
+            "type": "string",
+            "minLength": 1
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/data_provenance"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/data_blocker"
+            }
+          },
+          "data": {
+            "type": "object"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/data_counts"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/data_coverage"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/data_pagination"
+          }
+        }
+      },
+      "data_response_blockers_resolve": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "contract_version",
+          "operation",
+          "resource",
+          "state",
+          "generated_at",
+          "authority",
+          "provenance",
+          "warnings"
+        ],
+        "properties": {
+          "contract_version": {
+            "const": "portal.v1.1"
+          },
+          "operation": {
+            "const": "data.blockers.resolve"
+          },
+          "resource": {
+            "type": "string",
+            "minLength": 1
+          },
+          "state": {
+            "enum": [
+              "confirmed",
+              "absent",
+              "unknown",
+              "unavailable",
+              "withheld",
+              "authorized",
+              "denied",
+              "granted",
+              "refreshed",
+              "unchanged",
+              "revoked",
+              "scope_changed"
+            ]
+          },
+          "generated_at": {
+            "$ref": "#/components/schemas/data_dateTime"
+          },
+          "authority": {
+            "type": "string",
+            "minLength": 1
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/data_provenance"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "items": {
+            "type": "array"
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "matched_by",
+              "blocker"
+            ]
+          },
+          "counts": {
+            "$ref": "#/components/schemas/data_counts"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/data_coverage"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/data_pagination"
+          }
+        }
+      },
+      "data_response_blockers_detail": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "contract_version",
+          "operation",
+          "resource",
+          "state",
+          "generated_at",
+          "authority",
+          "provenance",
+          "warnings"
+        ],
+        "properties": {
+          "contract_version": {
+            "const": "portal.v1.1"
+          },
+          "operation": {
+            "const": "data.blockers.detail"
+          },
+          "resource": {
+            "type": "string",
+            "minLength": 1
+          },
+          "state": {
+            "enum": [
+              "confirmed",
+              "absent",
+              "unknown",
+              "unavailable",
+              "withheld",
+              "authorized",
+              "denied",
+              "granted",
+              "refreshed",
+              "unchanged",
+              "revoked",
+              "scope_changed"
+            ]
+          },
+          "generated_at": {
+            "$ref": "#/components/schemas/data_dateTime"
+          },
+          "authority": {
+            "type": "string",
+            "minLength": 1
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/data_provenance"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "items": {
+            "type": "array"
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "blocker",
+              "reason",
+              "impact"
+            ]
+          },
+          "counts": {
+            "$ref": "#/components/schemas/data_counts"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/data_coverage"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/data_pagination"
+          }
+        }
+      },
+      "data_response_blockers_ownership": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "contract_version",
+          "operation",
+          "resource",
+          "state",
+          "generated_at",
+          "authority",
+          "provenance",
+          "warnings"
+        ],
+        "properties": {
+          "contract_version": {
+            "const": "portal.v1.1"
+          },
+          "operation": {
+            "const": "data.blockers.ownership"
+          },
+          "resource": {
+            "type": "string",
+            "minLength": 1
+          },
+          "state": {
+            "enum": [
+              "confirmed",
+              "absent",
+              "unknown",
+              "unavailable",
+              "withheld",
+              "authorized",
+              "denied",
+              "granted",
+              "refreshed",
+              "unchanged",
+              "revoked",
+              "scope_changed"
+            ]
+          },
+          "generated_at": {
+            "$ref": "#/components/schemas/data_dateTime"
+          },
+          "authority": {
+            "type": "string",
+            "minLength": 1
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/data_provenance"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "items": {
+            "type": "array"
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "owner",
+              "actions"
+            ]
+          },
+          "counts": {
+            "$ref": "#/components/schemas/data_counts"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/data_coverage"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/data_pagination"
+          }
+        }
+      },
+      "data_response_blockers_resolution": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "contract_version",
+          "operation",
+          "resource",
+          "state",
+          "generated_at",
+          "authority",
+          "provenance",
+          "warnings"
+        ],
+        "properties": {
+          "contract_version": {
+            "const": "portal.v1.1"
+          },
+          "operation": {
+            "const": "data.blockers.resolution"
+          },
+          "resource": {
+            "type": "string",
+            "minLength": 1
+          },
+          "state": {
+            "enum": [
+              "confirmed",
+              "absent",
+              "unknown",
+              "unavailable",
+              "withheld",
+              "authorized",
+              "denied",
+              "granted",
+              "refreshed",
+              "unchanged",
+              "revoked",
+              "scope_changed"
+            ]
+          },
+          "generated_at": {
+            "$ref": "#/components/schemas/data_dateTime"
+          },
+          "authority": {
+            "type": "string",
+            "minLength": 1
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/data_provenance"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "items": {
+            "type": "array"
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "action",
+              "result",
+              "closure"
+            ]
+          },
+          "counts": {
+            "$ref": "#/components/schemas/data_counts"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/data_coverage"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/data_pagination"
+          }
+        }
+      },
+      "data_response_references_list": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "contract_version",
+          "operation",
+          "resource",
+          "state",
+          "generated_at",
+          "authority",
+          "provenance",
+          "warnings"
+        ],
+        "properties": {
+          "contract_version": {
+            "const": "portal.v1.1"
+          },
+          "operation": {
+            "const": "data.references.list"
+          },
+          "resource": {
+            "type": "string",
+            "minLength": 1
+          },
+          "state": {
+            "enum": [
+              "confirmed",
+              "absent",
+              "unknown",
+              "unavailable",
+              "withheld",
+              "authorized",
+              "denied",
+              "granted",
+              "refreshed",
+              "unchanged",
+              "revoked",
+              "scope_changed"
+            ]
+          },
+          "generated_at": {
+            "$ref": "#/components/schemas/data_dateTime"
+          },
+          "authority": {
+            "type": "string",
+            "minLength": 1
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/data_provenance"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/data_reference"
+            }
+          },
+          "data": {
+            "type": "object"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/data_counts"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/data_coverage"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/data_pagination"
+          }
+        }
+      },
+      "data_response_references_detail": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "contract_version",
+          "operation",
+          "resource",
+          "state",
+          "generated_at",
+          "authority",
+          "provenance",
+          "warnings"
+        ],
+        "properties": {
+          "contract_version": {
+            "const": "portal.v1.1"
+          },
+          "operation": {
+            "const": "data.references.detail"
+          },
+          "resource": {
+            "type": "string",
+            "minLength": 1
+          },
+          "state": {
+            "enum": [
+              "confirmed",
+              "absent",
+              "unknown",
+              "unavailable",
+              "withheld",
+              "authorized",
+              "denied",
+              "granted",
+              "refreshed",
+              "unchanged",
+              "revoked",
+              "scope_changed"
+            ]
+          },
+          "generated_at": {
+            "$ref": "#/components/schemas/data_dateTime"
+          },
+          "authority": {
+            "type": "string",
+            "minLength": 1
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/data_provenance"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "items": {
+            "type": "array"
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "document",
+              "current",
+              "approved",
+              "vigent"
+            ]
+          },
+          "counts": {
+            "$ref": "#/components/schemas/data_counts"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/data_coverage"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/data_pagination"
+          }
+        }
+      },
+      "data_response_evidence_detail": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "contract_version",
+          "operation",
+          "resource",
+          "state",
+          "generated_at",
+          "authority",
+          "provenance",
+          "warnings"
+        ],
+        "properties": {
+          "contract_version": {
+            "const": "portal.v1.1"
+          },
+          "operation": {
+            "const": "data.evidence.detail"
+          },
+          "resource": {
+            "type": "string",
+            "minLength": 1
+          },
+          "state": {
+            "enum": [
+              "confirmed",
+              "absent",
+              "unknown",
+              "unavailable",
+              "withheld",
+              "authorized",
+              "denied",
+              "granted",
+              "refreshed",
+              "unchanged",
+              "revoked",
+              "scope_changed"
+            ]
+          },
+          "generated_at": {
+            "$ref": "#/components/schemas/data_dateTime"
+          },
+          "authority": {
+            "type": "string",
+            "minLength": 1
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/data_provenance"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "items": {
+            "type": "array"
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "dimensions"
+            ]
+          },
+          "counts": {
+            "$ref": "#/components/schemas/data_counts"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/data_coverage"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/data_pagination"
+          }
+        }
+      },
+      "data_response_references_open": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "contract_version",
+          "operation",
+          "resource",
+          "state",
+          "generated_at",
+          "authority",
+          "provenance",
+          "warnings"
+        ],
+        "properties": {
+          "contract_version": {
+            "const": "portal.v1.1"
+          },
+          "operation": {
+            "const": "data.references.open"
+          },
+          "resource": {
+            "type": "string",
+            "minLength": 1
+          },
+          "state": {
+            "enum": [
+              "confirmed",
+              "absent",
+              "unknown",
+              "unavailable",
+              "withheld",
+              "authorized",
+              "denied",
+              "granted",
+              "refreshed",
+              "unchanged",
+              "revoked",
+              "scope_changed"
+            ]
+          },
+          "generated_at": {
+            "$ref": "#/components/schemas/data_dateTime"
+          },
+          "authority": {
+            "type": "string",
+            "minLength": 1
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/data_provenance"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "items": {
+            "type": "array"
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "state",
+              "href",
+              "cached"
+            ]
+          },
+          "counts": {
+            "$ref": "#/components/schemas/data_counts"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/data_coverage"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/data_pagination"
+          }
+        }
+      },
+      "data_response_recovery_read": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "contract_version",
+          "operation",
+          "resource",
+          "state",
+          "generated_at",
+          "authority",
+          "provenance",
+          "warnings"
+        ],
+        "properties": {
+          "contract_version": {
+            "const": "portal.v1.1"
+          },
+          "operation": {
+            "const": "data.recovery.read"
+          },
+          "resource": {
+            "type": "string",
+            "minLength": 1
+          },
+          "state": {
+            "enum": [
+              "confirmed",
+              "absent",
+              "unknown",
+              "unavailable",
+              "withheld",
+              "authorized",
+              "denied",
+              "granted",
+              "refreshed",
+              "unchanged",
+              "revoked",
+              "scope_changed"
+            ]
+          },
+          "generated_at": {
+            "$ref": "#/components/schemas/data_dateTime"
+          },
+          "authority": {
+            "type": "string",
+            "minLength": 1
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/data_provenance"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "items": {
+            "type": "array"
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "state",
+              "resource",
+              "cache",
+              "stored"
+            ]
+          },
+          "counts": {
+            "$ref": "#/components/schemas/data_counts"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/data_coverage"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/data_pagination"
+          }
+        }
+      }
+    }
+  },
+  "x-portal-operations": [
+    {
+      "id": "projects.list",
+      "kind": "read",
+      "resource": "projects",
+      "availability": "snapshot_available",
+      "path": null,
+      "note": "portal.v1 declares no route; the deployment owns it."
+    },
+    {
+      "id": "tasks.list",
+      "kind": "read",
+      "resource": "tasks",
+      "availability": "snapshot_available",
+      "path": null,
+      "note": "portal.v1 declares no route; the deployment owns it."
+    },
+    {
+      "id": "supervision.overview",
+      "kind": "read",
+      "resource": "supervision",
+      "availability": "snapshot_available",
+      "path": null,
+      "note": "portal.v1 declares no route; the deployment owns it."
+    },
+    {
+      "id": "settings.catalog",
+      "kind": "read",
+      "resource": "settings",
+      "availability": "proposed",
+      "path": null,
+      "note": "portal.v1 declares no route; the deployment owns it."
+    },
+    {
+      "id": "project.create",
+      "kind": "write",
+      "resource": "project_create",
+      "availability": "proposed",
+      "path": null,
+      "note": "portal.v1 declares no route; the deployment owns it."
+    },
+    {
+      "id": "project.update",
+      "kind": "write",
+      "resource": "project_update",
+      "availability": "proposed",
+      "path": null,
+      "note": "portal.v1 declares no route; the deployment owns it."
+    },
+    {
+      "id": "task.create",
+      "kind": "write",
+      "resource": "task_create",
+      "availability": "proposed",
+      "path": null,
+      "note": "portal.v1 declares no route; the deployment owns it."
+    },
+    {
+      "id": "task.update",
+      "kind": "write",
+      "resource": "task_update",
+      "availability": "proposed",
+      "path": null,
+      "note": "portal.v1 declares no route; the deployment owns it."
+    },
+    {
+      "id": "task.assign",
+      "kind": "write",
+      "resource": "task_assign",
+      "availability": "proposed",
+      "path": null,
+      "note": "portal.v1 declares no route; the deployment owns it."
+    },
+    {
+      "id": "task.criteria.publish",
+      "kind": "write",
+      "resource": "task_criteria_publish",
+      "availability": "proposed",
+      "path": null,
+      "note": "portal.v1 declares no route; the deployment owns it."
+    }
+  ],
+  "x-sam-contract": {
+    "version": "portal.v1.1",
+    "status": "CANDIDATE — TPO-selected portal.v1.1 (D-I1-04); adoption requires the compatibility tests and candidate manifest, not yet a ratified execution baseline",
+    "compatibility": {
+      "decision": "portal.v1.1",
+      "additive": true,
+      "original_operations": 10,
+      "original_definitions": 33,
+      "original_operations_unchanged": true,
+      "original_definitions_unchanged": true,
+      "added_operations": 27,
+      "namespaced_operation_prefix": "data.",
+      "route_prefix": "/v1/data",
+      "breaking_changes": [],
+      "reason": "A consumer of portal.v1 keeps every operation id, definition and route it already used. New operations are namespaced and new definitions prefixed, so no payload or route changes meaning.",
+      "compatibility_tests": "apps/sam-portal-data/tests/n-public-contract.test.mjs",
+      "internal_schema": "portal-data.v1"
+    },
+    "data_surfaces": [
+      {
+        "id": "identity",
+        "operations": [
+          "data.identity.principal"
+        ]
+      },
+      {
+        "id": "authorization",
+        "operations": [
+          "data.authorization.scope",
+          "data.authorization.revocation"
+        ]
+      },
+      {
+        "id": "traceability",
+        "operations": [
+          "data.traceability.events"
+        ]
+      },
+      {
+        "id": "directory-catalog",
+        "operations": [
+          "data.directory.actors.list",
+          "data.directory.actors.get"
+        ]
+      },
+      {
+        "id": "directory-definition",
+        "operations": [
+          "data.directory.definition.get"
+        ]
+      },
+      {
+        "id": "directory-deployments",
+        "operations": [
+          "data.directory.deployments.list",
+          "data.directory.operations.get"
+        ]
+      },
+      {
+        "id": "directory-exceptions",
+        "operations": [
+          "data.directory.exceptions.list"
+        ]
+      },
+      {
+        "id": "projects",
+        "operations": [
+          "data.projects.list",
+          "data.projects.resolve",
+          "data.projects.detail"
+        ]
+      },
+      {
+        "id": "work-items",
+        "operations": [
+          "data.work-items.list",
+          "data.work-items.resolve",
+          "data.work-items.detail"
+        ]
+      },
+      {
+        "id": "blockers",
+        "operations": [
+          "data.blockers.list",
+          "data.blockers.resolve",
+          "data.blockers.detail"
+        ]
+      },
+      {
+        "id": "blocker-ownership",
+        "operations": [
+          "data.blockers.ownership"
+        ]
+      },
+      {
+        "id": "blocker-resolution",
+        "operations": [
+          "data.blockers.resolution"
+        ]
+      },
+      {
+        "id": "references",
+        "operations": [
+          "data.references.list",
+          "data.references.detail"
+        ]
+      },
+      {
+        "id": "evidence",
+        "operations": [
+          "data.evidence.detail"
+        ]
+      },
+      {
+        "id": "source-access",
+        "operations": [
+          "data.references.open"
+        ]
+      },
+      {
+        "id": "recovery",
+        "operations": [
+          "data.recovery.read"
+        ]
+      },
+      {
+        "id": "informational",
+        "operations": [
+          "data.informational.states"
+        ]
+      },
+      {
+        "id": "owner",
+        "operations": []
+      },
+      {
+        "id": "coverage",
+        "operations": []
+      }
+    ]
+  },
+  "x-sam-security": {
+    "authorization": "server_derived_session; no request body names the principal or workspace",
+    "read_only": true,
+    "scope": "authorized rows only, applied before counts, ordering, pagination and aggregates"
+  }
+}

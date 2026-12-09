@@ -1,0 +1,594 @@
+{
+  "status": "CANDIDATE_NOT_PUBLIC_CONTRACT",
+  "source": "DA-01..27 documentary mapping; final DA-02 operations.v1.json not received",
+  "function": "oms.portal_i1_read",
+  "arguments": [
+    "p_binding uuid",
+    "p_actor uuid",
+    "p_workspace uuid",
+    "p_operation text",
+    "p_limit integer",
+    "p_after uuid",
+    "p_project uuid",
+    "p_id uuid",
+    "p_code text",
+    "p_source text"
+  ],
+  "return_type": "jsonb",
+  "adapter": "createI1Reader({query,verifySession,authorize,cursorCodec,notifyAdministrator,authorizeSource})",
+  "entrypoint": "run(DA_ID,opaqueSession,{limit,cursor,project_id,id,code,source})",
+  "authority": "trusted server session + existing integration_binding allowlist + active human membership; no client-supplied actor or workspace",
+  "result_contract": "oms-i1.internal/1; TPO must select compatible public envelope; no pin/routes changed",
+  "operations": [
+    {
+      "id": "DA-01",
+      "hu": "HU-27-01",
+      "name": "identity",
+      "resource": "identity",
+      "additional_sources": [],
+      "implementation": "candidate_dispatch_and_scoped_source",
+      "live": "BLOCKED",
+      "public_operation_id": "PENDING_FINAL_DA02_ARTIFACT"
+    },
+    {
+      "id": "DA-02",
+      "hu": "HU-27-02",
+      "name": "authorization",
+      "resource": "identity",
+      "additional_sources": [],
+      "implementation": "candidate_dispatch_and_scoped_source",
+      "live": "BLOCKED",
+      "public_operation_id": "PENDING_FINAL_DA02_ARTIFACT"
+    },
+    {
+      "id": "DA-03",
+      "hu": "HU-27-03",
+      "name": "revalidation",
+      "resource": "identity",
+      "additional_sources": [],
+      "implementation": "candidate_dispatch_and_scoped_source",
+      "live": "BLOCKED",
+      "public_operation_id": "PENDING_FINAL_DA02_ARTIFACT"
+    },
+    {
+      "id": "DA-04",
+      "hu": "HU-10-02",
+      "name": "information",
+      "resource": "projects",
+      "additional_sources": [],
+      "implementation": "candidate_dispatch_and_scoped_source",
+      "live": "BLOCKED",
+      "public_operation_id": "PENDING_FINAL_DA02_ARTIFACT"
+    },
+    {
+      "id": "DA-05",
+      "hu": "HU-27-04",
+      "name": "trace",
+      "resource": "trace",
+      "additional_sources": [
+        "approvals",
+        "decisions"
+      ],
+      "implementation": "candidate_dispatch_and_scoped_source",
+      "live": "BLOCKED",
+      "public_operation_id": "PENDING_FINAL_DA02_ARTIFACT"
+    },
+    {
+      "id": "DA-06",
+      "hu": "HU-04-01",
+      "name": "projects",
+      "resource": "projects",
+      "additional_sources": [],
+      "implementation": "candidate_dispatch_and_scoped_source",
+      "live": "BLOCKED",
+      "public_operation_id": "PENDING_FINAL_DA02_ARTIFACT"
+    },
+    {
+      "id": "DA-07",
+      "hu": "HU-04-02",
+      "name": "project-resolution",
+      "resource": "projects",
+      "additional_sources": [],
+      "implementation": "candidate_dispatch_and_scoped_source",
+      "live": "BLOCKED",
+      "public_operation_id": "PENDING_FINAL_DA02_ARTIFACT"
+    },
+    {
+      "id": "DA-08",
+      "hu": "HU-05-01",
+      "name": "tasks",
+      "resource": "tasks",
+      "additional_sources": [],
+      "implementation": "candidate_dispatch_and_scoped_source",
+      "live": "BLOCKED",
+      "public_operation_id": "PENDING_FINAL_DA02_ARTIFACT"
+    },
+    {
+      "id": "DA-09",
+      "hu": "HU-04-03",
+      "name": "project-detail",
+      "resource": "projects",
+      "additional_sources": [
+        "tasks",
+        "blockers",
+        "references"
+      ],
+      "implementation": "candidate_dispatch_and_scoped_source",
+      "live": "BLOCKED",
+      "public_operation_id": "PENDING_FINAL_DA02_ARTIFACT"
+    },
+    {
+      "id": "DA-10",
+      "hu": "HU-05-02",
+      "name": "task-resolution",
+      "resource": "tasks",
+      "additional_sources": [],
+      "implementation": "candidate_dispatch_and_scoped_source",
+      "live": "BLOCKED",
+      "public_operation_id": "PENDING_FINAL_DA02_ARTIFACT"
+    },
+    {
+      "id": "DA-11",
+      "hu": "HU-05-03",
+      "name": "task-detail",
+      "resource": "tasks",
+      "additional_sources": [
+        "attempts",
+        "criteria",
+        "assessments",
+        "blockers",
+        "evidence"
+      ],
+      "implementation": "candidate_dispatch_and_scoped_source",
+      "live": "BLOCKED",
+      "public_operation_id": "PENDING_FINAL_DA02_ARTIFACT"
+    },
+    {
+      "id": "DA-12",
+      "hu": "HU-03-01",
+      "name": "agents",
+      "resource": "agents",
+      "additional_sources": [],
+      "implementation": "candidate_dispatch_and_scoped_source",
+      "live": "BLOCKED",
+      "public_operation_id": "PENDING_FINAL_DA02_ARTIFACT"
+    },
+    {
+      "id": "DA-13",
+      "hu": "HU-03-02",
+      "name": "agent-profile",
+      "resource": "agents",
+      "additional_sources": [
+        "deployments"
+      ],
+      "implementation": "candidate_dispatch_and_scoped_source",
+      "live": "BLOCKED",
+      "public_operation_id": "PENDING_FINAL_DA02_ARTIFACT"
+    },
+    {
+      "id": "DA-14",
+      "hu": "HU-03-03",
+      "name": "definition",
+      "resource": "agents",
+      "additional_sources": [],
+      "implementation": "candidate_dispatch_and_scoped_source",
+      "live": "BLOCKED",
+      "public_operation_id": "PENDING_FINAL_DA02_ARTIFACT"
+    },
+    {
+      "id": "DA-15",
+      "hu": "HU-03-04",
+      "name": "deployments",
+      "resource": "deployments",
+      "additional_sources": [],
+      "implementation": "candidate_dispatch_and_scoped_source",
+      "live": "BLOCKED",
+      "public_operation_id": "PENDING_FINAL_DA02_ARTIFACT"
+    },
+    {
+      "id": "DA-16",
+      "hu": "HU-03-05",
+      "name": "operation",
+      "resource": "deployments",
+      "additional_sources": [],
+      "implementation": "candidate_dispatch_and_scoped_source",
+      "live": "BLOCKED",
+      "public_operation_id": "PENDING_FINAL_DA02_ARTIFACT"
+    },
+    {
+      "id": "DA-17",
+      "hu": "HU-03-06",
+      "name": "exceptions",
+      "resource": "agents",
+      "additional_sources": [],
+      "implementation": "candidate_dispatch_and_scoped_source",
+      "live": "BLOCKED",
+      "public_operation_id": "PENDING_FINAL_DA02_ARTIFACT"
+    },
+    {
+      "id": "DA-18",
+      "hu": "HU-08-01",
+      "name": "blockers",
+      "resource": "blockers",
+      "additional_sources": [],
+      "implementation": "candidate_dispatch_and_scoped_source",
+      "live": "BLOCKED",
+      "public_operation_id": "PENDING_FINAL_DA02_ARTIFACT"
+    },
+    {
+      "id": "DA-19",
+      "hu": "HU-08-02",
+      "name": "blocker-resolution",
+      "resource": "blockers",
+      "additional_sources": [],
+      "implementation": "candidate_dispatch_and_scoped_source",
+      "live": "BLOCKED",
+      "public_operation_id": "PENDING_FINAL_DA02_ARTIFACT"
+    },
+    {
+      "id": "DA-20",
+      "hu": "HU-08-03",
+      "name": "blocker-impact",
+      "resource": "blockers",
+      "additional_sources": [
+        "relations",
+        "tasks"
+      ],
+      "implementation": "candidate_dispatch_and_scoped_source",
+      "live": "BLOCKED",
+      "public_operation_id": "PENDING_FINAL_DA02_ARTIFACT"
+    },
+    {
+      "id": "DA-21",
+      "hu": "HU-08-04",
+      "name": "blocker-responsibility",
+      "resource": "blockers",
+      "additional_sources": [],
+      "implementation": "candidate_dispatch_and_scoped_source",
+      "live": "BLOCKED",
+      "public_operation_id": "PENDING_FINAL_DA02_ARTIFACT"
+    },
+    {
+      "id": "DA-22",
+      "hu": "HU-08-05",
+      "name": "blocker-status",
+      "resource": "blockers",
+      "additional_sources": [
+        "evidence"
+      ],
+      "implementation": "candidate_dispatch_and_scoped_source",
+      "live": "BLOCKED",
+      "public_operation_id": "PENDING_FINAL_DA02_ARTIFACT"
+    },
+    {
+      "id": "DA-23",
+      "hu": "HU-09-01",
+      "name": "references",
+      "resource": "references",
+      "additional_sources": [],
+      "implementation": "candidate_dispatch_and_scoped_source",
+      "live": "BLOCKED",
+      "public_operation_id": "PENDING_FINAL_DA02_ARTIFACT"
+    },
+    {
+      "id": "DA-24",
+      "hu": "HU-09-02",
+      "name": "reference-provenance",
+      "resource": "versions",
+      "additional_sources": [
+        "references"
+      ],
+      "implementation": "candidate_dispatch_and_scoped_source",
+      "live": "BLOCKED",
+      "public_operation_id": "PENDING_FINAL_DA02_ARTIFACT"
+    },
+    {
+      "id": "DA-25",
+      "hu": "HU-09-03",
+      "name": "evidence",
+      "resource": "evidence",
+      "additional_sources": [
+        "assessments",
+        "attempts"
+      ],
+      "implementation": "candidate_dispatch_and_scoped_source",
+      "live": "BLOCKED",
+      "public_operation_id": "PENDING_FINAL_DA02_ARTIFACT"
+    },
+    {
+      "id": "DA-26",
+      "hu": "HU-09-04",
+      "name": "source-opening",
+      "resource": "references",
+      "additional_sources": [],
+      "implementation": "candidate_dispatch_and_scoped_source",
+      "live": "BLOCKED",
+      "public_operation_id": "PENDING_FINAL_DA02_ARTIFACT"
+    },
+    {
+      "id": "DA-27",
+      "hu": "HU-10-01",
+      "name": "recovery",
+      "resource": "projects",
+      "additional_sources": [],
+      "implementation": "candidate_dispatch_and_scoped_source",
+      "live": "BLOCKED",
+      "public_operation_id": "PENDING_FINAL_DA02_ARTIFACT"
+    }
+  ],
+  "resources": {
+    "identity": {
+      "from": "oms.principal r",
+      "scope": "r.id = p_actor",
+      "fields": [
+        "id",
+        "principal_type",
+        "display_name",
+        "status",
+        "updated_at"
+      ],
+      "stamp": "updated_at"
+    },
+    "projects": {
+      "from": "oms.project r",
+      "scope": "r.workspace_id = p_workspace AND (p_project IS NULL OR r.id = p_project)",
+      "fields": [
+        "id",
+        "workspace_id",
+        "code",
+        "name",
+        "objective",
+        "status",
+        "priority",
+        "owner_principal_id",
+        "target_date",
+        "updated_at"
+      ],
+      "stamp": "updated_at",
+      "owner": "owner_principal_id",
+      "project": "r.id"
+    },
+    "tasks": {
+      "from": "oms.work_item r",
+      "scope": "r.workspace_id = p_workspace AND (p_project IS NULL OR r.project_id = p_project)",
+      "fields": [
+        "id",
+        "workspace_id",
+        "project_id",
+        "code",
+        "title",
+        "work_type",
+        "status",
+        "priority",
+        "owner_id",
+        "target_at",
+        "updated_at"
+      ],
+      "stamp": "updated_at",
+      "owner": "owner_id",
+      "project": "r.project_id"
+    },
+    "trace": {
+      "from": "oms.work_item_event r JOIN oms.work_item w ON w.id = r.work_item_id",
+      "scope": "w.workspace_id = p_workspace AND (p_project IS NULL OR w.project_id = p_project)",
+      "fields": [
+        "id",
+        "work_item_id",
+        "event_type",
+        "previous_status",
+        "new_status",
+        "actor_id",
+        "occurred_at"
+      ],
+      "stamp": "occurred_at",
+      "project": "w.project_id"
+    },
+    "agents": {
+      "from": "oms.agent_profile r",
+      "scope": "EXISTS (SELECT 1 FROM oms.workspace_membership am WHERE am.principal_id = r.principal_id AND am.workspace_id = p_workspace AND am.valid_from <= statement_timestamp() AND (am.valid_until IS NULL OR am.valid_until > statement_timestamp()))",
+      "fields": [
+        "id",
+        "principal_id",
+        "code",
+        "name",
+        "mandate",
+        "specialty",
+        "status",
+        "updated_at"
+      ],
+      "stamp": "updated_at"
+    },
+    "deployments": {
+      "from": "oms.agent_deployment r JOIN oms.agent_profile a ON a.id = r.agent_profile_id",
+      "scope": "EXISTS (SELECT 1 FROM oms.workspace_membership am WHERE am.principal_id = a.principal_id AND am.workspace_id = p_workspace AND am.valid_from <= statement_timestamp() AND (am.valid_until IS NULL OR am.valid_until > statement_timestamp()))",
+      "fields": [
+        "id",
+        "agent_profile_id",
+        "runtime_instance_id",
+        "deployment_code",
+        "status",
+        "deployed_version",
+        "observed_at",
+        "updated_at"
+      ],
+      "stamp": "observed_at"
+    },
+    "blockers": {
+      "from": "oms.blocker r JOIN oms.work_item w ON w.id = r.work_item_id",
+      "scope": "w.workspace_id = p_workspace AND (p_project IS NULL OR w.project_id = p_project)",
+      "fields": [
+        "id",
+        "work_item_id",
+        "title",
+        "details",
+        "blocker_type",
+        "status",
+        "owner_id",
+        "opened_at",
+        "resolved_at",
+        "resolution",
+        "updated_at"
+      ],
+      "stamp": "updated_at",
+      "owner": "owner_id",
+      "project": "w.project_id"
+    },
+    "relations": {
+      "from": "oms.work_item_relation r JOIN oms.work_item w ON w.id = r.source_work_item_id JOIN oms.work_item tw ON tw.id = r.target_work_item_id",
+      "scope": "w.workspace_id = p_workspace AND tw.workspace_id = p_workspace AND (p_project IS NULL OR (w.project_id = p_project AND tw.project_id = p_project))",
+      "fields": [
+        "id",
+        "source_work_item_id",
+        "target_work_item_id",
+        "relation_type",
+        "created_at"
+      ],
+      "stamp": "created_at",
+      "project": "w.project_id",
+      "endpoints": true
+    },
+    "attempts": {
+      "from": "oms.execution_attempt r JOIN oms.work_item w ON w.id = r.work_item_id",
+      "scope": "w.workspace_id = p_workspace AND (p_project IS NULL OR w.project_id = p_project)",
+      "fields": [
+        "id",
+        "work_item_id",
+        "agent_profile_id",
+        "attempt_number",
+        "status",
+        "started_at",
+        "ended_at",
+        "updated_at"
+      ],
+      "stamp": "updated_at",
+      "project": "w.project_id"
+    },
+    "criteria": {
+      "from": "oms.acceptance_criterion r JOIN oms.work_item w ON w.id = r.work_item_id",
+      "scope": "w.workspace_id = p_workspace AND (p_project IS NULL OR w.project_id = p_project)",
+      "fields": [
+        "id",
+        "work_item_id",
+        "criteria_version",
+        "ordinal",
+        "criterion_text",
+        "required",
+        "verification_method",
+        "created_at"
+      ],
+      "stamp": "created_at",
+      "project": "w.project_id"
+    },
+    "approvals": {
+      "from": "oms.approval_request r",
+      "scope": "r.workspace_id = p_workspace AND (p_project IS NULL OR r.project_id = p_project)",
+      "fields": [
+        "id",
+        "workspace_id",
+        "project_id",
+        "subject_type",
+        "subject_id",
+        "subject_version",
+        "status",
+        "requested_at",
+        "updated_at"
+      ],
+      "stamp": "updated_at",
+      "project": "r.project_id"
+    },
+    "decisions": {
+      "from": "oms.approval_decision r JOIN oms.approval_request ar ON ar.id = r.approval_request_id",
+      "scope": "ar.workspace_id = p_workspace AND (p_project IS NULL OR ar.project_id = p_project)",
+      "fields": [
+        "id",
+        "approval_request_id",
+        "decision",
+        "approver_id",
+        "decided_at"
+      ],
+      "stamp": "decided_at",
+      "project": "ar.project_id"
+    },
+    "references": {
+      "from": "oms.document_ref r",
+      "scope": "r.workspace_id = p_workspace AND (p_project IS NULL OR r.project_id = p_project) AND r.classification IN ('public','internal')",
+      "fields": [
+        "id",
+        "workspace_id",
+        "project_id",
+        "external_system",
+        "external_id",
+        "canonical_url",
+        "document_type",
+        "title",
+        "status",
+        "last_seen_edited_at",
+        "updated_at"
+      ],
+      "stamp": "last_seen_edited_at",
+      "project": "r.project_id"
+    },
+    "versions": {
+      "from": "oms.document_version r JOIN oms.document_ref d ON d.id = r.document_ref_id",
+      "scope": "d.workspace_id = p_workspace AND (p_project IS NULL OR d.project_id = p_project) AND d.classification IN ('public','internal')",
+      "fields": [
+        "id",
+        "document_ref_id",
+        "version_label",
+        "content_hash",
+        "source_edited_at",
+        "captured_at",
+        "approved",
+        "supersedes_id"
+      ],
+      "stamp": "source_edited_at",
+      "project": "d.project_id"
+    },
+    "evidence": {
+      "from": "oms.evidence_ref r LEFT JOIN oms.execution_attempt e ON e.id = r.execution_attempt_id JOIN oms.work_item w ON w.id = COALESCE(r.work_item_id,e.work_item_id)",
+      "scope": "w.workspace_id = p_workspace AND (p_project IS NULL OR w.project_id = p_project) AND (r.work_item_id IS NULL OR e.work_item_id IS NULL OR r.work_item_id = e.work_item_id) AND r.classification IN ('public','internal')",
+      "fields": [
+        "id",
+        "work_item_id",
+        "execution_attempt_id",
+        "evidence_type",
+        "external_system",
+        "external_id",
+        "url",
+        "title",
+        "content_hash",
+        "verified_at",
+        "created_at",
+        "supersedes_id"
+      ],
+      "stamp": "verified_at",
+      "project": "w.project_id"
+    },
+    "assessments": {
+      "from": "oms.outcome_assessment r JOIN oms.execution_attempt e ON e.id = r.execution_attempt_id JOIN oms.work_item w ON w.id = e.work_item_id",
+      "scope": "w.workspace_id = p_workspace AND (p_project IS NULL OR w.project_id = p_project)",
+      "fields": [
+        "id",
+        "execution_attempt_id",
+        "accepted",
+        "rework_required",
+        "assessor_id",
+        "assessed_at",
+        "created_at"
+      ],
+      "stamp": "assessed_at",
+      "project": "w.project_id"
+    }
+  },
+  "residuals": {
+    "DA-14": "Human-recorded type rubric/validation source must be bound; candidate returns UNKNOWN",
+    "DA-16": "Operational telemetry not established by deployment.status; UNKNOWN",
+    "DA-17": "Historical exceptions/survivor relation not present in reference; UNKNOWN",
+    "DA-20": "Dependency relation alone not evidence of impediment impact; UNKNOWN",
+    "DA-21": "Proposed/authorized/performed action source not established; UNKNOWN",
+    "DA-22": "Status is not accepted closure evidence; UNKNOWN",
+    "DA-25": "Technical/verified/accepted meanings require independently attributed source",
+    "DA-26": "Existing provider authorization callback mandatory; no proxy, credential forwarding or inferred destination permission",
+    "DA-27": "Recovery of previous scope/query must be supplied by existing caller; no persistence added"
+  }
+}

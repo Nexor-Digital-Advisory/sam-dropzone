@@ -1,0 +1,17 @@
+{
+  "fixture": {
+    "resource": "error",
+    "kind": "error",
+    "note": "Refusal for a request that named a workspace outside the authorized scope. The 403 carries no rows, no foreign workspace identifier and no membership detail, so a cross-workspace read cannot succeed by reading the error body."
+  },
+  "document": {
+    "contract_version": "portal.v1",
+    "error": {
+      "code": "out_of_scope",
+      "message": "The requested workspace is outside the authorized scope.",
+      "field": null,
+      "retryable": false,
+      "request_id": "90000000-0000-4000-8000-000000000502"
+    }
+  }
+}
