@@ -11,22 +11,32 @@
  * (same traversal, same rule subset, same error strings). It is a consumer of
  * the published rules, not a second contract.
  */
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 
 const VENDORED = path.join(import.meta.dirname, '..', 'contract', 'v1');
-const IN_REPO = path.join(import.meta.dirname, '..', '..', '..', 'contracts', 'portal', 'v1');
 
-/** Prefer the repository copy once DATA's commit lands in the base branch;
- * otherwise use the hash-pinned copy that ships with this story. */
-const CONTRACT_PATH = existsSync(path.join(IN_REPO, 'portal-contract.v1.json'))
-  ? path.join(IN_REPO, 'portal-contract.v1.json')
-  : path.join(VENDORED, 'portal-contract.v1.json');
-
-export const CONTRACT = JSON.parse(readFileSync(CONTRACT_PATH, 'utf8'));
-export const CONTRACT_VERSION = CONTRACT['x-sam'].contract_version;
+/** Explicit, versioned, hash-verified reference to the contractual document.
+ *
+ * There is no silent fallback to an in-repository copy: the contract is
+ * consumed exclusively from the vendored, hash-pinned copy that ships with
+ * this story. Its bytes are re-checked against `contract-manifest.v1.json`
+ * at load time; a mismatch (or a missing file) fails startup instead of
+ * serving a document that drifted from the pinned candidate. */
 export const PIN = JSON.parse(readFileSync(path.join(VENDORED, 'PIN.json'), 'utf8'));
 export const MANIFEST = JSON.parse(readFileSync(path.join(VENDORED, 'contract-manifest.v1.json'), 'utf8'));
+
+const CONTRACT_PATH = path.join(VENDORED, 'portal-contract.v1.json');
+const contractBytes = readFileSync(CONTRACT_PATH);
+const contractSha256 = createHash('sha256').update(contractBytes).digest('hex');
+if (contractSha256 !== MANIFEST.contract.sha256) {
+  throw new Error(
+    `Contract hash mismatch: ${contractSha256} !== ${MANIFEST.contract.sha256} (portal-contract.v1.json).`,
+  );
+}
+export const CONTRACT = JSON.parse(contractBytes.toString('utf8'));
+export const CONTRACT_VERSION = CONTRACT['x-sam'].contract_version;
 
 /** Limits and order come from the contract's own pagination block. */
 export const PAGINATION = CONTRACT['x-sam'].pagination;
@@ -70,6 +80,20 @@ export const DECLARED_RESOURCES = Object.freeze([
 ]);
 
 export const isDeclaredResource = (name) => DECLARED_RESOURCES.includes(name);
+
+/** Declared resources that are *reads*. A write target (`project_create`, ...)
+ * is never an unavailable read: it is simply not part of this read surface.
+ * Only `settings.catalog` (a proposed read) is reported as `unavailable`.
+ * This keeps "declared but not served" from implying a retryable read that
+ * does not exist. */
+export const DECLARED_READ_RESOURCES = Object.freeze(
+  CONTRACT['x-sam'].operations
+    .filter((op) => op.kind === 'read')
+    .map((op) => op.resource)
+    .filter(Boolean),
+);
+
+export const isDeclaredReadResource = (name) => DECLARED_READ_RESOURCES.includes(name);
 
 /** Definition name for `{resource, kind}`, or null when the contract has none. */
 export function defFor(resource, kind = 'response') {

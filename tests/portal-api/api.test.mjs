@@ -423,7 +423,7 @@ test('logs carry correlation, route, status and timing only', async () => {
   for (const entry of logs) {
     assert.deepEqual(
       Object.keys(entry).sort(),
-      ['code', 'duration_ms', 'method', 'request_id', 'route', 'status'],
+      ['code', 'duration_ms', 'event', 'method', 'request_id', 'route', 'status'],
     );
     assert.equal(Number.isInteger(entry.status), true);
     assert.equal(Number.isInteger(entry.duration_ms), true);

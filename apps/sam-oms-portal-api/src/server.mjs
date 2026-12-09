@@ -1,14 +1,18 @@
 import { createServer } from 'node:http';
 
+import { readServerConfig } from './config.mjs';
 import { loadFixture } from './doubles.mjs';
 import { createApp } from './http.mjs';
 import { createRevocationRegistry } from './revocation.mjs';
 import { createSessionBoundary } from './session.mjs';
 import { createStore } from './store.mjs';
+import { loadSnapshot } from './source.mjs';
+
+const CONFIG = readServerConfig(process.env);
 
 /** Bind to the private interface only. Defaults to loopback, never 0.0.0.0. */
-const HOST = process.env.PORTAL_API_HOST ?? '127.0.0.1';
-const PORT = Number(process.env.PORTAL_API_PORT ?? 8787);
+const HOST = CONFIG.host;
+const PORT = CONFIG.port;
 
 /**
  * Session signing secret. Absent or too short means the boundary stays closed:
@@ -25,18 +29,24 @@ const SESSION_SECRET = process.env.PORTAL_API_SESSION_SECRET;
  */
 const SESSION_SECRET_PREVIOUS = process.env.PORTAL_API_SESSION_SECRET_PREVIOUS;
 
-/** Single-operator budget. Both values are optional; the defaults are safe. */
-const RATE_LIMIT = Number(process.env.PORTAL_API_RATE_LIMIT ?? 60);
-const RATE_WINDOW_MS = Number(process.env.PORTAL_API_RATE_WINDOW_MS ?? 60_000);
+/** Single-operator budget. Both values are validated in config.mjs. */
+const RATE_LIMIT = CONFIG.rateLimit;
+const RATE_WINDOW_MS = CONFIG.rateWindowMs;
 
 /**
  * File the selective revocation list is kept in. Optional: without it the list
  * lives in this process only, and `revoke-session.mjs` cannot reach the service.
  * The file holds session identifiers and principals, never tokens or secrets.
  */
-const REVOCATIONS_PATH = process.env.PORTAL_API_REVOCATIONS;
+const REVOCATIONS_PATH = CONFIG.revocationsPath;
 
-const { rows, provenance } = loadFixture();
+// Snapshot intake: when DATA delivers a projected snapshot, point
+// PORTAL_API_SNAPSHOT at it and the same transport serves it. Without that
+// variable the synthetic fixture remains the sole source, as before.
+const SOURCE = CONFIG.snapshotPath
+  ? { kind: 'snapshot', ...loadSnapshot(CONFIG.snapshotPath) }
+  : { kind: 'synthetic', ...loadFixture() };
+const { rows, provenance } = SOURCE;
 const store = createStore({ rows, provenance });
 const revoked = createRevocationRegistry({ path: REVOCATIONS_PATH ?? null });
 const session = createSessionBoundary({
@@ -67,6 +77,7 @@ server.listen(PORT, HOST, () => {
       host: HOST,
       port: PORT,
       resources: store.resources(),
+      data_source: SOURCE.kind,
       mode: provenance.mode,
       auth: session.configured ? 'session_required' : 'closed',
       key_rotation: session.key_count > 1 ? 'dual' : 'single',

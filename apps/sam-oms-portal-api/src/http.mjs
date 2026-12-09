@@ -7,7 +7,7 @@ import {
   MAX_LIMIT,
   assertEmittable,
   defFor,
-  isDeclaredResource,
+  isDeclaredReadResource,
   isResource,
 } from './contract.mjs';
 import {
@@ -35,7 +35,7 @@ const SAFE_HEADERS = Object.freeze({
 const MAX_BODY_BYTES = 16 * 1024;
 
 /** Query parameters this build defines. Anything else is `unknown_field`. */
-const ALLOWED_PARAMS = new Set(['limit', 'cursor']);
+const ALLOWED_PARAMS = new Set(['limit', 'cursor', 'status', 'priority', 'project_id']);
 
 /** Names a client may not use to scope a read itself. The contract resolves the
  * acting identity and its scope server-side, so these are refused, not ignored:
@@ -65,10 +65,34 @@ const ACTOR_PARAMS = new Set([
 
 /** Rejects unknown and identity-bearing query parameters before any read. */
 function assertQuery(params) {
+  const seen = new Set();
   for (const name of params.keys()) {
+    // A parameter given twice is ambiguous: the server cannot know which
+    // value the caller meant, so the request is rejected rather than
+    // silently taking the first one.
+    if (seen.has(name)) throw invalidRequest(name, 'Query parameter is repeated.');
+    seen.add(name);
     if (ACTOR_PARAMS.has(name.toLowerCase())) throw forbiddenActorField(name);
     if (!ALLOWED_PARAMS.has(name)) throw unknownField(name);
   }
+}
+
+function parseOptionalEnum(params, name, allowed) {
+  const raw = params.get(name);
+  if (raw === null) return undefined;
+  if (raw === 'null') return null;
+  if (!allowed.includes(raw)) {
+    throw invalidRequest(name, `${name} must be one of: ${allowed.join(', ')}, null.`);
+  }
+  return raw;
+}
+
+function parseOptionalUuid(params, name) {
+  const raw = params.get(name);
+  if (raw === null) return undefined;
+  if (raw === 'null') return null;
+  if (!UUID.test(raw)) throw invalidRequest(name, `${name} must be a UUID or null.`);
+  return raw;
 }
 
 function parseLimit(params) {
@@ -203,20 +227,53 @@ export function createApp({
         const resource = segments[1];
         if (segments.length !== 2) throw notFound('Resource not found.');
         if (!isResource(resource)) {
-          // A resource the contract names but this build does not serve is
-          // `unavailable` (503, retryable), not `not_found`: it exists, and
-          // saying otherwise would be false.
-          if (isDeclaredResource(resource)) {
+          // A resource the contract names as a *read* but this build does not
+          // serve is `unavailable` (503, retryable), not `not_found`: it
+          // exists, and saying otherwise would be false. Write targets and
+          // unknown names are not reads, so they stay 404.
+          if (isDeclaredReadResource(resource)) {
             throw unavailable(`${resource} is declared by the contract and not served by this build.`);
           }
           throw notFound('Resource not found.');
         }
         route = `v1/${resource}`;
+        const limit = parseLimit(url.searchParams);
+        const cursor = url.searchParams.get('cursor') ?? undefined;
+        const generatedAt = now().toISOString();
+        const workspaceId = held.workspace_id;
+        const filters = {};
+        if (resource === 'projects') {
+          filters.status = parseOptionalEnum(
+            url.searchParams,
+            'status',
+            CONTRACT.$defs.projectsQuery.properties.status.enum.filter((value) => value !== null),
+          );
+          filters.priority = parseOptionalEnum(
+            url.searchParams,
+            'priority',
+            CONTRACT.$defs.projectsQuery.properties.priority.enum.filter((value) => value !== null),
+          );
+        } else if (resource === 'tasks') {
+          filters.status = parseOptionalEnum(
+            url.searchParams,
+            'status',
+            CONTRACT.$defs.tasksQuery.properties.status.enum.filter((value) => value !== null),
+          );
+          filters.priority = parseOptionalEnum(
+            url.searchParams,
+            'priority',
+            CONTRACT.$defs.tasksQuery.properties.priority.enum.filter((value) => value !== null),
+          );
+          filters.projectId = parseOptionalUuid(url.searchParams, 'project_id');
+        }
         const document = store.document(resource, {
-          limit: parseLimit(url.searchParams),
-          cursor: url.searchParams.get('cursor') ?? undefined,
-          generatedAt: now().toISOString(),
-          workspaceId: held.workspace_id,
+          limit,
+          cursor,
+          generatedAt,
+          workspaceId,
+          status: filters.status,
+          priority: filters.priority,
+          projectId: filters.projectId,
         });
         payload = assertEmittable(document, defFor(resource, 'response'));
       } else {
@@ -253,6 +310,7 @@ export function createApp({
     res.statusCode = status;
     res.end(JSON.stringify(payload));
     log({
+      event: 'request',
       request_id: requestId,
       method: req.method,
       route,

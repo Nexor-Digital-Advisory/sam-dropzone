@@ -102,15 +102,26 @@ export function verifySignedSessionDetailed(
   if (!UUID.test(String(sub))) return null;
   if (!UUID.test(String(workspaceId))) return null;
   if (typeof role !== 'string' || role.length === 0 || role.length > 64) return null;
-  if (typeof exp !== 'number' || !Number.isFinite(exp)) return null;
+  if (typeof exp !== 'number' || !Number.isInteger(exp)) return null;
   if (exp <= now) return null;
   if (exp - now > MAX_TTL_SECONDS) return null;
   if (iat !== undefined) {
-    if (typeof iat !== 'number' || !Number.isFinite(iat)) return null;
+    if (typeof iat !== 'number' || !Number.isInteger(iat)) return null;
     if (iat - now > MAX_CLOCK_SKEW_SECONDS) return null;
+  }
+  // `nbf` is honoured when present: a token used before its activation time
+  // is refused, and a future activation beyond the tolerated skew is refused.
+  // Issuers that do not set it are unaffected.
+  const nbf = claims.nbf;
+  if (nbf !== undefined) {
+    if (typeof nbf !== 'number' || !Number.isInteger(nbf)) return null;
+    if (nbf - now > MAX_CLOCK_SKEW_SECONDS) return null;
   }
 
   if (jti !== undefined && (typeof jti !== 'string' || jti.length === 0 || jti.length > 128)) return null;
+  // `nbf` is returned with the claims so a caller that needs it (for
+  // example a revocation check) sees the same verified value.
+
 
   return {
     session: Object.freeze({
@@ -119,7 +130,7 @@ export function verifySignedSessionDetailed(
       role,
       expires_at: new Date(exp * 1000).toISOString(),
     }),
-    claims: Object.freeze({ sub, workspace_id: workspaceId, role, iat, exp, jti }),
+    claims: Object.freeze({ sub, workspace_id: workspaceId, role, iat, exp, jti, nbf }),
   };
 }
 

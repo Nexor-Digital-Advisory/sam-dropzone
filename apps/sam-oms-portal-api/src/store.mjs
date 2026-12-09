@@ -192,8 +192,13 @@ export function createStore({ rows, provenance }) {
     };
   }
 
-  const page = (resource, { limit, cursor, workspaceId }) => {
-    const ordered = visible(resource, workspaceId);
+  const page = (resource, { limit, cursor, workspaceId, status, priority, projectId }) => {
+    let ordered = visible(resource, workspaceId);
+    if (status !== undefined) ordered = ordered.filter((row) => row.status === status);
+    if (priority !== undefined) ordered = ordered.filter((row) => row.priority === priority);
+    if (resource === 'tasks' && projectId !== undefined) {
+      ordered = ordered.filter((row) => row.project_id === projectId);
+    }
     let start = 0;
     if (cursor !== undefined) {
       const key = decodeCursor(cursor, resource);
@@ -218,7 +223,7 @@ export function createStore({ rows, provenance }) {
     limits: Object.freeze({ default: DEFAULT_LIMIT, max: MAX_LIMIT, order: PAGE_ORDER }),
     /** One `portal.v1` document for `resource`: a paginated collection, or the
      * `supervision` summary. Both are filtered by the session's workspace. */
-    document(resource, { limit, cursor, generatedAt, workspaceId }) {
+    document(resource, { limit, cursor, generatedAt, workspaceId, status, priority, projectId }) {
       if (!isResource(resource)) throw notFound('Resource not found.');
       if (workspaceId !== undefined && !workspaces.has(workspaceId)) throw outOfScope();
       if (!isCollectionResource(resource)) {
@@ -230,7 +235,14 @@ export function createStore({ rows, provenance }) {
           limit,
         });
       }
-      const { items, total, has_more, next_cursor } = page(resource, { limit, cursor, workspaceId });
+      const { items, total, has_more, next_cursor } = page(resource, {
+        limit,
+        cursor,
+        workspaceId,
+        status,
+        priority,
+        projectId,
+      });
       return {
         contract_version: CONTRACT['x-sam'].contract_version,
         resource,

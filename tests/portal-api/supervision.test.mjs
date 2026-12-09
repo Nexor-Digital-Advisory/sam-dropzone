@@ -260,7 +260,7 @@ test('the supervision response carries no secret, token or stack detail', async 
   }
   const supervisionLogs = logs.filter((entry) => entry.route === 'v1/supervision');
   assert.ok(supervisionLogs.length > 0, 'served requests are logged');
-  const allowed = new Set(['request_id', 'method', 'route', 'status', 'code', 'duration_ms']);
+  const allowed = new Set(['event', 'request_id', 'method', 'route', 'status', 'code', 'duration_ms']);
   for (const entry of supervisionLogs) {
     for (const key of Object.keys(entry)) assert.ok(allowed.has(key), `unexpected log field ${key}`);
     assert.equal(JSON.stringify(entry).includes(SESSION_TOKEN), false);
