@@ -474,6 +474,9 @@
         "blocker_type",
         "status",
         "owner",
+        "requester",
+        "resolution_owner",
+        "approver",
         "work_item_id",
         "project_id",
         "opened_at"
@@ -496,6 +499,24 @@
         },
         "owner": {
           "$ref": "#/$defs/owner"
+        },
+        "requester": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "resolution_owner": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "approver": {
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "work_item_id": {
           "$ref": "#/$defs/uuid"
@@ -674,6 +695,7 @@
         "document_type",
         "external_system",
         "canonical_url",
+        "content_hash",
         "status"
       ],
       "properties": {
@@ -690,6 +712,9 @@
           "$ref": "#/$defs/fact"
         },
         "canonical_url": {
+          "$ref": "#/$defs/fact"
+        },
+        "content_hash": {
           "$ref": "#/$defs/fact"
         },
         "status": {

@@ -54,10 +54,7 @@ const session = createSessionBoundary({
   previousSecret: SESSION_SECRET_PREVIOUS,
   revoked,
 });
-const authorizeSource = async ({ sessionHandle, document }) => {
-  if (!sessionHandle || !document) return false;
-  return sessionHandle.workspaceId === document.workspace_id;
-};
+const authorizeSource = async () => false;
 const app = createApp({
   store,
   session,

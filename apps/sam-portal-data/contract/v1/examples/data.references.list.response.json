@@ -40,6 +40,12 @@
         "reason": null,
         "basis": "scoped_rows"
       },
+      "content_hash": {
+        "state": "absent",
+        "value": null,
+        "reason": "no_content_hash",
+        "basis": null
+      },
       "status": {
         "state": "confirmed",
         "value": "active",
@@ -72,6 +78,12 @@
         "value": "https://github.com/synthetic/doc-2",
         "reason": null,
         "basis": "scoped_rows"
+      },
+      "content_hash": {
+        "state": "absent",
+        "value": null,
+        "reason": "no_content_hash",
+        "basis": null
       },
       "status": {
         "state": "confirmed",

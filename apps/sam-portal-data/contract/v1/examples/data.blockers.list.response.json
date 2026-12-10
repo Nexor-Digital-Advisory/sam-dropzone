@@ -26,6 +26,9 @@
         "identity_proven": true,
         "executor_used_as_owner": false
       },
+      "requester": null,
+      "resolution_owner": null,
+      "approver": null,
       "work_item_id": "90000000-0000-4000-8000-000000000201",
       "project_id": "90000000-0000-4000-8000-000000000101",
       "opened_at": "2026-11-20T00:00:00Z"
@@ -44,6 +47,9 @@
         "identity_proven": false,
         "executor_used_as_owner": false
       },
+      "requester": null,
+      "resolution_owner": null,
+      "approver": null,
       "work_item_id": "90000000-0000-4000-8000-000000000202",
       "project_id": null,
       "opened_at": "2026-11-10T00:00:00Z"

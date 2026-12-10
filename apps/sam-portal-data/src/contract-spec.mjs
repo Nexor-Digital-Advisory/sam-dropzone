@@ -198,6 +198,7 @@ const ENTITIES = {
   blocker: {
     id: REF("uuid"), title: { type: "string", minLength: 1 }, blocker_type: { type: "string", minLength: 1 },
     status: { type: "string", minLength: 1 }, owner: REF("owner"),
+    requester: { type: ["string", "null"] }, resolution_owner: { type: ["string", "null"] }, approver: { type: ["string", "null"] },
     work_item_id: REF("uuid"), project_id: { type: ["string", "null"] }, opened_at: REF("dateTime"),
   },
   actor: {
@@ -220,7 +221,7 @@ const ENTITIES = {
   },
   reference: {
     id: REF("uuid"), title: REF("fact"), document_type: REF("fact"), external_system: REF("fact"),
-    canonical_url: REF("fact"), status: REF("fact"),
+    canonical_url: REF("fact"), content_hash: REF("fact"), status: REF("fact"),
   },
   version: {
     id: REF("uuid"), version_label: { type: "string", minLength: 1 }, approved: REF("fact"),

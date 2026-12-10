@@ -3701,6 +3701,9 @@
           "blocker_type",
           "status",
           "owner",
+          "requester",
+          "resolution_owner",
+          "approver",
           "work_item_id",
           "project_id",
           "opened_at"
@@ -3723,6 +3726,24 @@
           },
           "owner": {
             "$ref": "#/components/schemas/data_owner"
+          },
+          "requester": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "resolution_owner": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "approver": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "work_item_id": {
             "$ref": "#/components/schemas/data_uuid"
@@ -3901,6 +3922,7 @@
           "document_type",
           "external_system",
           "canonical_url",
+          "content_hash",
           "status"
         ],
         "properties": {
@@ -3917,6 +3939,9 @@
             "$ref": "#/components/schemas/data_fact"
           },
           "canonical_url": {
+            "$ref": "#/components/schemas/data_fact"
+          },
+          "content_hash": {
             "$ref": "#/components/schemas/data_fact"
           },
           "status": {

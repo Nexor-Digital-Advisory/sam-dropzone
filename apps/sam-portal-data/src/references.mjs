@@ -78,6 +78,7 @@ export function createReferenceReader({
       external_system: info.confirmed(row.external_system),
       external_id: info.confirmed(row.external_id),
       canonical_url: url ? info.confirmed(url) : info.withheld("url_not_admissible"),
+      content_hash: row.content_hash ? info.confirmed(row.content_hash) : info.absent("no_content_hash"),
       status: info.confirmed(row.status ?? null),
       classification: info.confirmed(row.classification ?? null),
       owner: row.owner_id

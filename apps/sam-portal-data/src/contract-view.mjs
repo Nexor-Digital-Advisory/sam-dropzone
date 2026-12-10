@@ -87,6 +87,9 @@ const blocker = (row) => ({
   blocker_type: row.blocker_type,
   status: row.status,
   owner: owner(row.owner, "blocker.owner"),
+  requester: row.requester ?? null,
+  resolution_owner: row.resolution_owner ?? null,
+  approver: row.approver ?? null,
   work_item_id: row.work_item_id,
   project_id: row.project_id ?? null,
   // The reader carries a fact here; the contract carries its confirmed value.
@@ -197,6 +200,8 @@ export const VIEWS = Object.freeze({
       agent_profile_id: result.agent_profile_id,
       dimensions: result.dimensions,
       declared_status: result.declared_status,
+      eligibility: result.eligibility,
+      eligible: result.eligible,
       distinct: result.distinct,
       health_inferred: result.health_inferred,
     },
@@ -282,9 +287,9 @@ export const VIEWS = Object.freeze({
   "references.list": (result, { generatedAt, workspaceId }) => envelope("references.list", {
     resource: "references", state: result.state, generatedAt,
     provenance: provenanceOf("oms.document_ref+oms.evidence_ref", workspaceId),
-    items: result.documents.items.map((row) => req(row, ["id", "title", "document_type", "external_system", "canonical_url", "status"], "reference") && ({
+    items: result.documents.items.map((row) => req(row, ["id", "title", "document_type", "external_system", "canonical_url", "status", "content_hash"], "reference") && ({
       id: row.id, title: row.title, document_type: row.document_type,
-      external_system: row.external_system, canonical_url: row.canonical_url, status: row.status,
+      external_system: row.external_system, canonical_url: row.canonical_url, content_hash: row.content_hash, status: row.status,
     })),
     counts: { total: result.total, basis: "scoped_rows" },
     warnings: ["work_item_document_link_unknown"],
@@ -305,7 +310,7 @@ export const VIEWS = Object.freeze({
 
   "evidence.detail": (result, { generatedAt, workspaceId }) => envelope("evidence.detail", {
     resource: "evidence", generatedAt, provenance: provenanceOf("oms.evidence_ref+oms.outcome_assessment", workspaceId),
-    data: { dimensions: result.dimensions, distinct: result.distinct, collapsed: result.collapsed },
+    data: { content_hash: result.content_hash, dimensions: result.dimensions, distinct: result.distinct, collapsed: result.collapsed },
   }),
 
   "references.open": (result, { generatedAt, workspaceId }) => envelope("references.open", {

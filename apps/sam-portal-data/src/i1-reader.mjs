@@ -33,6 +33,18 @@ import { validate } from "./schema.mjs";
 import { isDateTime, isPlainObject, isUuid } from "./validate.mjs";
 import { assessDestination } from "./open-policy.mjs";
 
+const PORTAL_DEPLOYMENT_STATUS = Object.freeze({
+  planned: "planned",
+  active: "deployed",
+  paused: "paused",
+  failed: "failed",
+  retired: "retired",
+});
+function portalDeploymentStatus(value) {
+  if (typeof value !== "string") return value;
+  return PORTAL_DEPLOYMENT_STATUS[value] ?? value;
+}
+
 export const I1_CONTRACT_VERSION = "portal-data.v1";
 export const READER_RESULT_CONTRACT = "oms-i1.internal/1";
 
@@ -445,6 +457,9 @@ export function createI1ReadSource({ query = null, session = null, authorizeSour
     blocker_type: typeof row.blocker_type === "string" ? row.blocker_type : fail("invalid_document", { reason: "reader_blocker_type_missing" }),
     status: row.status,
     owner: ownerFrom(row, "owner_id"),
+    requester: row.requester_id ?? row.requester ?? null,
+    resolution_owner: row.resolution_owner_id ?? row.resolution_owner ?? null,
+    approver: row.approver_id ?? row.approver ?? null,
     work_item_id: row.work_item_id,
     project_id: row.project_id ?? null,
     opened_at: isoOrFail(row.opened_at, "reader_opened_at"),
@@ -656,7 +671,7 @@ export function createI1ReadSource({ query = null, session = null, authorizeSour
           id: row.id,
           agent_profile_id: row.agent_profile_id,
           deployment_code: row.deployment_code,
-          status: confirmed(row.status, { basis: "oms.agent_deployment.status" }),
+          status: confirmed(portalDeploymentStatus(row.status), { basis: "oms.agent_deployment.status" }),
           observed_at: confirmed(isoOrFail(row.observed_at, "reader_observed_at")),
           freshness: { state: STATE.CONFIRMED, observed_at: isoOrFail(row.observed_at, "reader_observed_at"), age_ms: null, stale: null },
         })),
@@ -671,15 +686,18 @@ export function createI1ReadSource({ query = null, session = null, authorizeSour
       const collected = await collect(entry, "deployments", { ...params, id: null, limit: MAX_PAGE, source: "deployments" });
       const filtered = collected.rows.filter((row) => row.agent_profile_id === params.id);
       const declared = filtered.map((row) => row.status);
+      const declaredStatus = declared.length === 0 ? null : declared[0];
       return {
         agent_profile_id: params.id,
         dimensions: {
-          declared_status: declared.length === 0 ? absent("no_deployment_recorded") : confirmed(declared[0]),
+          declared_status: declared.length === 0 ? absent("no_deployment_recorded") : confirmed(portalDeploymentStatus(declared[0])),
           runtime_health: unknown(DA_LIMITATIONS["DA-16"]),
           capacity: unknown(DA_LIMITATIONS["DA-16"]),
           telemetry: unknown(DA_LIMITATIONS["DA-16"]),
         },
-        declared_status: declared.length === 0 ? absent("no_deployment_recorded") : confirmed(declared[0]),
+        declared_status: declared.length === 0 ? absent("no_deployment_recorded") : confirmed(portalDeploymentStatus(declared[0])),
+        eligibility: unknown(DA_LIMITATIONS["DA-16"]),
+        eligible: false,
         distinct: true,
         health_inferred: false,
       };
@@ -785,7 +803,8 @@ export function createI1ReadSource({ query = null, session = null, authorizeSour
           title: fact(row.title, "title_not_authorized"),
           document_type: fact(row.document_type, "document_type_not_authorized"),
           external_system: fact(row.external_system, "external_system_not_authorized"),
-          canonical_url: fact(row.canonical_url, "canonical_url_not_authorized"),
+          canonical_url: unknown("open_authorization_required"),
+          content_hash: fact(row.content_hash, "content_hash_not_authorized"),
           status: fact(row.status, "status_not_authorized"),
         })) },
         total: collected.total ?? paged.items.length,
@@ -810,7 +829,8 @@ export function createI1ReadSource({ query = null, session = null, authorizeSour
           title: fact(doc.title, "title_not_authorized"),
           document_type: fact(doc.document_type, "document_type_not_authorized"),
           external_system: fact(doc.external_system, "external_system_not_authorized"),
-          canonical_url: fact(doc.canonical_url, "canonical_url_not_authorized"),
+          canonical_url: unknown("open_authorization_required"),
+          content_hash: fact(doc.content_hash, "content_hash_not_authorized"),
           status: fact(doc.status, "status_not_authorized"),
         },
         current: current === null
@@ -844,6 +864,7 @@ export function createI1ReadSource({ query = null, session = null, authorizeSour
       const row = page_.items.find((item) => item.id === params.id);
       if (!row) fail("not_found", { reason: "evidence_not_in_scope" });
       return {
+        content_hash: fact(row.content_hash, "content_hash_not_authorized"),
         dimensions: {
           artifact: confirmed({ id: row.id, evidence_type: row.evidence_type, external_system: fact(row.external_system, "external_system_not_authorized") }),
           reported_result: unknown(DA_LIMITATIONS["DA-25"]),
@@ -876,11 +897,6 @@ export function createI1ReadSource({ query = null, session = null, authorizeSour
         fail("invalid_reference", { reason: "canonical_url_carries_secret" });
       }
       if (typeof authorizeSource !== "function" || await authorizeSource({ sessionHandle: session, referenceId: row.id, url: url.href, document: row }) !== true) {
-        fail("not_authorized", { reason: DA_LIMITATIONS["DA-26"] });
-      }
-      // Independent authorization per request: the reference must belong to the
-      // verified session's workspace. No cached grants.
-      if (session?.workspaceId !== row.workspace_id && session?.workspace_id !== row.workspace_id) {
         fail("not_authorized", { reason: DA_LIMITATIONS["DA-26"] });
       }
       const destination = assessDestination(url.href);
