@@ -23,7 +23,7 @@
 // exceeds the page budget is reported as partial coverage, never as a complete page.
 
 import { fail, DataError } from "./errors.mjs";
-import { STATE, absent, collectionOf, confirmed, unknown } from "./informational.mjs";
+import { STATE, absent, collectionOf, confirmed, unknown, withheld } from "./informational.mjs";
 import { ownerOf } from "./owner.mjs";
 import { decodeCursor, encodeCursor } from "./query.mjs";
 import { VIEWS } from "./contract-view.mjs";
@@ -803,7 +803,7 @@ export function createI1ReadSource({ query = null, session = null, authorizeSour
           title: fact(row.title, "title_not_authorized"),
           document_type: fact(row.document_type, "document_type_not_authorized"),
           external_system: fact(row.external_system, "external_system_not_authorized"),
-          canonical_url: unknown("open_authorization_required"),
+          canonical_url: withheld("open_authorization_required"),
           content_hash: fact(row.content_hash, "content_hash_not_authorized"),
           status: fact(row.status, "status_not_authorized"),
         })) },
@@ -829,7 +829,7 @@ export function createI1ReadSource({ query = null, session = null, authorizeSour
           title: fact(doc.title, "title_not_authorized"),
           document_type: fact(doc.document_type, "document_type_not_authorized"),
           external_system: fact(doc.external_system, "external_system_not_authorized"),
-          canonical_url: unknown("open_authorization_required"),
+          canonical_url: withheld("open_authorization_required"),
           content_hash: fact(doc.content_hash, "content_hash_not_authorized"),
           status: fact(doc.status, "status_not_authorized"),
         },
@@ -896,7 +896,16 @@ export function createI1ReadSource({ query = null, session = null, authorizeSour
       if ([...url.searchParams.keys()].some((key) => /token|secret|auth|key|signature|credential/i.test(key))) {
         fail("invalid_reference", { reason: "canonical_url_carries_secret" });
       }
-      if (typeof authorizeSource !== "function" || await authorizeSource({ sessionHandle: session, referenceId: row.id, url: url.href, document: row }) !== true) {
+      if (typeof authorizeSource !== "function") {
+        fail("not_authorized", { reason: DA_LIMITATIONS["DA-26"] });
+      }
+      let authorized = false;
+      try {
+        authorized = await authorizeSource({ sessionHandle: session, referenceId: row.id, url: url.href, document: row }) === true;
+      } catch {
+        fail("not_authorized", { reason: "authorization_unverifiable" });
+      }
+      if (!authorized) {
         fail("not_authorized", { reason: DA_LIMITATIONS["DA-26"] });
       }
       const destination = assessDestination(url.href);

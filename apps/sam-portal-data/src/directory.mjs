@@ -42,11 +42,23 @@ function deploymentView(row, { now, staleAfterMs }) {
     agent_profile_id: row.agent_profile_id,
     runtime_instance_id: row.runtime_instance_id,
     deployment_code: row.deployment_code,
-    status: info.confirmed(row.status ?? null),
+    status: info.confirmed(portalDeploymentStatus(row.status ?? null)),
     deployed_version: row.deployed_version ? info.confirmed(row.deployed_version) : info.absent("no_version_recorded"),
     observed_at: row.observed_at ? info.confirmed(row.observed_at) : info.unknown("not_observed"),
     freshness: info.freshness(row.observed_at ?? null, { now, staleAfterMs }),
   });
+}
+
+const PORTAL_DEPLOYMENT_STATUS = Object.freeze({
+  planned: "planned",
+  active: "deployed",
+  paused: "paused",
+  failed: "failed",
+  retired: "retired",
+});
+function portalDeploymentStatus(value) {
+  if (typeof value !== "string") return value;
+  return PORTAL_DEPLOYMENT_STATUS[value] ?? value;
 }
 
 export function createDirectoryReader({
@@ -218,7 +230,7 @@ export function createDirectoryReader({
       ? info.unavailable("deployment_source_not_supplied")
       : ownDeployments.length === 0
         ? info.absent("no_deployment_recorded")
-        : info.confirmed(latest.status ?? null, { basis: "oms.agent_deployment.status" });
+        : info.confirmed(portalDeploymentStatus(latest.status ?? null), { basis: "oms.agent_deployment.status" });
     const evidenceRows = Array.isArray(assessments)
       ? assessments.filter((row) => row.agent_profile_id === agentProfileId && row.evidence_ref)
       : null;
@@ -235,6 +247,8 @@ export function createDirectoryReader({
           : info.confirmed(evidenceRows.map((row) => row.evidence_ref), { basis: "accredited_assessment" }),
       }),
       declared_status: info.confirmed(agent.status ?? null),
+      eligibility: info.unknown("runtime_status_not_in_source"),
+      eligible: false,
       distinct: true,
       health_inferred: false,
     });

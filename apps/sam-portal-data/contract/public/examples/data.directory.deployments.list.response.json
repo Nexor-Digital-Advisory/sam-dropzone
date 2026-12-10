@@ -18,7 +18,7 @@
       "deployment_code": "dep-alpha-1",
       "status": {
         "state": "confirmed",
-        "value": "active",
+        "value": "deployed",
         "reason": null,
         "basis": "scoped_rows"
       },

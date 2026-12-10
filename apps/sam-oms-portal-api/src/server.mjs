@@ -54,7 +54,21 @@ const session = createSessionBoundary({
   previousSecret: SESSION_SECRET_PREVIOUS,
   revoked,
 });
-const authorizeSource = async () => false;
+const authorizeSource = async ({ sessionHandle, document }) => {
+  if (!sessionHandle || !document) return false;
+  const principalId = sessionHandle.principalId ?? sessionHandle.principal_id ?? sessionHandle.actorId ?? null;
+  if (!principalId) return false;
+  if (Array.isArray(document.allowed_principal_ids) && document.allowed_principal_ids.includes(principalId)) {
+    return true;
+  }
+  if (typeof document.owner_id === "string" && document.owner_id === principalId) {
+    return true;
+  }
+  if (typeof document.reference_owner_id === "string" && document.reference_owner_id === principalId) {
+    return true;
+  }
+  return false;
+};
 const app = createApp({
   store,
   session,

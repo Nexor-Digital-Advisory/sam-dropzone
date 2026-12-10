@@ -112,7 +112,7 @@ test("DA-16 keeps operational dimensions independent", () => {
   const situation = reader().situation(principal, IDS.AGENT_PROFILE);
   assert.equal(situation.dimensions.definition.state, STATE.CONFIRMED);
   assert.equal(situation.dimensions.deployment.state, STATE.CONFIRMED);
-  assert.equal(situation.dimensions.deployment.value, "active");
+  assert.equal(situation.dimensions.deployment.value, "deployed");
   assert.equal(situation.dimensions.operational.state, STATE.UNKNOWN, "deployment status does not imply runtime health");
   assert.equal(situation.dimensions.freshness.state, STATE.CONFIRMED);
   assert.equal(situation.dimensions.evidence.state, STATE.CONFIRMED);

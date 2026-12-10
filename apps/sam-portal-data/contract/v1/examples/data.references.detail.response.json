@@ -39,10 +39,10 @@
         "basis": "scoped_rows"
       },
       "canonical_url": {
-        "state": "confirmed",
-        "value": "https://www.notion.so/synthetic/doc-1",
-        "reason": null,
-        "basis": "scoped_rows"
+        "state": "withheld",
+        "value": null,
+        "reason": "open_authorization_required",
+        "basis": null
       },
       "content_hash": {
         "state": "absent",

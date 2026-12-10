@@ -27,7 +27,7 @@
       },
       "deployment": {
         "state": "confirmed",
-        "value": "active",
+        "value": "deployed",
         "reason": null,
         "basis": "oms.agent_deployment.status"
       },
@@ -58,6 +58,13 @@
       "reason": null,
       "basis": "scoped_rows"
     },
+    "eligibility": {
+      "state": "unknown",
+      "value": null,
+      "reason": "runtime_status_not_in_source",
+      "basis": null
+    },
+    "eligible": false,
     "distinct": true,
     "health_inferred": false
   }

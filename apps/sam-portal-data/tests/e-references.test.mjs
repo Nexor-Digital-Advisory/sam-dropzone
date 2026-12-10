@@ -47,7 +47,7 @@ test("DA-24 distinguishes recent from approved versions", () => {
   assert.equal(provenance.multiple_approved, false);
   assert.equal(provenance.vigent.state, STATE.CONFIRMED);
   assert.equal(provenance.vigent.value, true);
-  assert.equal(provenance.document.canonical_url.state, STATE.CONFIRMED);
+  assert.equal(provenance.document.canonical_url.state, STATE.WITHHELD);
   assert.equal(provenance.provenance.tables.includes("oms.document_version"), true);
 
   const noVersions = reader().provenance(principal, IDS.DOC_2);
