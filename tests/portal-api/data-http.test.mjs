@@ -18,7 +18,7 @@ const session = createSessionBoundary({
     : null,
 });
 
-const app = createApp({ store, session, log: () => {} });
+const app = createApp({ store, session, log: () => {}, authorizeSource: async () => true });
 const server = createServer(app);
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const base = `http://127.0.0.1:${server.address().port}`;
@@ -33,7 +33,7 @@ test('informational.states is served without SQL', async () => {
   const r = await get('/v1/data/informational.states');
   assert.equal(r.status, 200);
   const b = await r.json();
-  assert.equal(b.contract_version, 'portal-data.v1');
+  assert.equal(b.contract_version, 'portal.v1.1');
   assert.equal(b.operation, 'data.informational.states');
   assert.deepEqual(b.data.vocabulary, ['confirmed', 'absent', 'unknown', 'unavailable', 'withheld']);
 });
@@ -42,9 +42,9 @@ test('projects.list returns a portal-data.v1 envelope', async () => {
   const r = await get('/v1/data/projects.list?limit=2');
   assert.equal(r.status, 200);
   const b = await r.json();
-  assert.equal(b.contract_version, 'portal-data.v1');
+  assert.equal(b.contract_version, 'portal.v1.1');
   assert.equal(b.operation, 'data.projects.list');
-  assert.equal(b.provenance.source, 'postgresql:oms');
+  assert.equal(b.provenance.source, 'synthetic:fixture');
   assert.equal(b.provenance.workspace_id, WS);
   assert.ok(Array.isArray(b.items));
 });
@@ -107,6 +107,40 @@ test('all 27 operations route and return 200', async () => {
     const r = op === 'references.open' ? await get(path) : await get(path);
     assert.equal(r.status, 200, `${op}: ${r.status} ${await r.clone().text()}`);
     const b = await r.json();
-    assert.equal(b.contract_version, 'portal-data.v1', op);
+    assert.equal(b.contract_version, 'portal.v1.1', op);
   }
+});
+
+test('published path /v1/data/projects returns 200', async () => {
+  const r = await get('/v1/data/projects?limit=1');
+  assert.equal(r.status, 200);
+  const b = await r.json();
+  assert.equal(b.contract_version, 'portal.v1.1');
+  assert.equal(b.operation, 'data.projects.list');
+});
+
+test('unknown operation returns 404', async () => {
+  const r = await get('/v1/data/nonexistent.operation');
+  assert.equal(r.status, 404);
+});
+
+test('conflicting identifiers are rejected', async () => {
+  const r = await get('/v1/data/blockers/90000000-0000-4000-8000-00000000c001?work_item_id=90000000-0000-4000-8000-00000000b001');
+  assert.equal(r.status, 400);
+});
+
+test('revocation accepts published parameters', async () => {
+  const r = await get('/v1/data/authorization/revocations/check?workspace_id=78ef26f0-c058-4db0-aa72-8fc375f92e14&resource_type=projects&resource_id=90000000-0000-4000-8000-00000000a001');
+  assert.equal(r.status, 200);
+});
+
+test('deployments and operations reflect DEP-1 for agent d001', async () => {
+  const d = await get('/v1/data/directory/actors/90000000-0000-4000-8000-00000000d001/deployments');
+  assert.equal(d.status, 200);
+  const db = await d.json();
+  assert.ok(db.items.length >= 1);
+  const o = await get('/v1/data/directory/actors/90000000-0000-4000-8000-00000000d001/operations');
+  assert.equal(o.status, 200);
+  const ob = await o.json();
+  assert.equal(ob.data.declared_status.state, 'confirmed');
 });

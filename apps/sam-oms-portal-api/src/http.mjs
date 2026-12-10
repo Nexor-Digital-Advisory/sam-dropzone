@@ -24,6 +24,7 @@ import {
 import { createSessionBoundary } from './session.mjs';
 import { createDataBridge, operationFromPath, parseDataParams, dispatchData, BINDING as DEFAULT_BINDING } from './data-http.mjs';
 import { DataError } from '../../sam-portal-data/src/errors.mjs';
+import { publicResponse } from '../../sam-portal-data/src/public-contract.mjs';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -43,6 +44,7 @@ const ALLOWED_PARAMS = new Set(['limit', 'cursor', 'status', 'priority', 'projec
 /** Query parameters admitted on the `/v1/data/*` surface. */
 const DATA_ALLOWED_PARAMS = new Set([
   'limit', 'cursor', 'id', 'code', 'source', 'resource', 'project_id', 'projectId', 'work_item_id',
+  'workspace_id', 'resource_type', 'resource_id',
 ]);
 
 /** Names a client may not use to scope a read itself. The contract resolves the
@@ -72,12 +74,14 @@ const ACTOR_PARAMS = new Set([
 ]);
 
 /** Rejects unknown and identity-bearing query parameters before any read. */
-function assertDataQuery(params) {
+function assertDataQuery(params, operation = null) {
   const seen = new Set();
+  const revocation = operation === 'data.authorization.revocation';
   for (const name of params.keys()) {
     if (seen.has(name)) throw invalidRequest(name, 'Query parameter is repeated.');
     seen.add(name);
-    if (ACTOR_PARAMS.has(name.toLowerCase())) throw forbiddenActorField(name);
+    const lower = name.toLowerCase();
+    if (ACTOR_PARAMS.has(lower) && !(revocation && (lower === 'workspace_id'))) throw forbiddenActorField(name);
     if (!DATA_ALLOWED_PARAMS.has(name)) throw unknownField(name);
   }
 }
@@ -280,7 +284,6 @@ export function createApp({
         if (segments[1] !== 'data' && req.method !== 'GET') throw methodNotAllowed();
 
         if (segments[1] !== 'data') assertQuery(url.searchParams);
-        else assertDataQuery(url.searchParams);
 
         // DATA operations mount under /v1/data/* and are additive to portal.v1.
         if (segments[1] === 'data') {
@@ -290,6 +293,7 @@ export function createApp({
           }
           const opSegments = segments.slice(2);
           const operation = operationFromPath(opSegments);
+          assertDataQuery(url.searchParams, operation);
           const params = parseDataParams(url, opSegments);
           // recovery.read is the only POST operation.
           if (operation === 'data.recovery.read' && req.method === 'POST') {
@@ -300,8 +304,15 @@ export function createApp({
           let body = null;
           if (req.method === 'POST') {
             // Read a small JSON body for recovery.read (resource, workspace_id).
+            // Cap the body at MAX_BODY_BYTES and reject chunked transfer up front.
+            if (req.headers['transfer-encoding'] !== undefined) throw invalidRequest(null, 'Request body is too large.');
             const chunks = [];
-            for await (const chunk of req) chunks.push(chunk);
+            let total = 0;
+            for await (const chunk of req) {
+              total += chunk.length;
+              if (total > MAX_BODY_BYTES) throw new HttpError({ status: 413, code: 'payload_too_large', message: 'Request body is too large.', retryable: false });
+              chunks.push(chunk);
+            }
             const raw = Buffer.concat(chunks).toString('utf8');
             if (raw) {
               try { body = JSON.parse(raw); } catch { throw invalidRequest(null, 'Invalid JSON body.'); }
@@ -313,7 +324,7 @@ export function createApp({
           }
           const data = resolveData(held);
           const envelope = await dispatchData(data, operation, params);
-          payload = envelope;
+          payload = publicResponse(envelope);
         } else {
 
         const resource = segments[1];

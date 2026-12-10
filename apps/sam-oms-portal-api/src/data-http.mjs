@@ -13,6 +13,8 @@
 // binds a real PostgreSQL query callback instead.
 
 import { createI1ReadSource } from "../../sam-portal-data/src/i1-reader.mjs";
+import { DataError } from "../../sam-portal-data/src/errors.mjs";
+import { invalidRequest } from "./errors.mjs";
 import {
   ACTOR,
   WS,
@@ -31,18 +33,49 @@ export function createDataBridge({ query = null, session = null, authorizeSource
   return createI1ReadSource({
     query: transport,
     session: { principalId, workspaceId, bindingId },
-    authorizeSource: typeof authorizeSource === "function" ? authorizeSource : async () => true,
+    authorizeSource: typeof authorizeSource === "function" ? authorizeSource : async () => false,
     now,
+    synthetic: typeof query !== "function",
   });
 }
 
 /** Normalize a request path into a DATA operation wire id, or null. */
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function operationFromPath(segments) {
   // segments already excludes the leading '' and 'v1','data'
   if (!segments || segments.length === 0) return null;
-  // Accept both /v1/data/projects.list and /v1/data/projects/list.
-  const joined = segments.join(".").replace(/\.+/g, ".");
-  if (joined.startsWith("data.")) return joined;
+  const s = segments;
+  // Published portal.v1.1 paths (slash form).
+  if (s.length === 1 && s[0] === 'principal') return 'data.identity.principal';
+  if (s.length === 2 && s[0] === 'authorization' && s[1] === 'scope') return 'data.authorization.scope';
+  if (s.length === 3 && s[0] === 'authorization' && s[1] === 'revocations' && s[2] === 'check') return 'data.authorization.revocation';
+  if (s.length === 2 && s[0] === 'informational' && s[1] === 'states') return 'data.informational.states';
+  if (s.length === 2 && s[0] === 'traceability' && s[1] === 'events') return 'data.traceability.events';
+  if (s.length === 2 && s[0] === 'directory' && s[1] === 'actors') return 'data.directory.actors.list';
+  if (s.length === 3 && s[0] === 'directory' && s[1] === 'actors' && UUID_RE.test(s[2])) return 'data.directory.actors.get';
+  if (s.length === 4 && s[0] === 'directory' && s[1] === 'actors' && UUID_RE.test(s[2]) && s[3] === 'definition') return 'data.directory.definition.get';
+  if (s.length === 4 && s[0] === 'directory' && s[1] === 'actors' && UUID_RE.test(s[2]) && s[3] === 'deployments') return 'data.directory.deployments.list';
+  if (s.length === 4 && s[0] === 'directory' && s[1] === 'actors' && UUID_RE.test(s[2]) && s[3] === 'operations') return 'data.directory.operations.get';
+  if (s.length === 2 && s[0] === 'directory' && s[1] === 'exceptions') return 'data.directory.exceptions.list';
+  if (s.length === 1 && s[0] === 'projects') return 'data.projects.list';
+  if (s.length === 2 && s[0] === 'projects' && s[1] === 'resolve') return 'data.projects.resolve';
+  if (s.length === 2 && s[0] === 'projects' && UUID_RE.test(s[1])) return 'data.projects.detail';
+  if (s.length === 1 && s[0] === 'work-items') return 'data.work-items.list';
+  if (s.length === 2 && s[0] === 'work-items' && s[1] === 'resolve') return 'data.work-items.resolve';
+  if (s.length === 2 && s[0] === 'work-items' && UUID_RE.test(s[1])) return 'data.work-items.detail';
+  if (s.length === 1 && s[0] === 'blockers') return 'data.blockers.list';
+  if (s.length === 2 && s[0] === 'blockers' && s[1] === 'resolve') return 'data.blockers.resolve';
+  if (s.length === 2 && s[0] === 'blockers' && UUID_RE.test(s[1])) return 'data.blockers.detail';
+  if (s.length === 3 && s[0] === 'blockers' && UUID_RE.test(s[1]) && s[2] === 'ownership') return 'data.blockers.ownership';
+  if (s.length === 3 && s[0] === 'blockers' && UUID_RE.test(s[1]) && s[2] === 'resolution') return 'data.blockers.resolution';
+  if (s.length === 1 && s[0] === 'references') return 'data.references.list';
+  if (s.length === 2 && s[0] === 'references' && UUID_RE.test(s[1])) return 'data.references.detail';
+  if (s.length === 3 && s[0] === 'references' && UUID_RE.test(s[1]) && s[2] === 'open') return 'data.references.open';
+  if (s.length === 2 && s[0] === 'evidence' && UUID_RE.test(s[1])) return 'data.evidence.detail';
+  if (s.length === 2 && s[0] === 'recovery' && s[1] === 'read') return 'data.recovery.read';
+  // Dotted wire path compatibility (/v1/data/projects.list or /v1/data/projects/list).
+  const joined = segments.join('.').replace(/\.+/g, '.');
+  if (joined.startsWith('data.')) return joined;
   return `data.${joined}`;
 }
 
@@ -60,11 +93,21 @@ export function parseDataParams(url, segments) {
   const projectId = url.searchParams.get("project_id") ?? url.searchParams.get("projectId");
   if (projectId !== null) params.project_id = projectId;
   const workItemId = url.searchParams.get("work_item_id");
-  if (workItemId !== null) params.id = workItemId; // best-effort
-  // Trailing UUID path segment becomes `id`.
-  const last = segments[segments.length - 1];
-  if (last && UUID.test(last) && params.id === undefined && params.code === undefined) {
-    params.id = last;
+  const idQuery = url.searchParams.get("id");
+  const hasPathUuid = Array.isArray(segments) && segments.some((seg) => UUID.test(seg));
+  if (workItemId !== null && (idQuery !== null || hasPathUuid)) {
+    throw invalidRequest("work_item_id", "Conflicting identifiers.");
+  }
+  if (workItemId !== null) params.id = workItemId;
+  // UUID path segment (trailing or intermediate) becomes `id`.
+  if (params.id === undefined && params.code === undefined) {
+    const uuidSeg = Array.isArray(segments) ? segments.find((seg) => UUID.test(seg)) : null;
+    if (uuidSeg) params.id = uuidSeg;
+  }
+  // Published revocation parameters.
+  for (const name of ["workspace_id", "resource_type", "resource_id"]) {
+    const v = url.searchParams.get(name);
+    if (v !== null) params[name] = v;
   }
   return params;
 }
@@ -72,7 +115,7 @@ export function parseDataParams(url, segments) {
 /** Dispatch a single DATA operation and return the envelope (or throw). */
 export async function dispatchData(dataSource, operation, params) {
   if (typeof dataSource?.read !== "function") throw new Error("no_data_source");
-  if (!dataSource.supports(operation)) throw new Error("unknown_operation");
+  if (!dataSource.supports(operation)) throw new DataError("not_found", { reason: "unknown_operation" });
   return dataSource.read(operation, params);
 }
 

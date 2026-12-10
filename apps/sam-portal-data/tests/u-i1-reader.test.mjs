@@ -375,7 +375,8 @@ test("DA-04: references carry versions and opening reauthorizes the source", asy
   assert.equal(detail.data.vigent.state, "unknown");
 
   const opened = await sql.read("data.references.open", { id: REF });
-  assert.equal(opened.data.href, "https://app.notion.com/p/page-1");
+  assert.equal(opened.data.state, "denied");
+  assert.equal(opened.data.href, null);
   assert.equal(opened.data.cached, false);
 
   const noPolicy = source({ authorizeSource: null });

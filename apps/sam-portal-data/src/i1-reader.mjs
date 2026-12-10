@@ -31,6 +31,7 @@ import { OPERATIONS, buildSchema } from "./contract-spec.mjs";
 import { validate } from "./schema.mjs";
 
 import { isDateTime, isPlainObject, isUuid } from "./validate.mjs";
+import { assessDestination } from "./open-policy.mjs";
 
 export const I1_CONTRACT_VERSION = "portal-data.v1";
 export const READER_RESULT_CONTRACT = "oms-i1.internal/1";
@@ -216,7 +217,7 @@ function readParams(entry, params) {
   // producer can forward its input to another reader resource without re-shaping it.
   const allowed = new Set([
     "limit", "cursor", "project_id", "projectId", "id", "code", "source",
-    "workspace_id", "workspaceId", "resource",
+    "workspace_id", "workspaceId", "resource", "resource_type", "resource_id",
   ]);
   for (const key of Object.keys(params)) {
     if (!allowed.has(key)) fail("invalid_query", { reason: "parameter_not_admissible" });
@@ -262,7 +263,7 @@ function readParams(entry, params) {
  * @param {(input: {sessionHandle: unknown, referenceId: string, url: string}) => Promise<boolean>} [options.authorizeSource]
  * @param {() => Date} [options.now]
  */
-export function createI1ReadSource({ query = null, session = null, authorizeSource = null, now = () => new Date() } = {}) {
+export function createI1ReadSource({ query = null, session = null, authorizeSource = null, now = () => new Date(), synthetic = false } = {}) {
   if (typeof query !== "function") throw new TypeError("createI1ReadSource requires a query callback");
   if (typeof now !== "function") throw new TypeError("now must be a function");
 
@@ -644,7 +645,10 @@ export function createI1ReadSource({ query = null, session = null, authorizeSour
     },
 
     async deployments_list(entry, params) {
-      const { collected, paged } = await list(entry, params, "deployments");
+      const agentId = params.id ?? null;
+      const collected = await collect(entry, "deployments", { ...params, id: null });
+      const filtered = agentId ? collected.rows.filter((row) => row.agent_profile_id === agentId) : collected.rows;
+      const paged = page(filtered, params, { truncated: collected.truncated, total: filtered.length });
       return {
         state: STATE.CONFIRMED,
         items: paged.items.map((row) => ({
@@ -655,7 +659,7 @@ export function createI1ReadSource({ query = null, session = null, authorizeSour
           observed_at: confirmed(isoOrFail(row.observed_at, "reader_observed_at")),
           freshness: { state: STATE.CONFIRMED, observed_at: isoOrFail(row.observed_at, "reader_observed_at"), age_ms: null, stale: null },
         })),
-        total: collected.total,
+        total: filtered.length,
         pagination: paged.pagination,
         coverage: paged.coverage,
       };
@@ -663,8 +667,9 @@ export function createI1ReadSource({ query = null, session = null, authorizeSour
 
     async operations(entry, params) {
       if (params.id === null) fail("invalid_query", { reason: "agent_profile_id_required" });
-      const page_ = await call(entry, "deployments", { ...params, limit: MAX_PAGE, source: "deployments" });
-      const declared = page_.items.map((row) => row.status);
+      const collected = await collect(entry, "deployments", { ...params, id: null, limit: MAX_PAGE, source: "deployments" });
+      const filtered = collected.rows.filter((row) => row.agent_profile_id === params.id);
+      const declared = filtered.map((row) => row.status);
       return {
         agent_profile_id: params.id,
         dimensions: {
@@ -872,13 +877,25 @@ export function createI1ReadSource({ query = null, session = null, authorizeSour
       if (typeof authorizeSource !== "function" || await authorizeSource({ sessionHandle: session, referenceId: row.id, url: url.href }) !== true) {
         fail("not_authorized", { reason: DA_LIMITATIONS["DA-26"] });
       }
+      const destination = assessDestination(url.href);
+      if (!destination.admissible) {
+        return {
+          state: "denied",
+          href: null,
+          document_id: row.id,
+          classification: fact(row.classification, "classification_not_authorized"),
+          checked_at: now().toISOString(),
+          basis: "open_policy",
+          cached: false,
+        };
+      }
       return {
-        state: STATE.CONFIRMED,
-        href: url.href,
+        state: "authorized",
+        href: destination.href,
         document_id: row.id,
         classification: fact(row.classification, "classification_not_authorized"),
         checked_at: now().toISOString(),
-        basis: "oms.document_ref.canonical_url + direct provider authorization",
+        basis: "independent_reauthorization",
         cached: false,
       };
     },
@@ -920,15 +937,24 @@ export function createI1ReadSource({ query = null, session = null, authorizeSour
       fail("invalid_document", { reason: `reader_envelope_${token || "unknown"}` });
     }
     if (entry.mode !== "static") {
-      // The existing views name their upstream object; on a live read the provenance
-      // must say plainly that the bytes came from the reader function.
-      response.provenance = {
-        ...response.provenance,
-        source: "postgresql:oms",
-        observed_at: lastObservedAt === null ? null : isoOrFail(lastObservedAt, "reader_observed_at"),
-        workspace_id: workspaceId,
-        reader: { function: I1_READER.function, operation: entry.da, resource: entry.resource },
-      };
+      if (synthetic) {
+        response.provenance = {
+          ...response.provenance,
+          source: "synthetic:fixture",
+          observed_at: null,
+          workspace_id: workspaceId,
+        };
+      } else {
+        // The existing views name their upstream object; on a live read the provenance
+        // must say plainly that the bytes came from the reader function.
+        response.provenance = {
+          ...response.provenance,
+          source: "postgresql:oms",
+          observed_at: lastObservedAt === null ? null : isoOrFail(lastObservedAt, "reader_observed_at"),
+          workspace_id: workspaceId,
+          reader: { function: I1_READER.function, operation: entry.da, resource: entry.resource },
+        };
+      }
     }
     return Object.freeze(response);
   }
