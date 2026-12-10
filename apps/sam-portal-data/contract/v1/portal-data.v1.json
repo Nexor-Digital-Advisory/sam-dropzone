@@ -414,6 +414,7 @@
         "work_type",
         "owner",
         "project_id",
+        "evidence_id",
         "updated_at"
       ],
       "properties": {
@@ -448,6 +449,12 @@
           "$ref": "#/$defs/owner"
         },
         "project_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "evidence_id": {
           "type": [
             "string",
             "null"

@@ -9,7 +9,10 @@
 import { isPlainObject } from "./validate.mjs";
 
 export const PROVIDERS = Object.freeze({
-  notion: Object.freeze(["notion.so", "notion.site"]),
+  // `app.notion.com` is admitted as an EXACT hostname only (Director
+  // amendment to ASG-005): no blanket `notion.com` suffix and no arbitrary
+  // subdomains. The suffix match below is disabled for this entry.
+  notion: Object.freeze(["notion.so", "notion.site", "app.notion.com"]),
   github: Object.freeze(["github.com", "gist.github.com", "raw.githubusercontent.com"]),
 });
 
@@ -48,7 +51,11 @@ function providerOf(value, providers = PROVIDERS) {
   const hostname = url.hostname.toLowerCase();
   for (const [provider, domains] of Object.entries(providers)) {
     for (const domain of domains) {
-      if (hostname === domain || hostname.endsWith(`.${domain}`)) return provider;
+      if (domain === "app.notion.com") {
+        if (hostname === domain) return provider;
+      } else if (hostname === domain || hostname.endsWith(`.${domain}`)) {
+        return provider;
+      }
     }
   }
   return null;

@@ -127,6 +127,7 @@ const PROJECTIONS = Object.freeze({
     work_type: typeof row.work_type === "string" ? row.work_type : fail("invalid_document", { reason: "reader_work_type_missing" }),
     owner: publicOwner(ownerFacts({ owner_principal_id: row.owner_id ?? null, owner_label: null })),
     project_id: row.project_id ?? null,
+    evidence_id: null,
     updated_at: isoDate(row.updated_at),
   }),
 });

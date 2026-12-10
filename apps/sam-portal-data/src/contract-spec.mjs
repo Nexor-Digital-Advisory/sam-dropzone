@@ -193,7 +193,7 @@ const ENTITIES = {
     id: REF("uuid"), code: { type: ["string", "null"] }, title: { type: "string", minLength: 1 },
     status: { type: "string", minLength: 1 }, priority: { type: ["string", "null"] },
     work_type: { type: "string", minLength: 1 }, owner: REF("owner"),
-    project_id: { type: ["string", "null"] }, updated_at: REF("dateTime"),
+    project_id: { type: ["string", "null"] }, evidence_id: { type: ["string", "null"] }, updated_at: REF("dateTime"),
   },
   blocker: {
     id: REF("uuid"), title: { type: "string", minLength: 1 }, blocker_type: { type: "string", minLength: 1 },

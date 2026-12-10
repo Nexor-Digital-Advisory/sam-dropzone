@@ -2156,7 +2156,8 @@
         "recognized_providers": {
           "notion": [
             "notion.so",
-            "notion.site"
+            "notion.site",
+            "app.notion.com"
           ],
           "github": [
             "github.com",
@@ -4829,6 +4830,7 @@
         "work_type",
         "owner",
         "project_id",
+        "evidence_id",
         "updated_at"
       ],
       "properties": {
@@ -4863,6 +4865,12 @@
           "$ref": "#/$defs/data_owner"
         },
         "project_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "evidence_id": {
           "type": [
             "string",
             "null"

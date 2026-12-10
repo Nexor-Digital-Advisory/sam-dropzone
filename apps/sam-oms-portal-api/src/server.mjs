@@ -54,11 +54,16 @@ const session = createSessionBoundary({
   previousSecret: SESSION_SECRET_PREVIOUS,
   revoked,
 });
+const authorizeSource = async ({ sessionHandle, document }) => {
+  if (!sessionHandle || !document) return false;
+  return sessionHandle.workspaceId === document.workspace_id;
+};
 const app = createApp({
   store,
   session,
   rateLimit: { limit: RATE_LIMIT, windowMs: RATE_WINDOW_MS },
   log: (entry) => console.log(JSON.stringify(entry)),
+  authorizeSource,
 });
 const server = createServer(app);
 

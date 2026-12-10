@@ -50,7 +50,7 @@ export const BASE = {
     { ...project("90000000-0000-4000-8000-00000000a009", "ZZ-F1", T_NEW, unknownOwner), workspace_id: "00000000-0000-4000-8000-00000000c001" },
   ],
   tasks: [
-    { id: TASK1, workspace_id: WS, project_id: PJ1, code: "ZZ-T1", title: "Task one", work_type: "task", status: "in_progress", priority: "high", owner_id: null, target_at: null, updated_at: T_NEW, owner: unknownOwner },
+    { id: TASK1, workspace_id: WS, project_id: PJ1, code: "ZZ-T1", title: "Task one", work_type: "task", status: "in_progress", priority: "high", owner_id: null, target_at: null, updated_at: T_NEW, owner: unknownOwner, evidence_id: EVIDENCE },
     { id: TASK2, workspace_id: WS, project_id: PJ2, code: "ZZ-T2", title: "Task two", work_type: "story", status: "ready", priority: "normal", owner_id: OWNER, target_at: null, updated_at: T_OLD, owner: unnamedOwner(OWNER) },
   ],
   blockers: [

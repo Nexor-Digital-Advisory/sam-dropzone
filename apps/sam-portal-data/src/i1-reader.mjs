@@ -428,6 +428,7 @@ export function createI1ReadSource({ query = null, session = null, authorizeSour
     work_type: typeof row.work_type === "string" ? row.work_type : fail("invalid_document", { reason: "reader_work_type_missing" }),
     owner: ownerFrom(row, "owner_id"),
     project_id: row.project_id ?? null,
+    evidence_id: row.evidence_id ?? null,
     updated_at: isoOrFail(row.updated_at, "reader_updated_at"),
     dimensions: {
       situation: confirmed(row.status, { basis: "oms.work_item.status" }),
@@ -874,7 +875,12 @@ export function createI1ReadSource({ query = null, session = null, authorizeSour
       if ([...url.searchParams.keys()].some((key) => /token|secret|auth|key|signature|credential/i.test(key))) {
         fail("invalid_reference", { reason: "canonical_url_carries_secret" });
       }
-      if (typeof authorizeSource !== "function" || await authorizeSource({ sessionHandle: session, referenceId: row.id, url: url.href }) !== true) {
+      if (typeof authorizeSource !== "function" || await authorizeSource({ sessionHandle: session, referenceId: row.id, url: url.href, document: row }) !== true) {
+        fail("not_authorized", { reason: DA_LIMITATIONS["DA-26"] });
+      }
+      // Independent authorization per request: the reference must belong to the
+      // verified session's workspace. No cached grants.
+      if (session?.workspaceId !== row.workspace_id && session?.workspace_id !== row.workspace_id) {
         fail("not_authorized", { reason: DA_LIMITATIONS["DA-26"] });
       }
       const destination = assessDestination(url.href);

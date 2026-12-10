@@ -70,13 +70,13 @@
     "examples/data.traceability.events.request.json": "7a32c0e9c7e1eb82de151e8e554b1622de410d183616ed30e9b02dcba9e9f71e",
     "examples/data.traceability.events.response.json": "45a2fe94e80775396422b6f250342386803a275a5cba0a353fd04c17faa5d904",
     "examples/data.work-items.detail.request.json": "7a32c0e9c7e1eb82de151e8e554b1622de410d183616ed30e9b02dcba9e9f71e",
-    "examples/data.work-items.detail.response.json": "a0490bcba36fcd08c9a878ad40dc16fc387298ff258ede6e3582f357ae64e685",
+    "examples/data.work-items.detail.response.json": "38728f988ebab4ee82edf7f0023f5c23a9e7e7b6a290cf67c0e78cad6dcbb5c1",
     "examples/data.work-items.list.request.json": "bd6586d40cd4cd20b7c5411535ed5efa9df9cd5aba526c03a444a16b05c6da1b",
-    "examples/data.work-items.list.response.json": "d37b7004b0b200e5067ea8b51147d8c37c4caa5866128aca17cda5f9b1a05469",
+    "examples/data.work-items.list.response.json": "53969379c1cc6898b89e0a44011505b218b060b07edf25ee812ee9e895bfa85e",
     "examples/data.work-items.resolve.request.json": "a4ed6b2f9829e30b8758bb416bc009d6022510b0770a7303d645f47ecaa7152a",
-    "examples/data.work-items.resolve.response.json": "c37c1acfca305d054c100b13130bea094b7f9b904bac55ff19fe6905249b8610",
-    "portal.v1.1.json": "e2ae30f961c0ab1581e33fda62286cb55105f8b59fdcf893c12e040e5cfdecc4",
-    "portal.v1.1.openapi.json": "375df8d3bfa3e04a24e776655983bf39528292e4f4c30ec75d711057aedd6e87"
+    "examples/data.work-items.resolve.response.json": "1cd982d6692b896e44c9275c48bee5008faf197c1614b2b5c3e1e69d2c8e02ec",
+    "portal.v1.1.json": "e8deff73070b4f5571b76003ed6c76c5535aeaaef00c22240120321ace7617b7",
+    "portal.v1.1.openapi.json": "fe8c5dd52108eccf6f9bc5b9ada2a7d91036e5feb198dbb8390aa07de5eb3836"
   },
   "sql_integration": {
     "status": "compatible",

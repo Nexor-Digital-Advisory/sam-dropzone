@@ -77,6 +77,7 @@ const workItem = (row) => ({
   work_type: row.work_type,
   owner: owner(row.owner, "workItem.owner"),
   project_id: row.project_id ?? null,
+  evidence_id: row.evidence_id ?? null,
   updated_at: row.updated_at,
 });
 
