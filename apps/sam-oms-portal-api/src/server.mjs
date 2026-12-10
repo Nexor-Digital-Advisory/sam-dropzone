@@ -54,20 +54,87 @@ const session = createSessionBoundary({
   previousSecret: SESSION_SECRET_PREVIOUS,
   revoked,
 });
+const PERMISSION_FACT_KEYS = Object.freeze([
+  "permission", "permission_fact", "permission_state", "permission_status",
+  "access", "read_access", "read_permission", "canonical_access",
+  "open_permission", "document_permission", "reference_permission",
+]);
+const PERMISSION_ARRAY_KEYS = Object.freeze([
+  "permissions", "permission_facts", "permission_states", "acl", "access_list",
+  "allowed_readers", "readers", "read_principals", "reader_principal_ids",
+]);
+const PERMISSION_ALLOWED_VALUES = new Set(["read", "allowed", "granted", "permit", "true", true]);
+
+function hasPrincipalPermission(document, principalId) {
+  // Principal-specific permission facts: a stored fact must exist and must state
+  // an explicit read allowance. Workspace membership alone is never sufficient.
+  // 1. Direct allow-lists of principals.
+  const listKeys = ["allowed_principal_ids", "read_principal_ids", "reader_principal_ids", "authorized_principal_ids", "access_principal_ids"];
+  for (const key of listKeys) {
+    const value = document?.[key];
+    if (Array.isArray(value)) {
+      if (value.includes(principalId)) return true;
+      // A present list that does not contain the principal is a denial, but we
+      // still check other facts before concluding.
+    }
+  }
+  // 2. Scalar permission facts on the document.
+  for (const key of PERMISSION_FACT_KEYS) {
+    const value = document?.[key];
+    if (value === undefined || value === null) continue;
+    if (typeof value === "string" && PERMISSION_ALLOWED_VALUES.has(value.toLowerCase())) {
+      // A scalar fact counts when it is bound to this principal or to the document owner.
+      if (document?.permission_principal_id === principalId || document?.principal_id === principalId || document?.owner_id === principalId || document?.reference_owner_id === principalId) {
+        return true;
+      }
+    }
+    if (value === true) {
+      if (document?.permission_principal_id === principalId || document?.principal_id === principalId || document?.owner_id === principalId || document?.reference_owner_id === principalId) {
+        return true;
+      }
+    }
+  }
+  // 3. Object/array permission facts keyed by principal.
+  for (const key of PERMISSION_ARRAY_KEYS) {
+    const value = document?.[key];
+    if (value === null || value === undefined) continue;
+    if (Array.isArray(value)) {
+      for (const entry of value) {
+        if (!entry || typeof entry !== "object") continue;
+        const pid = entry.principal_id ?? entry.principalId ?? entry.actor_id ?? entry.actorId ?? entry.id ?? null;
+        const perm = entry.permission ?? entry.permission_fact ?? entry.access ?? entry.state ?? entry.value ?? null;
+        if (pid === principalId) {
+          if (typeof perm === "string" && PERMISSION_ALLOWED_VALUES.has(perm.toLowerCase())) return true;
+          if (perm === true) return true;
+          return false;
+        }
+      }
+    } else if (typeof value === "object") {
+      const perm = value[principalId] ?? value[principalId?.toLowerCase?.()];
+      if (perm !== undefined) {
+        if (typeof perm === "string" && PERMISSION_ALLOWED_VALUES.has(perm.toLowerCase())) return true;
+        if (perm === true) return true;
+        return false;
+      }
+    }
+  }
+  // 4. Owner bindings (specific document ownership).
+  if (typeof document.owner_id === "string" && document.owner_id === principalId) return true;
+  if (typeof document.reference_owner_id === "string" && document.reference_owner_id === principalId) return true;
+  // 5. Deny by default: no authoritative permission fact available.
+  return false;
+}
+
 const authorizeSource = async ({ sessionHandle, document }) => {
   if (!sessionHandle || !document) return false;
   const principalId = sessionHandle.principalId ?? sessionHandle.principal_id ?? sessionHandle.actorId ?? null;
   if (!principalId) return false;
-  if (Array.isArray(document.allowed_principal_ids) && document.allowed_principal_ids.includes(principalId)) {
-    return true;
+  const workspaceId = sessionHandle.workspaceId ?? sessionHandle.workspace_id ?? null;
+  // Workspace scope is still required, but it is never sufficient on its own.
+  if (workspaceId && typeof document.workspace_id === "string" && document.workspace_id !== workspaceId) {
+    return false;
   }
-  if (typeof document.owner_id === "string" && document.owner_id === principalId) {
-    return true;
-  }
-  if (typeof document.reference_owner_id === "string" && document.reference_owner_id === principalId) {
-    return true;
-  }
-  return false;
+  return hasPrincipalPermission(document, principalId);
 };
 const app = createApp({
   store,
